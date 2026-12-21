@@ -1,0 +1,273 @@
+// Drives the bar in Safari on an iOS simulator with real touches and the software keyboard, and checks what only iOS
+// gets wrong: focus zoom, the keyboard over the sheet, the page behind. Needs Appium on port 4723 (see
+// .github/workflows/ios-safari.yml). Exit 1: a check failed. Exit 2: the simulator or Appium did, which says nothing
+// about the bar.
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { setTimeout as vent } from "node:timers/promises";
+import sharp from "sharp";
+import { DriverFeil, startSafari, til } from "./appium.mjs";
+import { lagRapport, lyttEtterFinger, maal, serverDemo } from "./side.mjs";
+
+const UT = process.env.UT ?? "ios-safari";
+const RULL = 700;
+const { version } = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8"));
+/** The sheet follows the keyboard and can be dragged from 0.17.0. The version decides, so lost markup is a failure. */
+const NYTT_ARK = version.localeCompare("0.17.0", "en", { numeric: true }) >= 0;
+const GAMMELT = `not in ${version}: the sheet follows the keyboard and can be dragged from 0.17.0`;
+
+const rapport = lagRapport();
+const { sjekk } = rapport;
+const rund = (o) => JSON.parse(JSON.stringify(o, (_, v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v)));
+
+let s, nr = 0;
+/** Where the page and its fixed strip stood on the screen before the sheet opened. */
+let start;
+/** What VoiceOver calls the bar's parts: XCUITest finds them on the screen by it. */
+const NAVN = { pille: "Skriv eller spør", lukk: "Lukk", felt: "Kommando eller spørsmål" };
+
+const les = () => s.side(maal);
+/** The layout once it stands still: two readings alike. */
+async function iRo() {
+  let forrige = "";
+  let m;
+  await til(async () => {
+    m = await les();
+    const naa = JSON.stringify([m.vv, m.ark, m.felt, m.melding, m.scrollY]);
+    const lik = naa === forrige;
+    forrige = naa;
+    return lik;
+  });
+  return m;
+}
+/**
+ * Page positions as screen positions, tied to one part both sides can see. iOS moves the layout viewport under the
+ * keyboard and reports `visualViewport.offsetTop` late, so adding that up points at the wrong place.
+ */
+async function festet(hva) {
+  const m = await iRo();
+  const r = await s.ramme(NAVN[hva]);
+  if (!m[hva] || !r) throw new Error(`${hva} is not on the screen`);
+  return { m, r, y: (sideY) => r.y + (sideY - m[hva].top) * m.vv.scale };
+}
+const sted = ({ m, y }) => ({ side: y(m.side.top), fast: y(m.fast.top), scrollY: m.scrollY });
+/** The page and its fixed strip stand where they did on the screen, however the sheet holds them there. */
+function sjekkSted(naar, naa) {
+  const lik = Math.abs(naa.side - start.side) <= 1 && Math.abs(naa.fast - start.fast) <= 1;
+  sjekk(`${naar}: the page behind stands still`, lik, rund({ naa, for: start }));
+}
+const trykkPaa = async (hva) => {
+  const { r } = await festet(hva);
+  await s.trykk(r.x + r.width / 2, r.y + r.height / 2);
+};
+const bilde = async (navn) => {
+  const fil = `${UT}/${String(++nr).padStart(2, "0")}-${navn}.png`;
+  await s.bilde(fil);
+  return fil;
+};
+
+const innenfor = (b, vv) => b !== null && b.top >= vv.top - 1 && b.bottom <= vv.top + vv.height + 1
+  && b.left >= vv.left - 1 && b.right <= vv.left + vv.width + 1;
+
+/**
+ * Magenta is the page. Screen rows (points, first and last) from `fra` to `til_` that show it: across the screen, and
+ * along its two edges, where one pixel is enough.
+ */
+async function sideMellom(fil, fra, til_, bredde) {
+  const { data, info } = await sharp(fil).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const skala = info.width / bredde;
+  const magenta = (x, y) => {
+    const i = (y * info.width + x) * 3;
+    return data[i] - data[i + 1] > 90 && data[i + 2] - data[i + 1] > 90;
+  };
+  const [tvers, kant] = [[], []];
+  for (let y = Math.ceil(fra * skala); y < Math.min(info.height, til_ * skala); y += 1) {
+    let treff = 0;
+    for (let x = 0; x < info.width; x += 4) treff += magenta(x, y) ? 1 : 0;
+    if (treff > info.width / 4 / 20) tvers.push(Math.round(y / skala));
+    else if (magenta(0, y) || magenta(info.width - 1, y)) kant.push(Math.round(y / skala));
+  }
+  const spenn = (rader) => (rader.length ? [rader[0], rader.at(-1)] : null);
+  return { tvers: spenn(tvers), kant: spenn(kant) };
+}
+
+/** Everything that must hold while the keyboard is up. Positions are on the screen, as XCUITest sees them. */
+async function sjekkTastatur(naar) {
+  const tast = await til(() => s.tastatur());
+  const m = await iRo();
+  const fil = await bilde(naar.replaceAll(" ", "-"));
+  sjekk(`${naar}: the software keyboard is up`, tast !== null && tast.height > 150, rund({ tast, fokus: m.fokus }));
+  sjekk(`${naar}: page scale is 1`, Math.abs(m.vv.scale - 1) < 0.01, rund({ scale: m.vv.scale, skrift: m.skrift }));
+  if (!tast) return;
+  if (!NYTT_ARK) return rapport.hopp(`${naar}: the sheet stands in what the keyboard leaves`, GAMMELT);
+  const feste = await festet("lukk");
+  const { r: lukk, y } = feste;
+  const felt = await s.ramme(NAVN.felt);
+  const hode = { top: y(m.hode.top), bottom: y(m.hode.bottom) };
+  const synlig = hode.top >= start.fast && hode.bottom < tast.y && lukk.x >= 0 && lukk.x + lukk.width <= tast.width;
+  sjekk(`${naar}: head and ✕ are in view`, synlig, rund({ hode, lukk }));
+  const bunn = felt && felt.y + felt.height;
+  sjekk(`${naar}: the field is above the keyboard`, bunn !== null && felt.y > hode.bottom && bunn <= tast.y,
+    rund({ felt, tastatur: tast.y }));
+  sjekkSted(naar, sted(feste));
+  if (m.melding) {
+    sjekk(`${naar}: the last message ends above the field`, m.melding.bottom <= m.fot.top + 1 && y(m.fot.top) < tast.y,
+      rund({ melding: y(m.melding.bottom), fot: y(m.fot.top), tastatur: tast.y }));
+  }
+  const { tvers, kant } = await sideMellom(fil, bunn, tast.y, tast.width);
+  sjekk(`${naar}: no page between the field and the keyboard`, tvers === null, { rader: tvers });
+  sjekk(`${naar}: no strip of page along the sheet's edges`, kant === null, { rader: kant });
+}
+
+async function sjekkLukket(naar) {
+  const borte = await til(async () => !(await les()).ark, 4000);
+  await til(async () => !(await s.tastatur()), 5000);
+  const m = await iRo();
+  await bilde(naar.replaceAll(" ", "-"));
+  sjekk(`${naar}: the sheet is gone`, Boolean(borte), { borte: Boolean(borte) });
+  if (!borte) return;
+  sjekkSted(naar, sted(await festet("pille")));
+  sjekk(`${naar}: the page is scrolled as before`, Math.abs(m.scrollY - start.scrollY) <= 1,
+    { scrollY: m.scrollY, for: start.scrollY });
+  sjekk(`${naar}: the pill is in view`, innenfor(m.pille, m.vv), rund({ pille: m.pille, vv: m.vv }));
+}
+
+/** One finger straight down or up from a point in the thread, in `steg` moves of `ms`. `hvil` ms still at the end. */
+async function dra(fraTopp, dy, { steg, ms, hvil = 0 }) {
+  const { m, y: paaSkjerm } = await festet("lukk");
+  const [x, y] = [(m.traad.left + m.traad.right) / 2, paaSkjerm(m.traad.top + fraTopp)];
+  const vei = Array.from({ length: steg + 1 }, (_, i) => [x, y + (dy * i) / steg, i ? ms : 0]);
+  await s.finger(hvil ? [...vei, [x, y + dy, hvil]] : vei);
+}
+
+async function sporr(tekst) {
+  const for_ = (await les()).ferdige;
+  for (const [i, bokstav] of (for_ === 0 ? ["h", "e", "i"] : []).entries()) {
+    await s.trykk(...await s.tast(bokstav));
+    await sjekkTastatur(`after key ${i + 1}`);
+  }
+  await s.skriv(tekst);
+  if (for_ === 0) await sjekkTastatur("while typing");
+  await s.trykk(...await s.tast("send"));
+  if (!await til(async () => (await les()).ferdige > for_, 60_000)) throw new Error(`no answer to «${tekst}»`);
+}
+
+const RYKK = { steg: 5, ms: 16 };
+const SAKTE = { steg: 30, ms: 50, hvil: 300 };
+
+/** Scrolls the thread with the finger until it stands at its top. */
+async function tilToppen() {
+  for (let i = 0; i < 12 && (await iRo()).rull.top > 0; i += 1) await dra(20, 120, { steg: 8, ms: 25 });
+}
+
+async function sjekkRulling() {
+  const nede = await iRo();
+  await dra(20, 120, { steg: 12, ms: 30, hvil: 200 });
+  const opp = await iRo();
+  sjekk("finger down in a scrolled thread scrolls it, the sheet stays",
+    opp.ark !== null && opp.rull.top < nede.rull.top - 40, rund({ for: nede.rull, etter: opp.rull, ark: opp.ark }));
+  await tilToppen();
+  const topp = await iRo();
+  await dra(140, -110, { steg: 12, ms: 30, hvil: 200 });
+  const ned = await iRo();
+  sjekk("finger up from the top scrolls the thread, the sheet stays",
+    ned.ark !== null && topp.rull.top <= 0 && ned.rull.top > 40,
+    rund({ for: topp.rull, etter: ned.rull, ark: ned.ark }));
+  await tilToppen();
+}
+
+const STEG = [
+  ["the pill opens the sheet", async () => {
+    await bilde("page");
+    await trykkPaa("pille");
+    await sjekkTastatur("after the pill tap");
+    await trykkPaa("felt");
+    await sjekkTastatur("after a tap in the field");
+  }],
+  ["two long answers", async () => {
+    await sporr("Hva er neste steg");
+    await sporr("Hva gjenstaar etter det");
+    await sjekkTastatur("after the answers");
+  }],
+  ["scrolling the thread", async () => {
+    if (!NYTT_ARK) return rapport.hopp("the thread scrolls under the finger", GAMMELT);
+    await sjekkRulling();
+  }],
+  ["a slow drag", async () => {
+    if (!NYTT_ARK) return rapport.hopp("a slow drag hides the sheet", GAMMELT);
+    let drar = true;
+    const film = async () => { while (drar) await bilde("slow-drag"); };
+    await Promise.all([dra(30, 200, SAKTE).finally(() => { drar = false; }), film()]);
+    await sjekkLukket("after a slow drag");
+  }],
+  ["the pill tap again, and a flick", async () => {
+    if (!NYTT_ARK) return rapport.hopp("a flick hides the sheet", GAMMELT);
+    await trykkPaa("pille");
+    await sjekkTastatur("after the second pill tap");
+    await tilToppen();
+    await dra(30, 80, RYKK); // shorter than the 96 px a slow drag needs
+    console.log(`     the finger as the page saw it: ${JSON.stringify(await s.side(() => window.finger))}`);
+    await sjekkLukket("after a flick");
+  }],
+  ["✕, after the app changed the address", async () => {
+    if (!NYTT_ARK) return rapport.hopp("✕ closes the sheet", GAMMELT);
+    if (!(await les()).ark) await trykkPaa("pille");
+    await til(() => s.tastatur());
+    await s.side(() => history.pushState({}, "", "?scenario=lang&side=2"));
+    await sjekkTastatur("after pushState");
+    await trykkPaa("lukk");
+    await sjekkLukket("after ✕");
+  }],
+  ["a page with a scroller of its own", async () => {
+    if (!NYTT_ARK) return rapport.hopp("an inner scroller keeps its place", GAMMELT);
+    await aapneSide("indre&scenario=lang");
+    await trykkPaa("pille");
+    await sjekkTastatur("inner scroller, pill tap");
+    await s.trykk(...await s.tast("h"));
+    await sjekkTastatur("inner scroller, one key");
+    await trykkPaa("lukk");
+    await sjekkLukket("inner scroller, after ✕");
+  }],
+];
+
+/** Loads the demo, scrolls the page (or its inner scroller) down, and notes where it stands. */
+async function aapneSide(sporring) {
+  await s.apne(`${demo.url}?${sporring}`);
+  if (!await til(async () => (await les()).pille)) throw new Error("the demo never showed the pill");
+  await s.side((y) => { scrollTo(0, y); document.querySelector(".demo-view").scrollTop = y; }, RULL);
+  await s.side(lyttEtterFinger);
+  start = sted(await festet("pille"));
+}
+
+async function kjor() {
+  await s.apne(demo.url);
+  console.log(`Safari's first-run tip: ${await s.lukkTips() ? "closed" : "none"}`);
+  await aapneSide("scenario=lang");
+  for (const [navn, steg] of STEG) {
+    console.log(`\n# ${navn}`);
+    await steg().catch(async (feil) => {
+      if (feil instanceof DriverFeil) throw feil;
+      sjekk(`${navn}: could be driven to the end`, false, feil.message.slice(0, 300));
+      const fil = await bilde(`stuck-${navn.replaceAll(/[^a-z]+/g, "-")}`);
+      await writeFile(fil.replace(".png", ".xml"), await s.kilde());
+    });
+  }
+}
+
+await mkdir(UT, { recursive: true });
+const demo = await serverDemo(5183);
+try {
+  s = await startSafari({ enhet: process.env.ENHET ?? "iPhone 17", ios: process.env.IOS, wda: process.env.WDA });
+  await kjor();
+} catch (feil) {
+  console.error(`::error::The simulator or Appium failed, not a check: ${feil.message}`);
+  process.exitCode = 2;
+} finally {
+  const tittel = `## ${s?.versjon ?? "no simulator"}, bar ${version}`;
+  await writeFile(`${UT}/checks.json`, JSON.stringify({ tittel, rader: rapport.rader }, null, 2));
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, `${tittel}\n\n${rapport.tabell()}\n`);
+  }
+  await s?.slutt().catch(() => {});
+  await demo.lukk();
+}
+if (!process.exitCode && rapport.feilet()) process.exitCode = 1;

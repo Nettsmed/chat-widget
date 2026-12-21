@@ -23,11 +23,18 @@ export function useSideLas(ark: RefObject<HTMLElement | null>) {
     const side = document.documentElement;
     const forrige = side.style.overflow;
     side.style.overflow = "hidden";
+    // iOS scrolls the page to the caret on the first key, whatever `overflow` says: put it back.
+    const [x, y] = [window.scrollX, window.scrollY];
+    const tilbake = () => {
+      if (window.scrollX !== x || window.scrollY !== y) window.scrollTo({ left: x, top: y, behavior: "instant" });
+    };
+    window.addEventListener("scroll", tilbake);
     const stopp = (e: TouchEvent) => {
       if (e.touches.length === 1 && e.cancelable && !kanRulle(e.target as Element, el!)) e.preventDefault();
     };
     el?.addEventListener("touchmove", stopp, { passive: false });
     return () => {
+      window.removeEventListener("scroll", tilbake);
       if (side.style.overflow === "hidden") side.style.overflow = forrige;
       el?.removeEventListener("touchmove", stopp);
     };
