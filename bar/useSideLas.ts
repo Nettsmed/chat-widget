@@ -16,6 +16,20 @@ function kanRulle(mal: Element, ark: HTMLElement): boolean {
   return false;
 }
 
+/**
+ * iOS scrolls the page to the caret when the keyboard comes up again, whatever `overflow` says: put it back. A new
+ * address is the app's own navigation, and the place it scrolls to is the one to hold.
+ */
+function holdSted(): () => void {
+  let [adresse, x, y] = [location.href, window.scrollX, window.scrollY];
+  const tilbake = () => {
+    if (location.href !== adresse) [adresse, x, y] = [location.href, window.scrollX, window.scrollY];
+    else if (window.scrollX !== x || window.scrollY !== y) window.scrollTo({ left: x, top: y, behavior: "instant" });
+  };
+  window.addEventListener("scroll", tilbake);
+  return () => { window.removeEventListener("scroll", tilbake); tilbake(); };
+}
+
 /** Locks the page while the sheet is mounted, and puts it back as it was. Two fingers (zoom) are left alone. */
 export function useSideLas(ark: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -23,11 +37,13 @@ export function useSideLas(ark: RefObject<HTMLElement | null>) {
     const side = document.documentElement;
     const forrige = side.style.overflow;
     side.style.overflow = "hidden";
+    const slippSted = holdSted();
     const stopp = (e: TouchEvent) => {
       if (e.touches.length === 1 && e.cancelable && !kanRulle(e.target as Element, el!)) e.preventDefault();
     };
     el?.addEventListener("touchmove", stopp, { passive: false });
     return () => {
+      slippSted();
       if (side.style.overflow === "hidden") side.style.overflow = forrige;
       el?.removeEventListener("touchmove", stopp);
     };
