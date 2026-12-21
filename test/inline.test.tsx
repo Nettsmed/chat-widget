@@ -671,6 +671,32 @@ describe("AiInline: edges", () => {
     Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   });
 
+  it("a card that grows by a level, a field or an error line is brought into view whole", async () => {
+    const { godta } = oppsett(undefined, {
+      ekstra: [{ id: "be", navn: "Be om endring", felt: { plassholder: "Hva?" }, kjor: () => ({ ok: true }) }],
+    });
+    godta.mockReturnValue({ ok: false, feil: "Ikke lagret." });
+    const rull = vi.fn();
+    Element.prototype.scrollIntoView = rull;
+    const viste = () => {
+      const alle = [...rull.mock.contexts];
+      rull.mockClear();
+      return alle.includes(kort());
+    };
+    await tast("j", { metaKey: true });
+    viste();
+    await trykk("Endre tone ›");
+    expect(viste()).toBe(true);
+    await trykk("‹ Tilbake");
+    await trykk("Skriv bedre");
+    viste();
+    await trykk("Be om endring");
+    expect(viste()).toBe(true);
+    await trykk("Godta");
+    expect(viste()).toBe(true);
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
   it("an error in the source's cleanup does not take a finished suggestion away", async () => {
     oppsett(async function* () {
       try {

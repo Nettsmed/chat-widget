@@ -6,6 +6,11 @@ import type { InlineRekt } from "./types";
 const KORT_BREDDE = 440;
 const KANT = 8;
 
+/** Brings the whole card that `el` is in into view, moving the page no more than needed. */
+export function visKortet(el: Element | null) {
+  el?.closest(".cw-inline-kort")?.scrollIntoView?.({ block: "nearest" });
+}
+
 /** `rot` is a zero-height line across the app's container: its corner is the origin, its width what there is to use. */
 type Plasser = (el: HTMLElement, rekt: InlineRekt, rot: DOMRect) => void;
 

@@ -1,11 +1,12 @@
 "use client";
 // The card under the marked text, one view per phase: the list, the answer as it comes, the finished suggestion as
 // removed and added text, the error line, and «Stoppet».
-import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useStaINederst } from "../useStaINederst";
 import { ordDiff } from "./ordDiff";
 import type { InlineTekster } from "./tekster";
 import type { InlineEkstra } from "./types";
+import { visKortet } from "./usePlassering";
 import { kanGodtas, type InlineOkt, type InlineStyring } from "./useInlineOkt";
 
 type Props<M> = {
@@ -69,6 +70,8 @@ function Ekstra<M>({ okt, styring, ekstra, tekster }: Pick<Props<M>, "okt" | "st
   if (apenId !== null && !apen) settApenId(null); // gone: it must not open again by itself and take the focus
   const [tekst, settTekst] = useState("");
   const knappRef = useRef<HTMLButtonElement>(null);
+  // The field makes the card taller. It focuses itself, and the browser then shows the field but not the card's foot.
+  useLayoutEffect(() => { if (apenId !== null) visKortet(knappRef.current); }, [apenId]);
   const kjor = () => { if (apen && tekst.trim()) styring.ekstra(apen, tekst.trim()); };
   return (
     <>

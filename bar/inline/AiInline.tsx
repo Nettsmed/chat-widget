@@ -11,7 +11,7 @@ import type {
 } from "./types";
 import { useAngrelinje, type Angrelinje } from "./useAngrelinje";
 import { useInlineOkt, type InlineOkt } from "./useInlineOkt";
-import { plasserKort, plasserPille, usePlassering } from "./usePlassering";
+import { plasserKort, plasserPille, usePlassering, visKortet } from "./usePlassering";
 import { Valgliste } from "./Valgliste";
 
 export type InlineApenInfo<M> = {
@@ -86,10 +86,10 @@ function useFokus<M>(
       synlig.current = true;
       bruker.current = false;
     }
-    if (synlig.current) kort.scrollIntoView?.({ block: "nearest" });
+    if (synlig.current) visKortet(kort);
   }, [okt?.nr, fase, startet, kortRef, feltRef]);
 
-  // A growing answer stays in view while the card was in view before it grew.
+  // A growing answer, or an error line under it, stays in view while the card was in view before it grew.
   useEffect(() => {
     if (!fase) return;
     const les = () => {
@@ -105,8 +105,8 @@ function useFokus<M>(
     };
   }, [fase, kortRef]);
   useLayoutEffect(() => {
-    if (fase === "skriver" && synlig.current) kortRef.current?.scrollIntoView?.({ block: "nearest" });
-  }, [fase, okt?.tekst, okt?.statuser, kortRef]);
+    if ((fase === "skriver" || okt?.brukFeil) && synlig.current) visKortet(kortRef.current);
+  }, [fase, okt?.tekst, okt?.statuser, okt?.brukFeil, kortRef]);
 }
 
 /** With several cards on the page, the key belongs to the one whose parent is the innermost around the focus. */

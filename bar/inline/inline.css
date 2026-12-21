@@ -105,6 +105,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-block);
+  container-type: inline-size;
 }
 
 .cw-inline-composer:focus-within {
@@ -116,6 +117,13 @@
   flex: none;
 }
 
+/* Too narrow for both: the chip gives way to what the field asks. The text stands marked in the document anyway. */
+@container (max-width: 307px) {
+  .cw-inline-composer > .cw-bar-chip {
+    display: none;
+  }
+}
+
 /* 16px: a smaller field makes iOS zoom in on focus. */
 .cw-inline .cw-inline-felt {
   flex: 1;
@@ -125,6 +133,7 @@
   border: 0;
   background: transparent;
   font-size: 16px;
+  text-overflow: ellipsis;
 }
 
 .cw-inline .cw-inline-felt:focus-visible {
@@ -196,9 +205,12 @@
   background: var(--selected);
 }
 
-/* The answer, running or finished. Long answers scroll here, so the buttons under them stay in view. */
+/*
+ * The answer, running or finished. Long answers scroll here, so the buttons under them stay in view. 220px is the rest
+ * of the card with two rows of controls, for a phone on its side.
+ */
 .cw-inline-tekst {
-  max-height: min(50vh, 420px);
+  max-height: min(50vh, 420px, 100vh - 220px);
   overflow-y: auto;
   overscroll-behavior: contain;
   white-space: pre-wrap;

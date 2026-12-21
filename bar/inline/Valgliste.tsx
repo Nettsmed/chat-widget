@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject }
 import { LukkIkon, SendIkon } from "../ikoner";
 import type { InlineTekster } from "./tekster";
 import { FRI_HANDLING, type InlineHandling, type InlineStart } from "./types";
+import { visKortet } from "./usePlassering";
 
 type Props = {
   handlinger: readonly InlineHandling[];
@@ -47,6 +48,7 @@ export function Valgliste({ handlinger, friInstruks, merke, tekster, feltRef, st
     forrige.current = under;
     const valg = [...(valgRef.current?.querySelectorAll<HTMLElement>("[data-valg]") ?? [])];
     valg.find((v) => v.dataset.valg === id)?.focus({ preventScroll: true });
+    visKortet(valgRef.current);
   }, [under]);
   const paaTast = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape" && under && !e.nativeEvent.isComposing) {
