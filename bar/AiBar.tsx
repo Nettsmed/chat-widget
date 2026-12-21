@@ -1,7 +1,10 @@
 "use client";
 // The dashboard AI bar: field, hint line, thread and Stop on desktop; a pill and a near full-height sheet on mobile.
 // Driven only by the contract (docs/bar-contract.md): the app's `tolkKommando` and `send`.
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import {
+  useCallback, useEffect, useImperativeHandle, useRef, useState,
+  type KeyboardEvent, type ReactNode, type Ref, type RefObject,
+} from "react";
 import { GnistIkon, LukkIkon } from "./ikoner";
 import { Hint, Komponist, type Utfall } from "./Komponist";
 import { STANDARD_TEKSTER, type BarTekster } from "./tekster";
@@ -9,6 +12,14 @@ import { Traad, type RenderData } from "./TraadVisning";
 import type { BarTraad } from "./traad";
 import { useBarSamtale, type BarSamtale } from "./useBarSamtale";
 import type { Send, TolkKommando, Tolking } from "./types";
+
+/** What the app can do to the bar through `ref`. */
+export type AiBarHandle = {
+  /** Sets the field's text as typing would: the hint is read again and the last outcome is cleared. */
+  settTekst(tekst: string): void;
+  /** What ⌘J does: shows the thread (opens the sheet on mobile) and focuses the field. */
+  fokuser(): void;
+};
 
 export type AiBarProps<K> = {
   tolkKommando: TolkKommando<K>;
@@ -27,6 +38,10 @@ export type AiBarProps<K> = {
   /** Below this width (px) the bar is a pill that opens a sheet. Default 760. */
   mobilBredde?: number;
   className?: string;
+  /** False: the bar binds no document keys (neither ⌘J/Ctrl+J nor Esc), so the app can own them. Default true. */
+  snarveier?: boolean;
+  /** React 19 ref-as-prop: `settTekst` and `fokuser`. */
+  ref?: Ref<AiBarHandle>;
 };
 
 /** True below `bredde` px. False until mounted, so server and first client render agree. */
@@ -102,7 +117,7 @@ function useFelt<K>({ tolkKommando, kontekst, samtale, tekster }: Felt<K>) {
  * Whether the thread (desktop) or the sheet (mobile) shows, and `fokuser` for ⌘J and the pill. The sheet's field
  * exists only after it opens, so focus waits for that render.
  */
-function useApen(mobil: boolean, feltRef: RefObject<HTMLTextAreaElement | null>) {
+function useApen(mobil: boolean, feltRef: RefObject<HTMLTextAreaElement | null>, snarveier: boolean) {
   const [apen, settApen] = useState(true);
   const skalFokusere = useRef(false);
   const fokuser = useCallback(() => {
@@ -110,7 +125,7 @@ function useApen(mobil: boolean, feltRef: RefObject<HTMLTextAreaElement | null>)
     settApen(true);
     feltRef.current?.focus();
   }, [feltRef]);
-  useSnarveier(fokuser, () => settApen(false));
+  useSnarveier(fokuser, () => settApen(false), snarveier);
   useEffect(() => { if (mobil) settApen(false); }, [mobil]);
   useEffect(() => {
     if (apen && skalFokusere.current) feltRef.current?.focus();
@@ -119,11 +134,12 @@ function useApen(mobil: boolean, feltRef: RefObject<HTMLTextAreaElement | null>)
   return { apen, settApen, fokuser };
 }
 
-/** ⌘J / Ctrl+J focuses the bar; Esc hides the thread (or closes the sheet). */
-function useSnarveier(fokuser: () => void, skjul: () => void) {
+/** ⌘J / Ctrl+J focuses the bar; Esc hides the thread (or closes the sheet). `aktiv` false binds nothing. */
+function useSnarveier(fokuser: () => void, skjul: () => void, aktiv: boolean) {
   const siste = useRef({ fokuser, skjul });
   siste.current = { fokuser, skjul };
   useEffect(() => {
+    if (!aktiv) return;
     const tast = (e: globalThis.KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "j") {
@@ -133,7 +149,7 @@ function useSnarveier(fokuser: () => void, skjul: () => void) {
     };
     document.addEventListener("keydown", tast);
     return () => document.removeEventListener("keydown", tast);
-  }, []);
+  }, [aktiv]);
 }
 
 export function AiBar<K>(props: AiBarProps<K>) {
@@ -145,7 +161,8 @@ export function AiBar<K>(props: AiBarProps<K>) {
   const felt = useFelt({ tolkKommando: props.tolkKommando, kontekst: props.kontekst, samtale, tekster });
   const mobil = useErMobil(props.mobilBredde ?? 760);
   const feltRef = useRef<HTMLTextAreaElement>(null);
-  const { apen, settApen, fokuser } = useApen(mobil, feltRef);
+  const { apen, settApen, fokuser } = useApen(mobil, feltRef, props.snarveier ?? true);
+  useImperativeHandle(props.ref, () => ({ settTekst: felt.endreTekst, fokuser }), [felt.endreTekst, fokuser]);
   const harTurer = samtale.traad.turer.length > 0;
 
   // Stop removes the focused button: the field takes focus so the keyboard stays in the bar.
