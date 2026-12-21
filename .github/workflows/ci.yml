@@ -18,6 +18,49 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: Publish dry run (PRs only)
+        if: github.event_name == 'pull_request'
+        run: npm publish --dry-run
+
+  publish:
+    # Merging a version bump to main publishes it to npm (trusted publishing, OIDC,
+    # no token) and creates the matching tag. A tag pushed with GITHUB_TOKEN does not
+    # trigger workflows, so this tag does not re-run CI, tag-guard or publish.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Trusted publishing needs npm >= 11.5.1
+        run: |
+          npm install -g npm@^11.5.1
+          npm --version
+      - name: Read name and version
+        id: pkg
+        run: |
+          echo "name=$(node -p "require('./package.json').name")" >> "$GITHUB_OUTPUT"
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Version check (never publish a version twice)
+        id: check
+        run: scripts/release-check.sh "${{ steps.pkg.outputs.name }}" "${{ steps.pkg.outputs.version }}"
+      - name: Publish
+        if: steps.check.outputs.published == 'false'
+        run: npm publish --provenance --access public
+      - name: Tag
+        run: |
+          TAG="v${{ steps.pkg.outputs.version }}"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "tag $TAG already exists"; exit 0
+          fi
+          git tag "$TAG"
+          git push origin "refs/tags/$TAG"
 
   tag-guard:
     # A bad tag poisons every consuming bot (they pin github:#vX.Y.Z).
