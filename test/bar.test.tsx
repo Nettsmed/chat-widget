@@ -251,6 +251,16 @@ describe("AiBar: a running command and stale turns", () => {
     expect(felt().value).toBe("neste spørsmål");
   });
 
+  it("a kjor that throws synchronously shows the error hint and does not lock the field", async () => {
+    const { kjor } = oppsett(svar);
+    kjor.mockImplementationOnce(() => { throw new Error("intern detalj"); });
+    skriv("w fre");
+    await enter();
+    expect(vert.querySelector(".cw-bar-hint")?.textContent).toContain("Kommandoen feilet.");
+    await enter();
+    expect(kjor).toHaveBeenCalledTimes(2);
+  });
+
   it("a stored thread with a streaming turn comes back stopped, and a new question sends", async () => {
     let lagret: BarTraad = {
       turer: [{ id: "t1", sporsmal: "gammel", statuser: [], tekst: "Halv", data: [], tilstand: "strommer" }],

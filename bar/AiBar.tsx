@@ -69,8 +69,14 @@ function useFelt<K>({ tolkKommando, kontekst, samtale, tekster }: Felt<K>) {
   /** Runs one command at a time. The field is cleared only if it still holds the text that ran. */
   const kjor = async (l: Extract<Tolking, { slag: "grep" }>, kjort: string) => {
     kjorer.current = true;
-    const u = await l.kjor().catch(() => ({ ok: false as const, feil: tekster.kommandoFeilet }))
-      .finally(() => { kjorer.current = false; });
+    let u: Awaited<ReturnType<typeof l.kjor>>;
+    try {
+      u = await l.kjor();
+    } catch {
+      u = { ok: false, feil: tekster.kommandoFeilet };
+    } finally {
+      kjorer.current = false;
+    }
     if (!u.ok) return settUtfall({ ok: false, feil: u.feil });
     if (tekstNaa.current === kjort) endreTekst("");
     settUtfall({ ok: true, melding: u.melding ?? tekster.kjort, angre: u.angre });
