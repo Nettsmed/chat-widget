@@ -4,6 +4,11 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-21
+
+### Added
+- `lukk(): void` on `AiBarHandle` [TSK-22690]: does what Esc does (hides the desktop thread, closes the mobile sheet) and is reported through `onApenEndret(false)`. Apps that never call it see no change.
+
 ## [0.15.0] - 2026-12-21
 
 ### Added
