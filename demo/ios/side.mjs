@@ -67,7 +67,7 @@ export function lagRapport() {
     sjekk: (navn, ok, verdi) => legg(ok ? "ok" : "FEIL", navn, verdi),
     hopp: (navn, grunn) => legg("hopp", navn, grunn),
     feilet: () => rader.some((r) => r.status === "FEIL"),
-    tabell: () => ["| | Check | Measured |", "|---|---|---|",
-      ...rader.map((r) => `| ${r.status} | ${r.navn} | \`${JSON.stringify(r.verdi).replaceAll("|", "/")}\` |`)].join("\n"),
+    tabell: () => ["| | Check | Measured |", "|---|---|---|", ...rader.map(({ status, navn, verdi }) =>
+      `| ${status} | ${navn} | \`${JSON.stringify(verdi).replaceAll("|", "/")}\` |`)].join("\n"),
   };
 }

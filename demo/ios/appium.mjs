@@ -8,6 +8,9 @@ import { promisify } from "node:util";
 const kjor = promisify(execFile);
 const SERVER = "http://127.0.0.1:4723";
 
+/** Appium, the simulator or Safari let us down: it says nothing about the bar. */
+export class DriverFeil extends Error {}
+
 /** One WebDriver call. Not `fetch`: it gives up after 5 minutes, and starting a simulator can take longer. */
 async function kall(metode, sti, kropp) {
   const svar = await new Promise((ok, nei) => {
@@ -16,10 +19,10 @@ async function kall(metode, sti, kropp) {
       ok({ status: res.statusCode, tekst: Buffer.concat(await res.toArray()).toString("utf8") });
     });
     req.setTimeout(20 * 60_000, () => req.destroy(new Error(`${metode} ${sti}: no answer`)));
-    req.on("error", nei).end(kropp && JSON.stringify(kropp));
+    req.on("error", (f) => nei(new DriverFeil(f.message))).end(kropp && JSON.stringify(kropp));
   });
   const { value } = JSON.parse(svar.tekst);
-  if (svar.status >= 400) throw new Error(`${metode} ${sti}: ${value?.message ?? svar.status}`);
+  if (svar.status >= 400) throw new DriverFeil(`${metode} ${sti}: ${value?.message ?? svar.status}`);
   return value;
 }
 
@@ -38,7 +41,7 @@ export async function startSafari({ enhet, ios, wda }) {
   let kontekst = null;
   const bytt = async (native) => {
     const navn = native ? "NATIVE_APP" : (await kall("GET", `${okt}/contexts`)).find((k) => k.startsWith("WEBVIEW"));
-    if (!navn) throw new Error("Safari has no web context");
+    if (!navn) throw new DriverFeil("Safari has no web context");
     if (kontekst !== navn) await kall("POST", `${okt}/context`, { name: navn });
     kontekst = navn;
   };

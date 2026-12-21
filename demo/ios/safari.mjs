@@ -5,7 +5,7 @@
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { setTimeout as vent } from "node:timers/promises";
 import sharp from "sharp";
-import { startSafari, til } from "./appium.mjs";
+import { DriverFeil, startSafari, til } from "./appium.mjs";
 import { lagRapport, maal, serverDemo } from "./side.mjs";
 
 const UT = process.env.UT ?? "ios-safari";
@@ -162,7 +162,10 @@ const STEG = [
     await sporr("Hva gjenstaar etter det");
     await sjekkTastatur("after the answers");
   }],
-  ["scrolling the thread", sjekkRulling],
+  ["scrolling the thread", async () => {
+    if (!NYTT_ARK) return rapport.hopp("the thread scrolls under the finger", GAMMELT);
+    await sjekkRulling();
+  }],
   ["a slow drag", async () => {
     if (!NYTT_ARK) return rapport.hopp("a slow drag hides the sheet", GAMMELT);
     await Promise.all([dra(30, 200, SAKTE), vent(1500).then(() => bilde("during-the-slow-drag"))]);
@@ -177,6 +180,7 @@ const STEG = [
     await sjekkLukket("after a flick");
   }],
   ["✕", async () => {
+    if (!NYTT_ARK) return rapport.hopp("✕ closes the sheet", GAMMELT);
     if (!(await les()).ark) await trykkPaa("pille");
     await til(() => s.tastatur());
     await trykkPaa("lukk");
@@ -192,6 +196,7 @@ async function kjor(base) {
   for (const [navn, steg] of STEG) {
     console.log(`\n# ${navn}`);
     await steg().catch(async (feil) => {
+      if (feil instanceof DriverFeil) throw feil;
       sjekk(`${navn}: could be driven to the end`, false, feil.message.slice(0, 300));
       await bilde(`stuck-${navn.replaceAll(/[^a-z]+/g, "-")}`).catch(() => {});
     });

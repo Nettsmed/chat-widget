@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main]
-    paths: ["bar/**", "demo/**", ".github/workflows/ios-safari.yml"]
+    # The bar imports from src/, and the version in package.json decides which checks apply.
+    paths: ["bar/**", "demo/**", "src/**", "package.json", "package-lock.json", ".github/workflows/ios-safari.yml"]
 
 permissions:
   contents: read
