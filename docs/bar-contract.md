@@ -1,0 +1,163 @@
+# The bar contract
+
+The source of truth for `@nettsmed/chat-widget/bar`: the dashboard AI bar shared by Utsikt, intern.nettsmed and later
+apps. Locked here: the two functions the app supplies, the stream format, the token list, and the tests that hold
+them. Code behind them may be rewritten. A change to anything in this file is a contract change: it needs a CHANGELOG
+entry and a minor (pre-1.0) version bump.
+
+Decided 2026-12-21 (TSK-22690). Started from the contract draft v0 (Utsikt resource
+`48adf3d3bcd0456ea3b1f681358cf272`); § Changes from the draft lists what moved while the tests were built.
+
+## What the package owns and what the app owns
+
+The package owns what you see and press: the bar, the hint line, the thread, Stop, the error line, the mobile sheet.
+The app owns what concerns its data: the command reader, the route to the model, the context, storage of threads and
+access. The package never knows what a task is.
+
+`./bar` imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/` (`test/bar-framework-free.test.ts`), so an app
+on `ai` 6 and an app on `ai` 7 can both import it. The widget (`.`) and `./server` stay on `ai ^6`; this contract does
+not change what they claim.
+
+## Exports
+
+| Export | What |
+|---|---|
+| `@nettsmed/chat-widget/bar` | Types (`Tolking`, `GrepUtfall`, `BarMelding`, `BarUtsending`, `BarHendelse`, `TolkKommando<K>`, `Send<K>`), helpers `fraUiMeldingsDeler`, `tilNdjson`, `fraNdjson`, `avgrensStrom`, `erBarHendelse`, and `BAR_TOKENS` |
+| `@nettsmed/chat-widget/bar/kontrakt-test` | `barKontrakt` and `barTokens` for the app's own vitest run (needs `vitest`) |
+| `@nettsmed/chat-widget/bar.css` | The bar's stylesheet; reads the tokens below |
+
+## The two functions
+
+```ts
+// K is the app's own context type. The bar passes it through and never reads it.
+type Tolking =
+  | { slag: "tom" }
+  | { slag: "grep"; beskrivelse: string; kjor: () => Promise<GrepUtfall> } // runs without AI
+  | { slag: "feil"; feil: string }                                          // a command with a bad argument; nothing is sent
+  | { slag: "ai"; tekst: string; nestenKommando?: boolean };                // goes to send()
+
+type GrepUtfall = { ok: true; melding?: string; angre?: () => Promise<void> } | { ok: false; feil: string };
+type BarMelding = { rolle: "bruker" | "assistent"; tekst: string; id?: string };
+type BarUtsending = { tekst: string; historikk: readonly BarMelding[] };
+
+type TolkKommando<K> = (tekst: string, kontekst: K) => Tolking;
+type Send<K> = (melding: BarUtsending, kontekst: K, signal: AbortSignal) => AsyncIterable<BarHendelse>;
+```
+
+Rules:
+
+- `tolkKommando` is synchronous and pure. The bar calls it on every keystroke to draw the hint line, and never calls
+  `kjor` before Enter. It writes nothing.
+- Enter runs `kjor` on `grep`, shows the error on `feil`, and calls `send` on `ai`. ⌘⏎ calls `send` whatever the reading
+  says. Prefixes that force AI («?», «/», «ai ») are the app's business inside `tolkKommando`.
+- `nestenKommando` means the text looks like a mistyped command: the bar shows the answer but holds any action until
+  the user confirms.
+- The four readings mirror `feltModus` in Utsikt (tom, kommando, agent, feil), so Utsikt's adapter is thin.
+- `send` is an in-process function, not a URL. How bytes travel (Server Action, route, NDJSON) is the app's business.
+
+## The stream
+
+```ts
+type BarHendelse =
+  | { type: "status"; tekst: string }                 // «Leser oppgaven …», a tool step. The first signal.
+  | { type: "tekst"; delta: string }                  // markdown, appended
+  | { type: "erstatt"; tekst: string }                // replaces the text so far (a retry, a cleaned final answer)
+  | { type: "data"; navn: string; verdi: unknown }    // app-defined part, drawn by the app's own render prop
+  | { type: "ferdig"; id?: string }
+  | { type: "feil"; melding: string; kanProvesIgjen?: boolean };
+```
+
+Rules:
+
+- A stream ends with exactly one `ferdig` or one `feil`, and it is the last event. The bar ignores anything after it
+  (`avgrensStrom`).
+- When `signal` aborts, the stream ends without `feil` and the bar shows «Stoppet». Ending means the iterator returns;
+  rejecting with an error named `AbortError` (what `fetch` does) counts as a quiet stop too. The app must pass the
+  signal on so the model call stops.
+- An unknown `type`, or a known type without its fields, is ignored, so the format can grow.
+
+Helpers, none of them importing `ai`:
+
+- `fraUiMeldingsDeler(deler, { verktoyStatus?, signal? })`: maps already parsed AI SDK UI message chunks to
+  `BarHendelse` by shape. The app parses the bytes with its own `ai` version. Mapping: `text-delta` → `tekst`,
+  `tool-input-start` → `status` (text from `verktoyStatus(toolName)`, default the tool name), `data-<navn>` → `data`,
+  `reset-step` (ai 7) → `erstatt` with the text before the step, `error` → `feil` (`errorText`), `finish` → `ferdig`
+  (with the `messageId` of `start`), `abort` → quiet end. Other chunks are skipped. A source that ends or throws
+  without `finish` gives one `feil` with `kanProvesIgjen: true`, unless `signal` is aborted.
+- `tilNdjson(hendelser)` → `ReadableStream<Uint8Array>` and `fraNdjson(strom)` → `AsyncIterable<BarHendelse>`: one JSON
+  object per line, UTF-8. Both apply the stream rules; a line that is not JSON is skipped like an unknown event.
+
+## The token list
+
+`bar.css` reads these custom properties and defines none, like `@nettsmed/data-ui` (README § Token contract). No
+fallback values in `var()`: a missing token must show in the app's design test. No literal colours, fonts or radii;
+`color-mix()` only of a token over `transparent`. Names follow data-ui where the meaning is the same.
+
+| Token | Used for |
+|---|---|
+| `--primary`, `--primary-strong`, `--primary-soft` | send button, command hint, focus ring; hover; focus wash |
+| `--ink`, `--ink-muted` | text; hints, labels, timestamps |
+| `--line` | hairlines and borders |
+| `--surface`, `--surface-sunk`, `--page` | composer and sheet; chips and hover; the bar's own background |
+| `--selected` | user message bubble, active row |
+| `--danger` | error line and bad-command hint |
+| `--font-sans`, `--font-mono` | text; keys and refs |
+| `--radius-control`, `--radius-block`, `--radius-pill` | buttons; cards and composer; pills and chips |
+| `--shadow-raised` | sheet and floating pill |
+
+`BAR_TOKENS` must equal this table (`test/bar-design.test.ts` reads it). A new token is a contract change.
+
+## The contract tests
+
+In the package:
+
+- `test/bar-framework-free.test.ts`: no file under `bar/` imports `ai`, `@ai-sdk/*`, `next/*` or `server/`.
+- `test/bar-design.test.ts`: `bar/bar.css` breaks none of the token rules, defines no custom property, uses every
+  listed token, and `BAR_TOKENS` equals the table above; plus one case per forbidden pattern.
+- `test/bar-ui-deler.test.ts`: `fraUiMeldingsDeler` on chunks produced by the real `ai@6` and real `ai@7` (aliased
+  devDependencies `ai6`, `ai7`) gives the same `BarHendelse` list.
+- `test/bar-kontrakt.test.ts`: one end event per stream, abort gives no `feil`, unknown events ignored, NDJSON round
+  trip; and `barKontrakt` and `barTokens` run against an example app.
+
+For the apps, like data-ui's `./invariants`:
+
+```ts
+// test/bar.test.ts in the app
+import { barKontrakt, barTokens } from "@nettsmed/chat-widget/bar/kontrakt-test";
+
+barKontrakt({
+  tolkKommando, send,
+  kontekst: () => testKontekst,
+  bivirkninger: () => skriveteller,          // optional: must not change while tolkKommando runs
+  eksempler: {
+    tolk: [{ tekst: "", slag: "tom" }, { tekst: "ferdig TSK-1", slag: "grep" }, { tekst: "hva haster?", slag: "ai" }],
+    send: [{ tekst: "hva haster?", historikk: [] }],
+  },
+});
+barTokens(["app/globals.css"]);               // the app's CSS files together define every token
+```
+
+`barKontrakt` registers three tests: `tolkKommando` gives the expected `slag`, the same reading twice and no side
+effect; every `send` stream ends with exactly one end event, last; aborting after the first event ends the stream
+without `feil` within `abortFrist` ms (default 2000).
+
+## Installing on `ai` 7
+
+`package.json` keeps the peer `ai ^6` (optional), because the widget and `./server` are only tested on 6. An app on
+`ai` 7 that only uses `./bar`:
+
+- pnpm: add `"pnpm": { "peerDependencyRules": { "allowedVersions": { "@nettsmed/chat-widget>ai": "7" } } }` to the
+  app's `package.json`. Without it pnpm 10 warns and installs.
+- npm: `npm install` fails with ERESOLVE until the widget itself supports `ai` 7. No such app exists today.
+
+## Changes from the draft
+
+- `BarMelding` was named but not defined in the draft: `{ rolle: "bruker" | "assistent"; tekst: string; id?: string }`.
+- The `send` message type got a name, `BarUtsending`; the function types got names, `TolkKommando<K>` and `Send<K>`.
+- Abort: rejecting with an `AbortError` counts as a quiet stop, besides returning.
+- `fraUiMeldingsDeler` takes a second argument `{ verktoyStatus?, signal? }`, maps `reset-step` to `erstatt`, and
+  ends a source without `finish` in one retryable `feil`.
+- New exports: `avgrensStrom` and `erBarHendelse` (the stream rules, for the bar and for apps), `BAR_TOKENS`.
+- `barKontrakt` takes `kontekst` (a factory, since `send` and `tolkKommando` need one), `eksempler` split into `tolk`
+  and `send`, and optional `bivirkninger` and `abortFrist`.
+- The stylesheet is exported as `@nettsmed/chat-widget/bar.css` (file `bar/bar.css`).

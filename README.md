@@ -195,6 +195,13 @@ export const POST = createChatHandler({
 });
 ```
 
+## Dashboard bar (`./bar`)
+
+The AI bar for dashboards (Utsikt, intern.nettsmed) is a separate surface with its own contract:
+[docs/bar-contract.md](docs/bar-contract.md). `@nettsmed/chat-widget/bar` holds the types and stream helpers and
+imports nothing from `ai`, so apps on `ai` 6 and 7 can both use it; `./bar/kontrakt-test` gives the app's vitest run
+`barKontrakt` and `barTokens`. The bar UI itself comes in a later release.
+
 ## Distribution
 
 Public GitHub git-tag dependency (`github:Nettsmed/chat-widget#v0.8.0`).

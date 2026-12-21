@@ -4,6 +4,16 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+### Added
+- The dashboard bar contract, `docs/bar-contract.md` [TSK-22690]: the two functions an app supplies (`tolkKommando`, `send`), the `BarHendelse` stream and its rules, and the token list. No bar UI yet.
+- `@nettsmed/chat-widget/bar`: the contract types and the helpers `fraUiMeldingsDeler` (AI SDK UI message chunks → `BarHendelse`, by shape, for `ai` 6 and 7), `tilNdjson`, `fraNdjson`, `avgrensStrom`, `erBarHendelse`, and `BAR_TOKENS`. Imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/`.
+- `@nettsmed/chat-widget/bar/kontrakt-test`: `barKontrakt` and `barTokens` register the contract as vitest tests in the app's own run.
+- `@nettsmed/chat-widget/bar.css`: reads only the listed tokens and defines none.
+
+### Changed
+- Peers the bar does not use are optional: `@ai-sdk/anthropic`, `@ai-sdk/react`, `@libsql/client`, `@upstash/ratelimit`, `@upstash/redis`, `ai`, `zod` (and the new `vitest`, for `./bar/kontrakt-test`). The ranges are unchanged; `.` and `./server` still need `ai ^6`. An npm app that relied on npm installing these peers for it must list the ones it uses in its own `dependencies` when it bumps.
+- An app on `ai` 7 can install the package with pnpm and a `peerDependencyRules.allowedVersions` entry (see `docs/bar-contract.md` § Installing on `ai` 7). npm on `ai` 7 still fails with ERESOLVE.
+
 ## [0.12.0] - 2026-11-17
 
 ### Added

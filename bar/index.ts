@@ -1,0 +1,17 @@
+// `@nettsmed/chat-widget/bar`: the bar contract (docs/bar-contract.md). Imports nothing from `ai`, `@ai-sdk/*`,
+// `next/*` or `server/` (test/bar-framework-free.test.ts), so apps on `ai` 6 and 7 can both use it.
+export type {
+  BarHendelse,
+  BarHendelseType,
+  BarMelding,
+  BarSlutt,
+  BarUtsending,
+  GrepUtfall,
+  Send,
+  TolkKommando,
+  Tolking,
+} from "./types";
+export { avgrensStrom, erBarHendelse, erSlutt } from "./strom";
+export { fraNdjson, tilNdjson, type Kilde } from "./ndjson";
+export { fraUiMeldingsDeler, type UiDelerValg } from "./ui-deler";
+export { BAR_TOKENS, type BarToken } from "./tokens";
