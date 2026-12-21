@@ -102,7 +102,7 @@ async function sjekkTastatur(naar) {
   const fil = await bilde(naar.replaceAll(" ", "-"));
   const logg = await s.side(() => window.logg);
   sjekk(`${naar}: the software keyboard is up`, tast !== null && tast.height > 150,
-    rund({ tast, fokus: m.fokus, ...(tast ? {} : { finger: logg.finger }) }));
+    rund({ tast, fokus: m.fokus, ...(tast ? {} : { finger: logg.finger, klikk: logg.klikk }) }));
   sjekk(`${naar}: page scale is 1`, Math.abs(m.vv.scale - 1) < 0.01, rund({ scale: m.vv.scale, skrift: m.skrift }));
   if (!tast) return;
   if (!NYTT_ARK) return rapport.hopp(`${naar}: the sheet stands in what the keyboard leaves`, GAMMELT);
@@ -110,7 +110,8 @@ async function sjekkTastatur(naar) {
   const { r: lukk, y } = feste;
   const felt = await s.ramme(NAVN.felt);
   const hode = { top: y(m.hode.top), bottom: y(m.hode.bottom) };
-  const synlig = hode.top >= start.fast && hode.bottom < tast.y && lukk.x >= 0 && lukk.x + lukk.width <= tast.width;
+  const synlig = hode.top >= start.fast && hode.bottom < tast.dekker
+    && lukk.x >= 0 && lukk.x + lukk.width <= tast.width;
   sjekk(`${naar}: head and ✕ are in view`, synlig, rund({ hode, lukk }));
   const bunn = felt && felt.y + felt.height;
   sjekk(`${naar}: the field is above the keyboard and Safari's bars`,
@@ -118,7 +119,8 @@ async function sjekkTastatur(naar) {
     rund({ felt, dekker: tast.dekker, vv: [m.vv.height, m.vv.top], hoyder: logg.hoyder }));
   sjekkSted(naar, sted(feste));
   if (m.melding) {
-    sjekk(`${naar}: the last message ends above the field`, m.melding.bottom <= m.fot.top + 1 && y(m.fot.top) < tast.dekker,
+    const over = m.melding.bottom <= m.fot.top + 1 && y(m.fot.top) < tast.dekker;
+    sjekk(`${naar}: the last message ends above the field`, over,
       rund({ melding: y(m.melding.bottom), fot: y(m.fot.top), dekker: tast.dekker }));
   }
   const { tvers, kant } = await sideMellom(fil, bunn, tast.y, tast.width);
@@ -193,6 +195,25 @@ async function sjekkRulling() {
   await tilToppen();
 }
 
+/** The everyday way to make iOS scroll to the field: ✓ on Safari's bar, then a tap in the field again. */
+async function tastaturNedOgOpp(hvor) {
+  await s.trykk(...await knapp("Done"));
+  await til(async () => !(await s.tastatur()));
+  await trykkPaa("felt");
+  await sjekkTastatur(`${hvor}keyboard up again`);
+  await s.trykk(...await s.tast("h"));
+  await sjekkTastatur(`${hvor}keyboard up again, one key`);
+}
+
+/** The first tap on the pill after a load. If it is lost, that is a red check, and a second tap lets the run go on. */
+async function forsteTrykk(hvor) {
+  await trykkPaa("pille");
+  const apnet = await til(async () => (await les()).ark, 5000);
+  const { finger, klikk } = await s.side(() => window.logg);
+  sjekk(`${hvor}: the first tap opens the sheet`, Boolean(apnet), { finger, klikk });
+  if (!apnet) await trykkPaa("pille");
+}
+
 const STEG = [
   ["the pill opens the sheet", async () => {
     await bilde("page");
@@ -207,12 +228,7 @@ const STEG = [
     await sjekkTastatur("after the answers");
   }],
   ["the keyboard goes down and up again", async () => {
-    await s.trykk(...await knapp("Done"));
-    await til(async () => !(await s.tastatur()));
-    await trykkPaa("felt");
-    await sjekkTastatur("keyboard up again");
-    await s.trykk(...await s.tast("h"));
-    await sjekkTastatur("keyboard up again, one key");
+    await tastaturNedOgOpp("");
     await s.settInn("ei igjen");
     await sjekkTastatur("after text put in at once");
   }],
@@ -246,13 +262,16 @@ const STEG = [
     await trykkPaa("lukk");
     await sjekkLukket("after ✕");
   }],
+  ["a fresh page", async () => {
+    await aapneSide("scenario=lang");
+    await forsteTrykk("fresh page");
+  }],
   ["a page with a scroller of its own", async () => {
     if (!NYTT_ARK) return rapport.hopp("an inner scroller keeps its place", GAMMELT);
     await aapneSide("indre&scenario=lang");
-    await trykkPaa("pille");
+    await forsteTrykk("inner scroller");
     await sjekkTastatur("inner scroller, pill tap");
-    await s.trykk(...await s.tast("h"));
-    await sjekkTastatur("inner scroller, one key");
+    await tastaturNedOgOpp("inner scroller, ");
     await trykkPaa("lukk");
     await sjekkLukket("inner scroller, after ✕");
   }],
@@ -286,7 +305,12 @@ async function kjor() {
 await mkdir(UT, { recursive: true });
 const demo = await serverDemo(5183);
 try {
-  s = await startSafari({ enhet: process.env.ENHET ?? "iPhone 17", ios: process.env.IOS, wda: process.env.WDA });
+  const valg = { enhet: process.env.ENHET ?? "iPhone 17", ios: process.env.IOS, wda: process.env.WDA };
+  // A simulator that boots for the first time can outlast the first try; it is up by the second.
+  s = await startSafari(valg).catch((feil) => {
+    console.log(`Trying again: ${feil.message}`);
+    return startSafari(valg);
+  });
   await kjor();
 } catch (feil) {
   console.error(`::error::The simulator or Appium failed, not a check: ${feil.message}`);
