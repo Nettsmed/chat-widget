@@ -29,7 +29,7 @@ export const plasserKort: Plasser = (el, rekt, rot) => {
 };
 
 /** How far down the window shows the page. iOS leaves `innerHeight` as it was when the keyboard comes up. */
-function synligHoyde(): number {
+export function synligHoyde(): number {
   const vv = window.visualViewport;
   return vv && Math.abs(vv.scale - 1) < 0.01 ? Math.min(window.innerHeight, vv.height) : window.innerHeight;
 }

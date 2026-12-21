@@ -11,12 +11,15 @@ import type {
 } from "./types";
 import { useAngrelinje, type Angrelinje } from "./useAngrelinje";
 import { useInlineOkt, type InlineOkt } from "./useInlineOkt";
-import { plasserKort, plasserPille, usePlassering, visKortet } from "./usePlassering";
+import { plasserKort, plasserPille, synligHoyde, usePlassering, visKortet } from "./usePlassering";
 import { Valgliste } from "./Valgliste";
 
 export type InlineApenInfo<M> = {
   markering: InlineMarkering<M>;
-  /** On close: the focus was in the card, so the app should give it back to the editor. */
+  /**
+   * On close: the focus was in the card, so the app should give it back to the editor. Never on a phone (under
+   * `mobilBredde`), where that opens the keyboard and moves the page.
+   */
   fokus: boolean;
 };
 
@@ -85,9 +88,15 @@ function useFokus<M>(
     if (fase === "liste" || fase === "skriver") {
       synlig.current = true;
       bruker.current = false;
+      // The document's selection keeps the phone's own menu (Copy, Paste) up, over the card. The app marks the text.
+      if (mobilRef.current) getSelection()?.removeAllRanges();
     }
     if (synlig.current) visKortet(kort);
+    // Safari on iOS cannot scroll past the page's old height yet when the card itself makes the page taller.
+    const t = setTimeout(() => { if (synlig.current) visKortet(kort); }, 150);
+    return () => clearTimeout(t);
   }, [okt?.nr, fase, startet, kortRef, feltRef]);
+  useTastatur(fase !== undefined, kortRef, synlig);
 
   // A growing answer, or an error line under it, stays in view while the card was in view before it grew.
   useEffect(() => {
@@ -107,6 +116,26 @@ function useFokus<M>(
   useLayoutEffect(() => {
     if ((fase === "skriver" || okt?.brukFeil) && synlig.current) visKortet(kortRef.current);
   }, [fase, okt?.tekst, okt?.statuser, okt?.brukFeil, kortRef]);
+}
+
+/** The phone's keyboard came up or went down: the card's field, or the whole card, back into view. */
+function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synlig: RefObject<boolean>) {
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!apen || !vv) return;
+    const endret = () => {
+      const felt = document.activeElement?.closest(".cw-inline-composer");
+      if (!felt || !kortRef.current?.contains(felt)) {
+        if (synlig.current) visKortet(kortRef.current);
+        return;
+      }
+      const r = felt.getBoundingClientRect();
+      // The middle of the page is over the keyboard; its bottom edge, where «nearest» would put the field, is not.
+      if (r.top < 0 || r.bottom > synligHoyde()) felt.scrollIntoView?.({ block: "center" });
+    };
+    vv.addEventListener("resize", endret);
+    return () => vv.removeEventListener("resize", endret);
+  }, [apen, kortRef, synlig]);
 }
 
 /** With several cards on the page, the key belongs to the one whose parent is the innermost around the focus. */
@@ -154,8 +183,25 @@ function useTrykkUtenfor(aktiv: boolean, rotRef: RefObject<HTMLElement | null>, 
 
 function Linje({ linje, tekster }: { linje: Angrelinje; tekster: InlineTekster }) {
   const t = linje.tilstand;
+  const ref = useRef<HTMLDivElement>(null);
+  const vises = t !== null;
+  // `position: fixed` follows the layout, not what shows: iOS pans the page under it when the keyboard is up.
+  useLayoutEffect(() => {
+    const vv = window.visualViewport;
+    if (!vises || !vv) return;
+    const flytt = () => {
+      if (ref.current) ref.current.style.marginTop = Math.abs(vv.scale - 1) < 0.01 ? `${vv.offsetTop}px` : "";
+    };
+    flytt();
+    vv.addEventListener("resize", flytt);
+    vv.addEventListener("scroll", flytt);
+    return () => {
+      vv.removeEventListener("resize", flytt);
+      vv.removeEventListener("scroll", flytt);
+    };
+  }, [vises]);
   return (
-    <div className="cw-inline-linje" role="status" data-feil={t?.feil ? "true" : undefined} hidden={!t}>
+    <div ref={ref} className="cw-inline-linje" role="status" data-feil={t?.feil ? "true" : undefined} hidden={!t}>
       {t ? <span>{t.melding}</span> : null}
       {t?.angre ? (
         <>
@@ -180,7 +226,7 @@ export function AiInline<M>(p: AiInlineProps<M>) {
   const styring = useInlineOkt<M>({
     handlinger: p.handlinger, send: p.send, godta: p.godta, tekster, linje,
     onEndret: (apen, markering) => p.onApenEndret?.(apen, {
-      markering, fokus: !apen && !trykketUtenfor.current && !!kortRef.current?.contains(document.activeElement),
+      markering, fokus: !apen && !mobil && !trykketUtenfor.current && !!kortRef.current?.contains(document.activeElement),
     }),
   });
   const { okt } = styring;

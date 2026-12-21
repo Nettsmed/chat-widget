@@ -807,3 +807,74 @@ describe("AiInline: edges", () => {
     expect($("[role=alert]")?.textContent).toBe("Ikke lagret.");
   });
 });
+
+/** A phone, as Safari on iOS behaves: the keyboard shrinks and pans `visualViewport` and leaves `innerHeight`. */
+describe("AiInline: on a phone", () => {
+  const vv = Object.assign(new EventTarget(), { height: 714, offsetTop: 0, scale: 1 });
+  const rull = vi.fn();
+  const ekstra = [{ id: "be", navn: "Be om endring", felt: { plassholder: "Hva?" }, kjor: () => ({ ok: true as const }) }];
+  const paaTelefon = async () => {
+    const o = oppsett(undefined, { ekstra });
+    act(() => vi.advanceTimersByTime(200));
+    await trykk("Spør AI");
+    return o;
+  };
+  beforeEach(() => {
+    Object.assign(vv, { height: 714, offsetTop: 0 });
+    vi.stubGlobal("innerHeight", 714);
+    vi.stubGlobal("visualViewport", vv);
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
+    rull.mockClear();
+    Element.prototype.scrollIntoView = rull;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
+  it("opening the card takes the selection away, and with it the phone's own menu over the card", async () => {
+    const fjern = vi.spyOn(Selection.prototype, "removeAllRanges");
+    await paaTelefon();
+    expect(kort()).not.toBeNull();
+    expect(fjern).toHaveBeenCalled();
+    fjern.mockRestore();
+  });
+
+  it("does not ask the app to focus the editor on close: that opens the keyboard and moves the page", async () => {
+    const { onApenEndret } = await paaTelefon();
+    await trykk("Skriv bedre");
+    await trykk("Godta");
+    expect(onApenEndret).toHaveBeenLastCalledWith(false, expect.objectContaining({ fokus: false }));
+  });
+
+  it("a field the keyboard covers is brought into view", async () => {
+    await paaTelefon();
+    await trykk("Skriv bedre");
+    await trykk("Be om endring");
+    const rekt = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 640, 300, 50));
+    act(() => { document.dispatchEvent(new Event("pointerdown")); document.dispatchEvent(new Event("scroll")); });
+    rull.mockClear();
+    vv.height = 404;
+    act(() => { vv.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(50); });
+    expect(rull.mock.contexts).toContain($(".cw-inline-ekstrafelt"));
+    rekt.mockRestore();
+  });
+
+  it("shows the finished card again a moment later: the page may not have had room for it yet", async () => {
+    await paaTelefon();
+    await trykk("Skriv bedre");
+    expect(fase()).toBe("ferdig");
+    rull.mockClear();
+    act(() => vi.advanceTimersByTime(300));
+    expect(rull.mock.contexts).toContain(kort());
+  });
+
+  it("the undo line follows what shows when the keyboard pans the page", async () => {
+    await paaTelefon();
+    await trykk("Skriv bedre");
+    await trykk("Godta");
+    vv.offsetTop = 82;
+    act(() => { vv.dispatchEvent(new Event("scroll")); });
+    expect(linje()?.style.marginTop).toBe("82px");
+  });
+});
