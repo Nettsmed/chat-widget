@@ -14,6 +14,13 @@ The package owns what you see and press: the bar, the hint line, the thread, Sto
 The app owns what concerns its data: the command reader, the route to the model, the context, storage of threads and
 access. The package never knows what a task is.
 
+The app can drive the field and keep the keys for itself:
+
+- `ref` (`AiBarHandle`): `settTekst(tekst)` puts text in the field as typing would (the hint is read again, the last
+  outcome is cleared); `fokuser()` does what ⌘J does (shows the thread or opens the mobile sheet, focuses the field).
+- `snarveier={false}`: the bar binds no `document` keys, neither ⌘J/Ctrl+J nor Esc. Default `true`. Enter and ⌘⏎ in
+  the field are unchanged.
+
 `./bar` imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/` (`test/bar-framework-free.test.ts`), so an app
 on `ai` 6 and an app on `ai` 7 can both import it. The widget (`.`) and `./server` stay on `ai ^6`; this contract does
 not change what they claim.

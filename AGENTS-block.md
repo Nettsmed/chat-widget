@@ -13,6 +13,8 @@ The dashboard AI bar is `AiBar` from `@nettsmed/chat-widget/bar` (`github:Nettsm
 6. **Tokens only.** Import `@nettsmed/chat-widget/bar.css` and define every token in the app's CSS; never style the
    bar with literal colours, fonts or radii.
 7. **The app owns its data.** Context, storage of threads (`traad` + `onTraadEndret`) and access stay in the app.
+8. **Drive the field through `ref`.** `ref.current.settTekst(tekst)` and `ref.current.fokuser()` (`AiBarHandle`);
+   never write to the textarea. An app that owns ⌘J and Esc passes `snarveier={false}` and calls `fokuser()` itself.
 
 Wire the contract test once (paths relative to the repo root):
 

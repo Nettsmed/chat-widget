@@ -4,6 +4,12 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-21
+
+### Added
+- `ref` on `AiBar` (React 19 ref-as-prop), typed `AiBarHandle` from `@nettsmed/chat-widget/bar` [TSK-22690]: `settTekst(tekst)` sets the field's text as typing would (hint read again, last outcome cleared) and `fokuser()` does what ⌘J does (shows the thread or opens the mobile sheet, focuses the field).
+- `snarveier?: boolean` on `AiBar`, default `true` [TSK-22690]: `false` binds no `document` keys (neither ⌘J/Ctrl+J nor Esc), so the app can own them. Enter and ⌘⏎ in the field are unchanged.
+
 ## [0.13.0] - 2026-12-21
 
 ### Added
