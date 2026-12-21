@@ -18,7 +18,11 @@ emit() {
   return 0
 }
 
-if OUT="$(npm view "${NAME}@${VERSION}" version 2>&1)"; then
+ERR="$(mktemp)"
+trap 'rm -f "$ERR"' EXIT
+
+# The version comes from stdout only; stderr (npm warnings, errors) is kept apart.
+if OUT="$(npm view "${NAME}@${VERSION}" version 2>"$ERR")"; then
   if [ "$OUT" = "$VERSION" ]; then
     echo "already published: ${NAME}@${VERSION}"
     emit true
@@ -34,10 +38,10 @@ if OUT="$(npm view "${NAME}@${VERSION}" version 2>&1)"; then
   exit 1
 fi
 
-if echo "$OUT" | grep -q "E404"; then
+if grep -q "E404" "$ERR"; then
   echo "not published: ${NAME}@${VERSION}"
   emit false
   exit 0
 fi
-echo "npm view failed: $OUT" >&2
+echo "npm view failed: $(cat "$ERR")" >&2
 exit 1
