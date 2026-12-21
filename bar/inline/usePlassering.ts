@@ -28,13 +28,23 @@ export const plasserKort: Plasser = (el, rekt, rot) => {
   el.style.top = `${rekt.bottom - rot.top + 6}px`;
 };
 
-/** Over the marked text; under it on mobile (the phone's own menu sits over) and when there is no room above. */
+/** How far down the window shows the page. iOS leaves `innerHeight` as it was when the keyboard comes up. */
+function synligHoyde(): number {
+  const vv = window.visualViewport;
+  return vv && Math.abs(vv.scale - 1) < 0.01 ? Math.min(window.innerHeight, vv.height) : window.innerHeight;
+}
+
+/**
+ * Over the marked text; under it on mobile and when there is no room above. On mobile it leaves room for the phone's
+ * own menu (Copy, Paste), which lies on top of the page: iOS puts it over or under the text, up to 62 px away.
+ */
 export const plasserPille = (mobil: boolean): Plasser => (el, rekt, rot) => {
   const hoyde = el.offsetHeight;
-  const over = rekt.top - hoyde - 6;
-  const under = rekt.bottom + (mobil ? 12 : 6);
+  const luft = mobil ? 68 : 6;
+  const over = rekt.top - hoyde - luft;
+  const under = rekt.bottom + luft;
   let topp = mobil || over < KANT ? under : over;
-  const nederst = window.innerHeight - KANT - hoyde;
+  const nederst = synligHoyde() - KANT - hoyde;
   if (topp > nederst) topp = Math.max(KANT, Math.min(over, nederst));
   el.style.left = `${venstre(rekt, rot, el.offsetWidth)}px`;
   el.style.top = `${topp - rot.top}px`;
@@ -67,6 +77,7 @@ export function usePlassering(
     };
     document.addEventListener("scroll", senere, { capture: true, passive: true });
     window.addEventListener("resize", senere);
+    window.visualViewport?.addEventListener("resize", senere); // the keyboard
     // The container can change without the window doing so: its width (a side panel), its height (text or images above).
     const vakt = typeof ResizeObserver === "function" ? new ResizeObserver(senere) : undefined;
     if (rotRef.current) vakt?.observe(rotRef.current);
@@ -76,6 +87,7 @@ export function usePlassering(
       cancelAnimationFrame(ramme);
       document.removeEventListener("scroll", senere, { capture: true });
       window.removeEventListener("resize", senere);
+      window.visualViewport?.removeEventListener("resize", senere);
     };
   }, [aktiv, oppdater, rotRef]);
 }

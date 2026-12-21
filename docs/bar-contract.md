@@ -195,7 +195,8 @@ Rules for the app:
 What the user gets: Enter accepts (or closes an explanation), a held Enter does not; Esc stops, then closes; Prøv
 igjen sends the same again. The undo line stands for 8 seconds. The comparison is of plain text, word by word; a
 rewrite with little in common, or a very long one, shows as the old block and the new block. Under `mobilBredde`
-(760 px) the pill sits under the text, and the card does not open the keyboard by itself.
+(760 px) the pill sits under the text, with room between them for the phone's own Copy and Paste menu, and the card does
+not open the keyboard by itself.
 
 ## The contract tests
 

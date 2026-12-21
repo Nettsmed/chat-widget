@@ -207,10 +207,10 @@
 
 /*
  * The answer, running or finished. Long answers scroll here, so the buttons under them stay in view. 220px is the rest
- * of the card with two rows of controls, for a phone on its side.
+ * of the card with two rows of controls, for a phone on its side. Never so low that Godta stands without its text.
  */
 .cw-inline-tekst {
-  max-height: min(50vh, 420px, 100vh - 220px);
+  max-height: max(96px, min(50vh, 420px, 100vh - 220px));
   overflow-y: auto;
   overscroll-behavior: contain;
   white-space: pre-wrap;
