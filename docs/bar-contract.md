@@ -41,6 +41,7 @@ not change what they claim.
 |---|---|
 | `@nettsmed/chat-widget/bar` | Types (`Tolking`, `GrepUtfall`, `BarMelding`, `BarUtsending`, `BarHendelse`, `TolkKommando<K>`, `Send<K>`), helpers `fraUiMeldingsDeler`, `tilNdjson`, `fraNdjson`, `avgrensStrom`, `erBarHendelse`, and `BAR_TOKENS` |
 | `@nettsmed/chat-widget/bar/kontrakt-test` | `barKontrakt` and `barTokens` for the app's own vitest run (needs `vitest`) |
+| `@nettsmed/chat-widget/bar` (inline) | `AiInline`, its types (`InlineMarkering<M>`, `InlineHandling`, `InlineSend<M>`, `InlineUtfall` …), `FRI_HANDLING`, `STANDARD_INLINE_TEKSTER`, `ordDiff` |
 | `@nettsmed/chat-widget/bar.css` | The bar's stylesheet; reads the tokens below |
 
 ## The two functions
@@ -128,6 +129,66 @@ fallback values in `var()`: a missing token must show in the app's design test. 
 | `--shadow-raised` | sheet and floating pill |
 
 `BAR_TOKENS` must equal this table (`test/bar-design.test.ts` reads it). A new token is a contract change.
+
+## The inline card
+
+`AiInline<M>` from `@nettsmed/chat-widget/bar`: AI on marked text in any editor. A pill «Spør AI ⌘J», a card with the
+app's actions and a free instruction, the answer as removed and added text, and an undo line. It imports no editor.
+
+**The card never changes the document.** It calls the app's `godta` (or an extra action's `kjor`), and only when the
+user presses it. Closing, stopping, an error and an explanation call neither.
+
+```tsx
+<div style={{ position: "relative" }}>       {/* the card is placed inside this and scrolls with it */}
+  <Editor />
+  <AiInline
+    ref={ref}
+    markering={markering}                    // { tekst, anker: () => DOMRect | null, data } or null
+    handlinger={[
+      { id: "bedre", navn: "Skriv bedre" },
+      { id: "tone", navn: "Endre tone", under: [{ id: "formell", navn: "Mer formell" }] },
+      { id: "forklar", navn: "Forklar", slag: "forklaring" },
+    ]}
+    send={send}                              // (bestilling, signal) => AsyncIterable<BarHendelse>
+    godta={(forslag) => {                    // the one write
+      skrivTilDokumentet(forslag.markering.data, forslag.tekst);
+      return { ok: true, angre: () => angreIEditoren() };
+    }}
+    onApenEndret={(apen, { markering, fokus }) => {
+      visMarkert(apen ? markering.data : null);
+      if (!apen && fokus) editor.focus();
+    }}
+  />
+</div>
+```
+
+What the app supplies:
+
+- `markering`: the marked text now. `anker` gives viewport coordinates and is read again on scroll and resize. `data`
+  is the app's own (a range); the card hands it back and never reads it. An empty `tekst` is a caret: no pill, all of
+  the answer shows as added, and the button says «Sett inn».
+- `handlinger`: `slag: "forklaring"` gives plain text without Godta. `under` is a second level; the choice comes as
+  `bestilling.valg`. The free field comes as `handling: FRI_HANDLING` with `instruks`, and counts as a change.
+- `send`: the bar's stream and its rules (§ The stream). `data` events are ignored.
+- `godta(forslag)`: returns `{ ok: true, melding?, angre? }` or `{ ok: false, feil }`, which keeps the suggestion and
+  shows `feil`. A thrown error shows a generic text. `forslag.tekst` is the stream's text as it came.
+- `ekstra`: the app's own buttons on a finished answer (`gjelder`: `"endring"` by default, `"forklaring"`, `"alle"`).
+  `kjor` returns what `godta` does, or `{ igjen: { handling, instruks? } }` for a new round on the suggestion
+  (`bestilling.forslag`). `felt` asks for a line of text first.
+- `renTekst`: how a text reads without its formatting. For showing only.
+
+Rules for the app:
+
+- Hide the editor's own toolbar while the card is open, and keep the text visibly marked (`onApenEndret`).
+- When the document changes, call `ref.lukk()` and `ref.fjernAngre()`: the range and the undo no longer fit. Both are
+  safe during the app's own write and undo; the undo line still comes, and «Angret» still stands.
+- ⌘J is taken in the capture phase, only on marked text, and never inside `.cw-bar`. `snarveier={false}` binds no
+  `document` key; `visPille={false}` leaves out the pill, for an app that calls `ref.apne()` from its toolbar.
+
+What the user gets: Enter accepts (or closes an explanation), a held Enter does not; Esc stops, then closes; Prøv
+igjen sends the same again. The undo line stands for 8 seconds. The comparison is of plain text, word by word; a
+rewrite with little in common, or a very long one, shows as the old block and the new block. Under `mobilBredde`
+(760 px) the pill sits under the text, and the card does not open the keyboard by itself.
 
 ## The contract tests
 

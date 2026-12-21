@@ -243,6 +243,10 @@ Props beyond the contract:
 `historikk` for `send` holds the finished turns before the question (user text and answer, with the `ferdig` id);
 stopped and failed turns are left out. Helpers: `medHendelse`, `tilHistorikk`, `TOM_TRAAD`.
 
+**On marked text:** `AiInline` is the same AI inside a text editor: a pill, a card with the app's actions, removed and
+added words, Godta and Angre. It works with any editor and never writes to the document itself. See
+[docs/bar-contract.md § The inline card](docs/bar-contract.md#the-inline-card). Demo: `/inline.html`.
+
 Demo: `npm run demo` serves `demo/` (a fake app with the prototype's scenarios: `?scenario=normal|treg|feil|brudd|lang`).
 `npm run screenshots` writes light screenshots at 1440 and 390 px to `docs/screenshots/` (Playwright's Chromium, or
 the system Chrome).

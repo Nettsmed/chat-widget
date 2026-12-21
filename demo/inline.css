@@ -1,0 +1,56 @@
+/* The inline demo's page. Not part of the package. */
+::highlight(ai-markert) {
+  background: #fff0b8;
+}
+
+.demo-inline {
+  min-height: 100vh;
+  background: var(--surface);
+}
+
+.demo-inline nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 14px clamp(18px, 5vw, 64px);
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.demo-inline nav b {
+  color: var(--primary);
+}
+
+.demo-inline nav a {
+  color: var(--ink-muted);
+}
+
+.demo-inline nav a[aria-current] {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.demo-inline main {
+  padding: 40px clamp(18px, 5vw, 64px) 320px;
+}
+
+.demo-inline h1 {
+  margin: 0 0 20px;
+  font-size: 26px;
+  font-weight: 500;
+}
+
+/* The card is placed inside this frame and scrolls with it. */
+.demo-ramme {
+  position: relative;
+  max-width: 64ch;
+}
+
+.demo-dok {
+  outline: none;
+  line-height: 1.47;
+}
+
+.demo-dok p {
+  margin: 0 0 12px;
+}

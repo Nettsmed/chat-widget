@@ -4,6 +4,13 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-21
+
+### Added
+- `AiInline` from `@nettsmed/chat-widget/bar` [TSK-22702]: AI on marked text in any editor. A pill «Spør AI ⌘J», the app's actions with an optional second level and a free instruction, the answer as it streams with Stopp, removed and added words with Godta, Forkast and Prøv igjen, and «Endret i teksten · Angre» for 8 seconds. The card never writes to the document: it calls the app's `godta`, only after the user accepts. See `docs/bar-contract.md` § The inline card.
+- `ordDiff(gammel, ny)`: the word diff behind it, pure and without dependencies.
+- `bar.css` imports `inline/inline.css`; it reads the same tokens, so apps change nothing.
+
 ## [0.16.0] - 2026-12-21
 
 ### Added

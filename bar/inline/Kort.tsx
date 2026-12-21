@@ -1,0 +1,182 @@
+"use client";
+// The card under the marked text, one view per phase: the list, the answer as it comes, the finished suggestion as
+// removed and added text, the error line, and «Stoppet».
+import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useStaINederst } from "../useStaINederst";
+import { ordDiff } from "./ordDiff";
+import type { InlineTekster } from "./tekster";
+import type { InlineEkstra } from "./types";
+import { kanGodtas, type InlineOkt, type InlineStyring } from "./useInlineOkt";
+
+type Props<M> = {
+  okt: InlineOkt<M>;
+  styring: InlineStyring<M>;
+  ekstra: readonly InlineEkstra<M>[];
+  /** How an answer reads as plain text. For showing only. */
+  renTekst: (tekst: string) => string;
+  tekster: InlineTekster;
+  visTaster: boolean;
+};
+
+const Tast = ({ vis, children }: { vis: boolean; children: ReactNode }) =>
+  (vis ? <kbd className="cw-inline-tast" aria-hidden="true">{children}</kbd> : null);
+
+function Statuser({ statuser, aktiv, tenker }: { statuser: readonly string[]; aktiv: boolean; tenker: string }) {
+  const linjer = statuser.length || !aktiv ? statuser : [tenker];
+  return (
+    <ul className="cw-bar-steps" aria-live="polite">
+      {linjer.map((s, i) => <li key={i} data-aktiv={aktiv && i === linjer.length - 1 ? "true" : undefined}>{s}</li>)}
+    </ul>
+  );
+}
+
+function Skriver<M>({ okt, styring, renTekst, tekster }: Props<M>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useStaINederst(ref, okt.tekst);
+  return (
+    <>
+      <Statuser statuser={okt.statuser} aktiv={!okt.tekst} tenker={tekster.tenker} />
+      <div ref={ref} className="cw-inline-tekst" data-strommer="true" hidden={!okt.tekst}>
+        {renTekst(okt.tekst)}<span className="cw-bar-caret" aria-hidden="true" />
+      </div>
+      <div className="cw-inline-knapper">
+        <button type="button" className="cw-inline-knapp" onClick={styring.stopp}>{tekster.stopp}</button>
+      </div>
+    </>
+  );
+}
+
+function Endring({ gammel, ny }: { gammel: string; ny: string }) {
+  // Same words, other formatting: nothing to strike out, so the new text shows as added.
+  const deler = useMemo(() => (gammel === ny ? ordDiff("", ny) : ordDiff(gammel, ny)), [gammel, ny]);
+  const blokk = deler.length === 2 && deler.every((d) => d.slag !== "lik");
+  return (
+    <div className="cw-inline-tekst cw-inline-diff" data-visning={blokk ? "blokk" : "ord"} tabIndex={-1}>
+      {deler.map((d, i) => {
+        if (d.slag === "fjernet") return <del key={i}>{d.tekst}</del>;
+        return d.slag === "lagt" ? <ins key={i}>{d.tekst}</ins> : <span key={i}>{d.tekst}</span>;
+      })}
+    </div>
+  );
+}
+
+/** The app's own buttons. One with `felt` asks for a line of text first. */
+function Ekstra<M>({ okt, styring, ekstra, tekster }: Pick<Props<M>, "okt" | "styring" | "ekstra" | "tekster">) {
+  const [apen, settApen] = useState<InlineEkstra<M> | null>(null);
+  const [tekst, settTekst] = useState("");
+  const knappRef = useRef<HTMLButtonElement>(null);
+  const kjor = () => { if (apen && tekst.trim()) styring.ekstra(apen, tekst.trim()); };
+  return (
+    <>
+      {ekstra.map((e) => (
+        <button key={e.id} type="button" className="cw-inline-knapp" data-ekstra={e.id} aria-disabled={okt.opptatt}
+          ref={apen?.id === e.id ? knappRef : undefined} aria-expanded={e.felt ? apen?.id === e.id : undefined}
+          onClick={() => {
+            if (!e.felt) return styring.ekstra(e, "");
+            settTekst("");
+            settApen(apen?.id === e.id ? null : e);
+          }}>{e.navn}</button>
+      ))}
+      {apen?.felt ? (
+        <div className="cw-inline-composer cw-inline-ekstrafelt">
+          <input className="cw-inline-felt" autoFocus value={tekst} placeholder={apen.felt.plassholder}
+            aria-label={apen.felt.plassholder} enterKeyHint="send" autoComplete="off"
+            onChange={(e) => settTekst(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
+              e.preventDefault();
+              if (e.key === "Enter") return void (e.repeat || kjor());
+              e.stopPropagation();
+              knappRef.current?.focus();
+              settApen(null);
+            }} />
+          <button type="button" className="cw-inline-knapp" disabled={!tekst.trim()}
+            onClick={kjor}>{tekster.send}</button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function Ferdig<M>(p: Props<M>) {
+  const { okt, styring, renTekst, tekster, visTaster } = p;
+  const forklaring = okt.slag === "forklaring";
+  const kan = kanGodtas(okt);
+  const ekstra = p.ekstra.filter((e) => e.gjelder === "alle" || (e.gjelder ?? "endring") === okt.slag);
+  const tegnet = kan ? <Endring gammel={renTekst(okt.markering.tekst)} ny={renTekst(okt.tekst)} />
+    : <div className="cw-inline-tekst">{renTekst(okt.tekst)}</div>;
+  return (
+    <>
+      {tegnet}
+      {forklaring || kan ? null : <div className="cw-bar-stopped">{tekster.ingenEndring}</div>}
+      {okt.brukFeil ? <div className="cw-bar-error" role="alert">{okt.brukFeil}</div> : null}
+      <div className="cw-inline-knapper">
+        {kan ? (
+          <button type="button" className="cw-inline-knapp" data-hoved="true" aria-disabled={okt.opptatt}
+            onClick={styring.godta}>
+            {okt.markering.tekst.trim() ? tekster.godta : tekster.settInn} <Tast vis={visTaster}>⏎</Tast>
+          </button>
+        ) : null}
+        <button type="button" className="cw-inline-knapp" data-hoved={forklaring ? "true" : undefined}
+          aria-disabled={okt.opptatt}
+          onClick={() => { if (!okt.opptatt) styring.lukk(); }}>
+          {forklaring ? tekster.lukk : tekster.forkast} <Tast vis={visTaster}>{forklaring ? "⏎" : "Esc"}</Tast>
+        </button>
+        <button type="button" className="cw-inline-knapp" aria-disabled={okt.opptatt} onClick={styring.igjen}>
+          {tekster.provIgjen}
+        </button>
+        <Ekstra okt={okt} styring={styring} ekstra={ekstra} tekster={tekster} />
+      </div>
+    </>
+  );
+}
+
+function Avbrutt<M>({ okt, styring, tekster }: Props<M>) {
+  return (
+    <>
+      {okt.fase === "feil" ? <div className="cw-bar-error" role="alert">{okt.feil}</div>
+        : <div className="cw-bar-stopped" role="status">{tekster.stoppet}</div>}
+      <div className="cw-inline-knapper">
+        {okt.kanProvesIgjen ? (
+          <button type="button" className="cw-inline-knapp" onClick={styring.igjen}>{tekster.provIgjen}</button>
+        ) : null}
+        <button type="button" className="cw-inline-knapp" onClick={styring.lukk}>{tekster.lukk}</button>
+      </div>
+    </>
+  );
+}
+
+type KortProps<M> = Props<M> & { kortRef: RefObject<HTMLDivElement | null>; liste: ReactNode };
+
+export function Kort<M>({ kortRef, liste, ...p }: KortProps<M>) {
+  const { okt, styring, tekster } = p;
+  /** Esc stops a running answer, else closes. Enter is Godta, or Lukk on an explanation. A held key does nothing. */
+  const paaTast = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.defaultPrevented || e.nativeEvent.isComposing) return;
+    const snarvei = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "j";
+    if (e.key === "Escape" || snarvei) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat || okt.opptatt) return;
+      if (okt.fase === "skriver" && !snarvei) styring.stopp();
+      else styring.lukk();
+    } else if (e.key === "Enter") {
+      e.stopPropagation();
+      if (e.repeat) return e.preventDefault();
+      if ((e.target as Element).closest("button, input")) return;
+      e.preventDefault();
+      if (okt.fase !== "ferdig") return;
+      if (okt.slag === "forklaring") styring.lukk();
+      else styring.godta();
+    }
+  };
+  return (
+    <div ref={kortRef} className="cw-inline-kort" role="dialog" aria-label={tekster.kortTittel} tabIndex={-1}
+      data-fase={okt.fase} aria-busy={okt.fase === "skriver" || okt.opptatt} onKeyDown={paaTast}>
+      {okt.fase === "liste" ? liste : null}
+      {okt.fase === "skriver" ? <Skriver {...p} /> : null}
+      {okt.fase === "ferdig" ? <Ferdig {...p} /> : null}
+      {okt.fase === "stoppet" || okt.fase === "feil" ? <Avbrutt {...p} /> : null}
+    </div>
+  );
+}

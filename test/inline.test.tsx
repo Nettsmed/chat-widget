@@ -1,0 +1,576 @@
+// @vitest-environment jsdom
+// The inline card against its contract: the document is touched only by the app's own functions, and only after the
+// user accepts. Stopp, Godta, Forkast, Prøv igjen, the error line, the 8 s undo line and the keyboard.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createRef, StrictMode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import {
+  AiInline, FRI_HANDLING, type AiInlineHandle, type AiInlineProps, type BarHendelse, type InlineHandling,
+  type InlineMarkering, type InlineSend, type InlineUtfall,
+} from "../bar";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+type D = { fra: number; til: number };
+const GAMMEL = "Vi kan ogås bruke AI her.";
+const NY = "Vi kan også bruke AI her.";
+const merk = (tekst = GAMMEL): InlineMarkering<D> => ({
+  tekst, anker: () => ({ left: 40, top: 200, bottom: 220 }), data: { fra: 1, til: 9 },
+});
+const HANDLINGER: InlineHandling[] = [
+  { id: "bedre", navn: "Skriv bedre" },
+  { id: "tone", navn: "Endre tone", under: [{ id: "formell", navn: "Mer formell" }, { id: "kort", navn: "Direkte" }] },
+  { id: "forklar", navn: "Forklar", slag: "forklaring" },
+];
+
+let rot: Root;
+let vert: HTMLDivElement;
+let ref: React.RefObject<AiInlineHandle<D> | null>;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vert = document.createElement("div");
+  document.body.append(vert);
+  rot = createRoot(vert);
+  ref = createRef();
+});
+
+afterEach(() => {
+  act(() => rot.unmount());
+  vert.remove();
+  vi.useRealTimers();
+});
+
+async function* strom(...h: BarHendelse[]): AsyncGenerator<BarHendelse> {
+  yield* h;
+}
+const svar = (tekst: string): InlineSend<D> => () => strom({ type: "tekst", delta: tekst }, { type: "ferdig" });
+/** Some text, then nothing until the signal aborts. */
+const henger: InlineSend<D> = async function* (_b, signal) {
+  yield { type: "status", tekst: "Leser teksten" };
+  yield { type: "tekst", delta: "Vi kan" };
+  await new Promise<void>((ok) => signal.addEventListener("abort", () => ok(), { once: true }));
+};
+
+function oppsett(send: InlineSend<D> = svar(NY), ekstra: Partial<AiInlineProps<D>> = {}) {
+  const angre = vi.fn();
+  const godta = vi.fn((): InlineUtfall | Promise<InlineUtfall> => ({ ok: true, angre }));
+  const sendSpy = vi.fn(send);
+  const onApenEndret = vi.fn();
+  const props: AiInlineProps<D> = {
+    markering: merk(), handlinger: HANDLINGER, send: sendSpy, godta, onApenEndret, ref, ...ekstra,
+  };
+  const tegn = (p: Partial<AiInlineProps<D>> = {}) =>
+    act(() => rot.render(<StrictMode><AiInline<D> {...props} {...p} /></StrictMode>));
+  tegn();
+  act(() => vi.advanceTimersByTime(200));
+  return { angre, godta, send: sendSpy, onApenEndret, tegn };
+}
+
+const $ = <T extends Element = HTMLElement>(s: string) => vert.querySelector<T>(s);
+const kort = () => $(".cw-inline-kort");
+const linje = () => $(".cw-inline-linje:not([hidden])");
+const fase = () => kort()?.getAttribute("data-fase");
+const knapp = (navn: string) => [...vert.querySelectorAll("button")]
+  .find((b) => b.getAttribute("aria-label") === navn || b.textContent?.trim().startsWith(navn));
+const trykk = (navn: string) => act(async () => {
+  const b = knapp(navn);
+  if (!b) throw new Error(`no button «${navn}» in ${vert.textContent}`);
+  b.click();
+});
+/** A key where the focus is, like a real press. A button's own Enter is the browser's, so not simulated. */
+const tast = async (key: string, valg: KeyboardEventInit = {}) => {
+  const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...valg });
+  await act(async () => {
+    (document.activeElement ?? document.body).dispatchEvent(e);
+    await vi.advanceTimersByTimeAsync(0); // lets a stream with several steps run to its end
+  });
+  return e;
+};
+function skriv(tekst: string) {
+  const felt = document.activeElement as HTMLInputElement;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(felt, tekst);
+    felt.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+const apneOg = async (handling: string) => { await trykk("Spør AI"); await trykk(handling); };
+
+describe("AiInline: the pill and the list", () => {
+  it("shows the pill once the marked text stands still, and nothing without marked text", () => {
+    const { tegn } = oppsett(undefined, { markering: null });
+    expect($(".cw-inline-pille")).toBeNull();
+    tegn({ markering: merk() });
+    expect($(".cw-inline-pille")).toBeNull();
+    act(() => vi.advanceTimersByTime(160));
+    expect($(".cw-inline-pille")?.textContent).toBe("Spør AI ⌘J");
+    tegn({ markering: merk("  ") });
+    expect($(".cw-inline-pille")).toBeNull();
+  });
+
+  it("a press on the pill keeps the editor's selection (mousedown and touchend are cancelled)", () => {
+    oppsett();
+    for (const type of ["mousedown", "touchend"]) {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      act(() => { $(".cw-inline-pille")?.dispatchEvent(e); });
+      expect(e.defaultPrevented).toBe(true);
+    }
+    expect(fase()).toBe("liste");
+  });
+
+  it("the pill opens the list with the field focused, and starts nothing", async () => {
+    const { send, onApenEndret } = oppsett();
+    await trykk("Spør AI");
+    expect(fase()).toBe("liste");
+    expect(document.activeElement).toBe($(".cw-inline-felt"));
+    expect([...vert.querySelectorAll("[data-valg]")].map((b) => b.textContent))
+      .toEqual(["Skriv bedre", "Endre tone ›", "Forklar"]);
+    expect(onApenEndret).toHaveBeenLastCalledWith(true, expect.objectContaining({ fokus: false }));
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("a free instruction goes to send with the marked text and the app's own data", async () => {
+    const { send } = oppsett();
+    await trykk("Spør AI");
+    await tast("Enter");
+    expect(send).not.toHaveBeenCalled();
+    skriv("  gjør den vennligere ");
+    await tast("Enter");
+    expect(send.mock.calls[0]?.[0]).toMatchObject({
+      handling: FRI_HANDLING, instruks: "gjør den vennligere", markering: { tekst: GAMMEL, data: { fra: 1, til: 9 } },
+    });
+  });
+
+  it("the second level: Esc steps back with focus on the action, a choice sends its id", async () => {
+    const { send } = oppsett();
+    await apneOg("Endre tone");
+    expect(document.activeElement?.textContent).toContain("Tilbake");
+    await tast("Escape");
+    expect(fase()).toBe("liste");
+    expect(document.activeElement?.textContent).toContain("Endre tone");
+    await trykk("Endre tone");
+    await trykk("Mer formell");
+    expect(send.mock.calls[0]?.[0]).toMatchObject({ handling: "tone", valg: "formell" });
+  });
+
+  it("arrow keys walk from the field through the actions and back", async () => {
+    oppsett();
+    await trykk("Spør AI");
+    await tast("ArrowRight");
+    expect(document.activeElement).toBe($(".cw-inline-felt"));
+    await tast("ArrowDown");
+    expect(document.activeElement?.textContent).toBe("Skriv bedre");
+    await tast("ArrowRight");
+    expect(document.activeElement?.textContent).toContain("Endre tone");
+    await tast("ArrowUp");
+    await tast("ArrowUp");
+    expect(document.activeElement).toBe($(".cw-inline-felt"));
+  });
+
+  it("a press outside closes the list and leaves the focus to what was pressed", async () => {
+    const { onApenEndret } = oppsett();
+    await trykk("Spør AI");
+    act(() => { document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+    expect(kort()).toBeNull();
+    expect(onApenEndret).toHaveBeenLastCalledWith(false, expect.objectContaining({ fokus: false }));
+  });
+
+  it("without the field the first action has the focus and Lukk is there", async () => {
+    oppsett(undefined, { friInstruks: false });
+    await trykk("Spør AI");
+    expect(document.activeElement?.textContent).toBe("Skriv bedre");
+    await trykk("Lukk");
+    expect(kort()).toBeNull();
+  });
+});
+
+describe("AiInline: ⌘J", () => {
+  it("opens on marked text before anyone else sees the key, and closes again", async () => {
+    oppsett();
+    const andre = vi.fn();
+    document.body.addEventListener("keydown", andre);
+    const e = await tast("j", { metaKey: true });
+    expect(e.defaultPrevented).toBe(true);
+    expect(andre).not.toHaveBeenCalled();
+    expect(fase()).toBe("liste");
+    await tast("j", { ctrlKey: true });
+    expect(kort()).toBeNull();
+    document.body.removeEventListener("keydown", andre);
+  });
+
+  it("is left alone without marked text, in the bar's field, and with snarveier={false}", async () => {
+    const { tegn } = oppsett(undefined, { markering: null });
+    expect((await tast("j", { metaKey: true })).defaultPrevented).toBe(false);
+    tegn({ markering: merk() });
+    const bar = document.createElement("div");
+    bar.className = "cw-bar";
+    bar.innerHTML = "<textarea></textarea>";
+    document.body.append(bar);
+    bar.querySelector("textarea")?.focus();
+    expect((await tast("j", { metaKey: true })).defaultPrevented).toBe(false);
+    bar.remove();
+    tegn({ markering: merk(), snarveier: false });
+    act(() => vi.advanceTimersByTime(200));
+    expect((await tast("j", { metaKey: true })).defaultPrevented).toBe(false);
+    expect($(".cw-inline-pille")?.textContent?.trim()).toBe("Spør AI");
+    expect(kort()).toBeNull();
+  });
+});
+
+describe("AiInline: the stream", () => {
+  it("shows status and the text as it comes, with Stopp; Stopp aborts and changes nothing", async () => {
+    const { send, godta } = oppsett(henger);
+    await apneOg("Skriv bedre");
+    expect($(".cw-bar-steps")?.textContent).toBe("Leser teksten");
+    expect($(".cw-inline-tekst")?.textContent).toBe("Vi kan");
+    expect(knapp("Godta")).toBeUndefined();
+    const signal = send.mock.calls[0]?.[1];
+    expect(signal?.aborted).toBe(false);
+    await trykk("Stopp");
+    expect(signal?.aborted).toBe(true);
+    expect(fase()).toBe("stoppet");
+    expect(kort()?.textContent).toContain("Stoppet");
+    expect(godta).not.toHaveBeenCalled();
+  });
+
+  it("Esc stops first and closes on the next press; Enter does nothing while it runs", async () => {
+    const { godta, onApenEndret } = oppsett(henger);
+    await apneOg("Skriv bedre");
+    await tast("Enter");
+    expect(fase()).toBe("skriver");
+    await tast("Escape");
+    expect(fase()).toBe("stoppet");
+    await tast("Escape");
+    expect(kort()).toBeNull();
+    expect(onApenEndret).toHaveBeenLastCalledWith(false, expect.objectContaining({ fokus: true }));
+    expect(godta).not.toHaveBeenCalled();
+  });
+
+  it("nothing from a stopped stream reaches the next one", async () => {
+    let slipp = () => {};
+    let n = 0;
+    const send: InlineSend<D> = async function* () {
+      if (n++ > 0) return yield* strom({ type: "tekst", delta: NY }, { type: "ferdig" });
+      yield { type: "tekst", delta: "GAMMELT" };
+      await new Promise<void>((ok) => { slipp = ok; }); // ignores its signal
+      yield { type: "tekst", delta: "SENT" };
+      yield { type: "feil", melding: "sent" };
+    };
+    oppsett(send);
+    await apneOg("Skriv bedre");
+    await trykk("Stopp");
+    await trykk("Prøv igjen");
+    await act(async () => slipp());
+    expect(fase()).toBe("ferdig");
+    expect(kort()?.textContent).not.toContain("SENT");
+  });
+
+  it("unmounting and lukk() abort the stream", async () => {
+    const { send, tegn } = oppsett(henger);
+    await apneOg("Skriv bedre");
+    act(() => ref.current?.lukk());
+    expect(send.mock.calls[0]?.[1].aborted).toBe(true);
+    expect(kort()).toBeNull();
+    tegn();
+    act(() => { ref.current?.start({ handling: "bedre" }); });
+    act(() => rot.render(null));
+    expect(send.mock.calls[1]?.[1].aborted).toBe(true);
+  });
+
+  it.each<[string, InlineSend<D>, string]>([
+    ["a feil event", () => strom({ type: "feil", melding: "Tidsavbrudd." }), "Tidsavbrudd."],
+    ["a thrown error, without its message", () => { throw new Error("hemmelig"); }, "Svaret stoppet før"],
+    ["a stream without an end", () => strom({ type: "tekst", delta: "Halv" }), "Svaret stoppet før"],
+    ["an empty answer", () => strom({ type: "ferdig" }), "Fikk ikke noe svar"],
+  ])("%s is one line and Prøv igjen", async (_navn, forste, melding) => {
+    let n = 0;
+    const { send, godta } = oppsett((b, s) => (n++ === 0 ? forste(b, s) : svar(NY)(b, s)));
+    await apneOg("Skriv bedre");
+    expect($("[role=alert]")?.textContent).toContain(melding);
+    expect(kort()?.textContent).not.toContain("hemmelig");
+    expect(knapp("Godta")).toBeUndefined();
+    await tast("Enter");
+    expect(godta).not.toHaveBeenCalled();
+    await trykk("Prøv igjen");
+    expect(fase()).toBe("ferdig");
+    expect(send.mock.calls[1]?.[0]).toEqual(send.mock.calls[0]?.[0]);
+  });
+
+  it("kanProvesIgjen: false hides Prøv igjen", async () => {
+    oppsett(() => strom({ type: "feil", melding: "For lang tekst.", kanProvesIgjen: false }));
+    await apneOg("Skriv bedre");
+    expect(knapp("Prøv igjen")).toBeUndefined();
+  });
+});
+
+describe("AiInline: a finished suggestion", () => {
+  it("shows removed and added words, and has not touched the document", async () => {
+    const { godta } = oppsett();
+    await apneOg("Skriv bedre");
+    expect($("del")?.textContent).toBe("ogås");
+    expect($("ins")?.textContent).toBe("også");
+    expect(knapp("Godta")?.textContent).toBe("Godta ⏎");
+    expect(godta).not.toHaveBeenCalled();
+  });
+
+  it("Enter accepts once, a held Enter never does", async () => {
+    const { godta } = oppsett();
+    await apneOg("Skriv bedre");
+    await tast("Enter", { repeat: true });
+    expect(godta).not.toHaveBeenCalled();
+    await tast("Enter");
+    expect(godta).toHaveBeenCalledTimes(1);
+    expect(godta).toHaveBeenCalledWith(expect.objectContaining({ tekst: NY }));
+    expect(kort()).toBeNull();
+  });
+
+  it("Forkast and Esc close without calling godta, and no undo line shows", async () => {
+    const { godta } = oppsett();
+    await apneOg("Skriv bedre");
+    await trykk("Forkast");
+    expect(kort()).toBeNull();
+    act(() => vi.advanceTimersByTime(200));
+    await apneOg("Skriv bedre");
+    await tast("Escape");
+    expect(kort()).toBeNull();
+    expect(linje()).toBeNull();
+    expect(godta).not.toHaveBeenCalled();
+  });
+
+  it("Prøv igjen asks for the same again", async () => {
+    const { send } = oppsett();
+    await apneOg("Skriv bedre");
+    await trykk("Prøv igjen");
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]?.[0]).toEqual(send.mock.calls[0]?.[0]);
+  });
+
+  it("an explanation is plain text without Godta; Enter closes it", async () => {
+    const { godta } = oppsett(svar("Den sier at AI kan brukes her."));
+    await apneOg("Forklar");
+    expect($(".cw-inline-tekst")?.textContent).toBe("Den sier at AI kan brukes her.");
+    expect($("del, ins")).toBeNull();
+    expect(knapp("Godta")).toBeUndefined();
+    await tast("Enter");
+    expect(kort()).toBeNull();
+    expect(godta).not.toHaveBeenCalled();
+  });
+
+  it("an unchanged text says so and cannot be accepted", async () => {
+    const { godta } = oppsett(svar(`${GAMMEL}\n`));
+    await apneOg("Skriv bedre");
+    expect(kort()?.textContent).toContain("likt teksten");
+    expect(knapp("Godta")).toBeUndefined();
+    await tast("Enter");
+    expect(godta).not.toHaveBeenCalled();
+  });
+
+  it("renTekst is for showing only: godta gets the text as it came", async () => {
+    const { godta } = oppsett(svar(`**${GAMMEL}**`), { renTekst: (t) => t.replace(/\*\*/g, "") });
+    await apneOg("Skriv bedre");
+    expect($("del")).toBeNull();
+    expect($("ins")?.textContent).toBe(GAMMEL);
+    await trykk("Godta");
+    expect(godta).toHaveBeenCalledWith(expect.objectContaining({ tekst: `**${GAMMEL}**` }));
+  });
+
+  it("a refused or thrown godta keeps the suggestion, without the thrown message", async () => {
+    const { godta } = oppsett();
+    godta.mockReturnValueOnce({ ok: false, feil: "Teksten er endret." })
+      .mockImplementationOnce(() => { throw new Error("hemmelig"); });
+    await apneOg("Skriv bedre");
+    await trykk("Godta");
+    expect($("[role=alert]")?.textContent).toBe("Teksten er endret.");
+    await trykk("Godta");
+    expect($("[role=alert]")?.textContent).toBe("Kunne ikke gjøre det i teksten.");
+    await trykk("Godta");
+    expect(godta).toHaveBeenCalledTimes(3);
+    expect(kort()).toBeNull();
+  });
+
+  it("a slow godta runs once, and Esc waits for it", async () => {
+    const { godta } = oppsett();
+    let ferdig: (u: InlineUtfall) => void = () => {};
+    godta.mockReturnValue(new Promise((ok) => { ferdig = ok; }));
+    await apneOg("Skriv bedre");
+    await trykk("Godta");
+    await trykk("Godta");
+    await tast("Enter");
+    await tast("Escape");
+    expect(godta).toHaveBeenCalledTimes(1);
+    expect(fase()).toBe("ferdig");
+    await act(async () => ferdig({ ok: true }));
+    expect(kort()).toBeNull();
+    expect(linje()?.textContent).toBe("Endret i teksten");
+  });
+
+  it("nothing marked (a caret): the answer is all added, and the button says Sett inn", async () => {
+    oppsett(svar("Ny setning."), { markering: null });
+    act(() => { ref.current?.apne(merk("")); });
+    expect(kort()?.textContent).toContain("Ved markøren");
+    await trykk("Skriv bedre");
+    expect($("del")).toBeNull();
+    expect($("ins")?.textContent).toBe("Ny setning.");
+    expect(knapp("Sett inn")).toBeDefined();
+  });
+});
+
+describe("AiInline: the undo line", () => {
+  it("stands for 8 seconds after Godta", async () => {
+    oppsett();
+    await apneOg("Skriv bedre");
+    await trykk("Godta");
+    expect(linje()?.textContent).toContain("Endret i tekstenAngre");
+    act(() => vi.advanceTimersByTime(7900));
+    expect(linje()).not.toBeNull();
+    act(() => vi.advanceTimersByTime(200));
+    expect(linje()).toBeNull();
+  });
+
+  it("Angre calls the app's undo once and says Angret", async () => {
+    const { angre } = oppsett();
+    await apneOg("Skriv bedre");
+    await trykk("Godta");
+    await trykk("Angre");
+    expect(angre).toHaveBeenCalledTimes(1);
+    expect(linje()?.textContent).toBe("Angret");
+    act(() => vi.advanceTimersByTime(2100));
+    expect(linje()).toBeNull();
+  });
+
+  it("keeps the receipt when the app's own undo changes the document and it calls fjernAngre()", async () => {
+    const { angre } = oppsett();
+    angre.mockImplementation(() => ref.current?.fjernAngre());
+    await apneOg("Skriv bedre");
+    await trykk("Godta");
+    await trykk("Angre");
+    expect(linje()?.textContent).toBe("Angret");
+  });
+
+  it("says so when the undo failed", async () => {
+    const { angre } = oppsett();
+    angre.mockRejectedValue(new Error("hemmelig"));
+    await apneOg("Skriv bedre");
+    await trykk("Godta");
+    await trykk("Angre");
+    expect(linje()?.textContent).toBe("Kunne ikke angre.");
+  });
+
+  it("survives an app that closes the card because its own write changed the document", async () => {
+    const { godta, onApenEndret } = oppsett();
+    godta.mockImplementation(() => {
+      ref.current?.lukk();
+      return { ok: true, angre: () => {} };
+    });
+    await apneOg("Skriv bedre");
+    await trykk("Godta");
+    act(() => ref.current?.lukk());
+    expect(kort()).toBeNull();
+    expect(linje()?.textContent).toContain("Angre");
+    expect(onApenEndret.mock.calls.filter(([apen]) => !apen)).toHaveLength(1);
+  });
+
+  it("fjernAngre() and a new card take it away", async () => {
+    oppsett();
+    await apneOg("Skriv bedre");
+    await trykk("Godta");
+    act(() => ref.current?.fjernAngre());
+    expect(linje()).toBeNull();
+    act(() => vi.advanceTimersByTime(200));
+    await apneOg("Skriv bedre");
+    await trykk("Godta");
+    expect(linje()).not.toBeNull();
+    act(() => vi.advanceTimersByTime(200));
+    await trykk("Spør AI");
+    expect(linje()).toBeNull();
+  });
+});
+
+describe("AiInline: the app's extra actions and handle", () => {
+  it("an extra action runs only on its own press and gets the undo line", async () => {
+    const kjor = vi.fn(() => ({ ok: true as const, melding: "Satt inn under", angre: () => {} }));
+    const { godta } = oppsett(undefined, { ekstra: [{ id: "under", navn: "Sett inn under", kjor }] });
+    await apneOg("Skriv bedre");
+    expect(kjor).not.toHaveBeenCalled();
+    await trykk("Sett inn under");
+    expect(kjor).toHaveBeenCalledWith(expect.objectContaining({ tekst: NY }), "");
+    expect(godta).not.toHaveBeenCalled();
+    expect(kort()).toBeNull();
+    expect(linje()?.textContent).toContain("Satt inn under");
+  });
+
+  it("one with a field asks for text, and may ask for a new round on the suggestion", async () => {
+    const { send, godta } = oppsett(undefined, {
+      ekstra: [{
+        id: "be", navn: "Be om endring", felt: { plassholder: "Hva skal endres?" },
+        kjor: (_f, instruks) => ({ igjen: { handling: FRI_HANDLING, instruks } }),
+      }],
+    });
+    await apneOg("Skriv bedre");
+    await trykk("Be om endring");
+    skriv("kortere");
+    await tast("Enter");
+    expect(godta).not.toHaveBeenCalled();
+    expect(send.mock.calls[1]?.[0]).toMatchObject({ handling: FRI_HANDLING, instruks: "kortere", forslag: NY });
+    // Still compared with what stands in the document.
+    expect($("del")?.textContent).toBe("ogås");
+  });
+
+  it("Esc in that field closes only the field", async () => {
+    oppsett(undefined, {
+      ekstra: [{ id: "be", navn: "Be om endring", felt: { plassholder: "Hva?" }, kjor: () => ({ ok: true }) }],
+    });
+    await apneOg("Skriv bedre");
+    await trykk("Be om endring");
+    await tast("Escape");
+    expect($(".cw-inline-ekstrafelt")).toBeNull();
+    expect(fase()).toBe("ferdig");
+    expect(document.activeElement?.textContent).toBe("Be om endring");
+  });
+
+  it("explanations get only the extras that ask for them", async () => {
+    const kjor = () => ({ ok: true as const });
+    oppsett(svar("Forklaring"), { ekstra: [
+      { id: "a", navn: "Bare endring", kjor }, { id: "b", navn: "Begge", gjelder: "alle", kjor },
+    ] });
+    await apneOg("Forklar");
+    expect([...vert.querySelectorAll("[data-ekstra]")].map((b) => b.textContent)).toEqual(["Begge"]);
+  });
+
+  it("apne and start answer false without marked text; start skips the list", async () => {
+    const { send, tegn } = oppsett(undefined, { markering: null, visPille: false });
+    expect(ref.current?.apne()).toBe(false);
+    expect(ref.current?.start({ handling: "bedre" })).toBe(false);
+    tegn({ markering: merk(), visPille: false });
+    act(() => vi.advanceTimersByTime(200));
+    expect($(".cw-inline-pille")).toBeNull();
+    await act(async () => { ref.current?.start({ handling: "fri", instruks: "kort" }); });
+    expect(send.mock.calls[0]?.[0]).toMatchObject({ handling: "fri", instruks: "kort" });
+    expect(fase()).toBe("ferdig");
+  });
+
+  it("the open card keeps its marked text when the app's selection moves or goes away", async () => {
+    const { tegn, godta } = oppsett();
+    await trykk("Spør AI");
+    tegn({ markering: null });
+    await trykk("Skriv bedre");
+    await trykk("Godta");
+    expect(godta).toHaveBeenCalledWith(expect.objectContaining({ markering: expect.objectContaining({ tekst: GAMMEL }) }));
+  });
+
+  it("does not take the focus from another field when the answer comes", async () => {
+    let slipp = () => {};
+    oppsett(async function* () {
+      await new Promise<void>((ok) => { slipp = ok; });
+      yield* strom({ type: "tekst", delta: NY }, { type: "ferdig" });
+    });
+    await apneOg("Skriv bedre");
+    const annet = document.createElement("input");
+    document.body.append(annet);
+    annet.focus();
+    await act(async () => slipp());
+    expect(fase()).toBe("ferdig");
+    expect(document.activeElement).toBe(annet);
+    annet.remove();
+  });
+});
