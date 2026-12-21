@@ -4,6 +4,11 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-21
+
+### Fixed
+- The field renders at 16px again [TSK-22702]. A more specific `font: inherit` gave it the bar's 15px, so iOS zoomed the page when the field got focus and the sheet stood shifted, with its close button out of view.
+
 ## [0.16.0] - 2026-12-21
 
 ### Added

@@ -22,8 +22,13 @@
   box-sizing: border-box;
 }
 
-.cw-bar button,
-.cw-bar textarea {
+.cw-bar button {
+  font: inherit;
+  color: inherit;
+}
+
+/* No specificity from .cw-bar, so .cw-bar-field keeps its 16px: under that, iOS zooms the page on focus. */
+:where(.cw-bar) textarea {
   font: inherit;
   color: inherit;
 }
