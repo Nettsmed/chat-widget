@@ -78,12 +78,14 @@ Rules:
 
 Helpers, none of them importing `ai`:
 
-- `fraUiMeldingsDeler(deler, { verktoyStatus?, signal? })`: maps already parsed AI SDK UI message chunks to
+- `fraUiMeldingsDeler(deler, { verktoyStatus?, signal?, feilTekst? })`: maps already parsed AI SDK UI message chunks to
   `BarHendelse` by shape. The app parses the bytes with its own `ai` version. Mapping: `text-delta` → `tekst`,
   `tool-input-start` → `status` (text from `verktoyStatus(toolName)`, default the tool name), `data-<navn>` → `data`,
   `reset-step` (ai 7) → `erstatt` with the text before the step, `error` → `feil` (`errorText`), `finish` → `ferdig`
   (with the `messageId` of `start`), `abort` → quiet end. Other chunks are skipped. A source that ends or throws
-  without `finish` gives one `feil` with `kanProvesIgjen: true`, unless `signal` is aborted.
+  without `finish` gives one `feil` with `kanProvesIgjen: true`. Abort is always quiet: once `signal` is
+  aborted no further chunk is mapped (an `error` or `finish` chunk after abort yields nothing), and a source that
+  rejects with an error named `AbortError` ends without `feil`, with or without a `signal` option.
   - A thrown error's own message never reaches the user: the `feil` text is generic («Svaret stoppet før det var
     ferdig.») unless the app passes `feilTekst(e)` and chooses what to show. The text of an `error` chunk is what
     the app's own `toUIMessageStream({ onError })` wrote, so the app controls it there too.

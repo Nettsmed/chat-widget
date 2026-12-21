@@ -52,9 +52,14 @@ function steg(del: Record<string, unknown>, t: Tilstand, valg: UiDelerValg): Sva
   return { hendelser: [] };
 }
 
+/** An error named `AbortError` (what `fetch` and the AI SDK throw on abort) is a quiet stop, not a failure. */
+const erAbortError = (e: unknown) =>
+  typeof e === "object" && e !== null && (e as { name?: unknown }).name === "AbortError";
+
 /**
  * Maps parsed UI message chunks (`text-delta`, `error`, `finish`, `data-*`, tool steps, `reset-step`, `abort`) to bar
- * events. Ends with exactly one `ferdig` or `feil`, except on abort (`abort` chunk or `signal`), which ends silently.
+ * events. Ends with exactly one `ferdig` or `feil`, except on abort (`abort` chunk, `signal` aborted before a chunk is
+ * mapped, or a thrown `AbortError`), which ends silently.
  * A source that ends or throws without a finish gives `feil` with `kanProvesIgjen: true`; on a throw the text comes
  * from `feilTekst` (default generic, never the error's own message).
  */
@@ -62,14 +67,14 @@ export async function* fraUiMeldingsDeler(deler: Kilde<unknown>, valg: UiDelerVa
   const t: Tilstand = { tekst: "", stegStart: 0 };
   try {
     for await (const del of somIterabel(deler)) {
+      if (valg.signal?.aborted) return;
       if (typeof del !== "object" || del === null) continue;
       const svar = steg(del as Record<string, unknown>, t, valg);
       yield* svar.hendelser;
       if (svar.slutt) return;
-      if (valg.signal?.aborted) return;
     }
   } catch (e) {
-    if (valg.signal?.aborted) return;
+    if (valg.signal?.aborted || erAbortError(e)) return;
     yield { type: "feil", melding: valg.feilTekst?.(e) ?? STOPPET_UTEN_SLUTT, kanProvesIgjen: true };
     return;
   }

@@ -157,4 +157,24 @@ describe("fraUiMeldingsDeler on chunks from real ai@6 and ai@7", () => {
     for await (const h of fraUiMeldingsDeler(kaster(), { feilTekst: () => "Modellen svarte ikke." })) egen.push(h);
     expect(egen.at(-1)).toEqual({ type: "feil", melding: "Modellen svarte ikke.", kanProvesIgjen: true });
   });
+
+  it("with the signal already aborted, an error or finish chunk yields neither feil nor ferdig", async () => {
+    const styring = new AbortController();
+    styring.abort();
+    for (const del of [{ type: "error", errorText: "aborted" }, { type: "finish" }]) {
+      const ut: BarHendelse[] = [];
+      for await (const h of fraUiMeldingsDeler([del], { signal: styring.signal })) ut.push(h);
+      expect(ut, del.type).toEqual([]);
+    }
+  });
+
+  it("a source that rejects with an AbortError ends quietly, also without a signal option", async () => {
+    async function* avbryter() {
+      yield { type: "text-delta", delta: "Hei" };
+      throw Object.assign(new Error("The operation was aborted."), { name: "AbortError" });
+    }
+    const ut: BarHendelse[] = [];
+    for await (const h of fraUiMeldingsDeler(avbryter())) ut.push(h);
+    expect(ut).toEqual([{ type: "tekst", delta: "Hei" }]);
+  });
 });
