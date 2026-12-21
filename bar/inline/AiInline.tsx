@@ -47,6 +47,8 @@ export type AiInlineProps<M> = {
 };
 
 const PILLE_VENTER_MS = 150;
+/** What a user scrolls with: wheel, finger, keys, the scrollbar. */
+const GESTER = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
 
 /** True once the marked text has stood still, so the pill does not follow a selection being dragged. */
 function useRo(nokkel: string | null): boolean {
@@ -68,8 +70,10 @@ function useFokus<M>(
   const mobilRef = useRef(mobil);
   mobilRef.current = mobil;
   const startet = okt?.bestilling;
-  // Whether the whole card was in view after the last scroll. Scrolled away from it, the user is never pulled back.
+  // Once the user has scrolled the card out of view, the page is never pulled back to it. Only after a gesture: the
+  // card's own smooth scroll also passes places where the card is not in view.
   const synlig = useRef(true);
+  const bruker = useRef(false);
   useLayoutEffect(() => {
     const kort = kortRef.current;
     if (!fase || !kort) return;
@@ -78,7 +82,10 @@ function useFokus<M>(
     if (fase === "liste" && !mobilRef.current) {
       (feltRef.current ?? kort.querySelector<HTMLElement>("[data-valg]"))?.focus({ preventScroll: true });
     } else if (fase === "liste" || fase === "skriver" || ledig) kort.focus({ preventScroll: true });
-    if (fase === "liste" || fase === "skriver") synlig.current = true;
+    if (fase === "liste" || fase === "skriver") {
+      synlig.current = true;
+      bruker.current = false;
+    }
     if (synlig.current) kort.scrollIntoView?.({ block: "nearest" });
   }, [okt?.nr, fase, startet, kortRef, feltRef]);
 
@@ -87,20 +94,28 @@ function useFokus<M>(
     if (!fase) return;
     const les = () => {
       const r = kortRef.current?.getBoundingClientRect();
-      if (r) synlig.current = r.top >= 0 && r.bottom <= window.innerHeight + 1;
+      if (r) synlig.current = !bruker.current || (r.top >= 0 && r.bottom <= window.innerHeight + 1);
     };
+    const merk = () => { bruker.current = true; };
     document.addEventListener("scroll", les, { capture: true, passive: true });
-    return () => document.removeEventListener("scroll", les, { capture: true });
+    for (const g of GESTER) document.addEventListener(g, merk, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener("scroll", les, { capture: true });
+      for (const g of GESTER) document.removeEventListener(g, merk, { capture: true });
+    };
   }, [fase, kortRef]);
   useLayoutEffect(() => {
     if (fase === "skriver" && synlig.current) kortRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [fase, okt?.tekst, okt?.statuser, kortRef]);
 }
 
-/** With several cards on the page, the key belongs to the one whose container holds the focus. */
+/** With several cards on the page, the key belongs to the one whose parent is the innermost around the focus. */
 function erAnnenEditor(rot: HTMLElement | null, mal: Element): boolean {
-  if (rot?.parentElement?.contains(mal)) return false;
-  return [...document.querySelectorAll(".cw-inline")].some((r) => r !== rot && r.parentElement?.contains(mal));
+  const min = rot?.parentElement;
+  return [...document.querySelectorAll(".cw-inline")].some((r) => {
+    const annen = r.parentElement;
+    return annen !== min && !!annen?.contains(mal) && (!min?.contains(mal) || min.contains(annen));
+  });
 }
 
 /** ⌘J / Ctrl+J opens the card on marked text, before the editor or the bar sees the key. Pressed again it closes. */

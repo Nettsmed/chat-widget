@@ -66,6 +66,7 @@ function Ekstra<M>({ okt, styring, ekstra, tekster }: Pick<Props<M>, "okt" | "st
   // The id, not the action: the app may give a new `kjor` while the user types.
   const [apenId, settApenId] = useState<string | null>(null);
   const apen = ekstra.find((e) => e.id === apenId);
+  if (apenId !== null && !apen) settApenId(null); // gone: it must not open again by itself and take the focus
   const [tekst, settTekst] = useState("");
   const knappRef = useRef<HTMLButtonElement>(null);
   const kjor = () => { if (apen && tekst.trim()) styring.ekstra(apen, tekst.trim()); };

@@ -159,10 +159,11 @@ export function useInlineOkt<M>(valg: Valg<M>) {
     } catch {
       u = { ok: false, feil: tekster.brukFeilet };
     }
-    if (borte.current) return;
     const samme = naa.current?.nr === o.nr;
     if ("igjen" in u) {
-      if (samme) void kjor({ ...u.igjen, forslag: o.tekst, markering: o.markering });
+      // Off the page there is nobody to read a new answer, and nothing left to abort it.
+      if (samme && borte.current) lukk();
+      else if (samme) void kjor({ ...u.igjen, forslag: o.tekst, markering: o.markering });
     } else if (!u.ok) {
       const { feil } = u;
       if (samme) endre((x) => ({ ...x, opptatt: false, brukFeil: feil }));

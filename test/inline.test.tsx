@@ -595,10 +595,18 @@ describe("AiInline: edges", () => {
     rull.mockClear();
     await send({ type: "tekst", delta: "Vi " });
     expect(rull).toHaveBeenCalled();
-    bunn = -300; // the user scrolled past it
+    // The card's own smooth scroll passes places where the card is not in view. That is not the user leaving.
+    bunn = -300;
     act(() => { document.dispatchEvent(new Event("scroll")); });
     rull.mockClear();
     await send({ type: "tekst", delta: "kan" });
+    expect(rull).toHaveBeenCalled();
+    act(() => {
+      document.dispatchEvent(new Event("wheel")); // the user scrolls past it
+      document.dispatchEvent(new Event("scroll"));
+    });
+    rull.mockClear();
+    await send({ type: "tekst", delta: " bruke" });
     await send({ type: "ferdig" });
     expect(fase()).toBe("ferdig");
     expect(rull).not.toHaveBeenCalled();
@@ -642,6 +650,28 @@ describe("AiInline: edges", () => {
     expect($("#b .cw-inline-kort")).not.toBeNull();
   });
 
+  it("with one editor inside another's container, ⌘J goes to the innermost", async () => {
+    const kortet = (
+      <AiInline<D> markering={merk()} handlinger={HANDLINGER} send={svar(NY)} godta={() => ({ ok: true })} />
+    );
+    act(() => rot.render(<div id="ytre">{kortet}<div id="indre"><textarea />{kortet}</div></div>));
+    $<HTMLTextAreaElement>("#indre textarea")?.focus();
+    await tast("j", { metaKey: true });
+    expect(vert.querySelectorAll(".cw-inline-kort")).toHaveLength(1);
+    expect($("#indre .cw-inline-kort")).not.toBeNull();
+  });
+
+  it("the app hears that the card closed also when its godta took the card off the page", async () => {
+    const { godta, onApenEndret } = oppsett();
+    let ferdig: (u: InlineUtfall) => void = () => {};
+    godta.mockReturnValue(new Promise((ok) => { ferdig = ok; }));
+    await apneOg("Skriv bedre");
+    await trykk("Godta");
+    act(() => rot.render(null));
+    await act(async () => ferdig({ ok: true }));
+    expect(onApenEndret.mock.calls.filter(([apen]) => !apen)).toHaveLength(1);
+  });
+
   it("an extra action that answers after unmount starts no new round", async () => {
     let ferdig: (u: { igjen: { handling: string } }) => void = () => {};
     const { send } = oppsett(undefined, {
@@ -663,9 +693,13 @@ describe("AiInline: edges", () => {
     skriv("kortere");
     tegn({ ekstra: [] });
     expect($(".cw-inline-ekstrafelt")).toBeNull();
+    // It does not open again by itself and take the focus.
+    tegn({ ekstra: be(gammel) });
+    expect($(".cw-inline-ekstrafelt")).toBeNull();
+    await trykk("Be om endring");
+    skriv("kortere");
     tegn({ ekstra: be(ny) });
-    await tast("Enter", {});
-    if (!ny.mock.calls.length) await trykk("Send");
+    await tast("Enter");
     expect(gammel).not.toHaveBeenCalled();
     expect(ny).toHaveBeenCalledTimes(1);
   });
