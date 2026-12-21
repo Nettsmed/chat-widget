@@ -91,6 +91,7 @@ async function sjekkTastatur(naar) {
   sjekk(`${naar}: head and ✕ are in view`, hode && lukk, rund({ hode: m.hode, lukk: m.lukk, vv: m.vv }));
   const over = (b) => innenfor(b, m.vv) && paaSkjerm(m, 0, b.bottom)[1] <= tast.y + 1;
   sjekk(`${naar}: the field is above the keyboard`, over(m.felt), rund({ felt: m.felt, vv: m.vv, tast }));
+  sjekk(`${naar}: the page behind stands still`, Math.abs(m.scrollY - RULL) <= 1, { scrollY: m.scrollY, ventet: RULL });
   if (m.melding) {
     const bunn = m.melding.bottom <= m.fot.top + 1;
     sjekk(`${naar}: the last message ends above the field`, bunn && over({ ...m.melding, top: m.vv.top }),
@@ -121,7 +122,9 @@ async function dra(fraTopp, dy, { steg, ms, hvil = 0 }) {
 
 async function sporr(tekst) {
   const for_ = (await les()).ferdige;
-  await s.skriv(`${tekst}\n`);
+  await s.skriv(tekst);
+  if (for_ === 0) await sjekkTastatur("while typing");
+  await s.trykk(...await s.sendTast());
   if (!await til(async () => (await les()).ferdige > for_, 60_000)) throw new Error(`no answer to «${tekst}»`);
 }
 
@@ -192,13 +195,16 @@ async function kjor(base) {
   await s.apne(`${base}?scenario=lang`);
   if (!await til(async () => (await les()).pille)) throw new Error("the demo never showed the pill");
   await s.side((y) => scrollTo(0, y), RULL);
+  await vent(3000); // Safari's tip comes a moment after the page
+  console.log(`Closed ${await s.lukkTips()} Safari tips`);
   await finnFeste();
   for (const [navn, steg] of STEG) {
     console.log(`\n# ${navn}`);
     await steg().catch(async (feil) => {
       if (feil instanceof DriverFeil) throw feil;
       sjekk(`${navn}: could be driven to the end`, false, feil.message.slice(0, 300));
-      await bilde(`stuck-${navn.replaceAll(/[^a-z]+/g, "-")}`).catch(() => {});
+      const fil = await bilde(`stuck-${navn.replaceAll(/[^a-z]+/g, "-")}`);
+      await writeFile(fil.replace(".png", ".xml"), await s.kilde());
     });
   }
 }

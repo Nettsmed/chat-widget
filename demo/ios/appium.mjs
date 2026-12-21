@@ -46,9 +46,14 @@ export async function startSafari({ enhet, ios, wda }) {
     kontekst = navn;
   };
   const native = async (metode, sti, kropp) => { await bytt(true); return kall(metode, okt + sti, kropp); };
-  const finn = async (klasse) => {
-    const alle = await native("POST", "/elements", { using: "class name", value: `XCUIElementType${klasse}` });
-    return alle[0] ? Object.values(alle[0])[0] : null;
+  /** Ids of the elements on the screen that match an NSPredicate. */
+  const finn = async (vilkar) => (await native("POST", "/elements", { using: "-ios predicate string", value: vilkar }))
+    .map((el) => Object.values(el)[0]);
+  const ramme = (el) => native("GET", `/element/${el}/rect`).catch(() => null);
+  /** The keyboard's frame on the screen, or null when it is down. */
+  const tastatur = async () => {
+    const [el] = await finn('type == "XCUIElementTypeKeyboard"');
+    return el ? ramme(el) : null;
   };
   /** One finger along `punkter`: [x, y, ms since the point before]. The first is where it lands. */
   const finger = (punkter) => native("POST", "/actions", { actions: [{
@@ -66,13 +71,29 @@ export async function startSafari({ enhet, ios, wda }) {
       return kall("POST", `${okt}/execute/sync`, { script: `return (${f}).apply(null, arguments)`, args });
     },
     apne: async (url) => { await bytt(false); await kall("POST", `${okt}/url`, { url }); },
-    /** The keyboard's frame on the screen, or null when it is down. */
-    tastatur: async () => {
-      const el = await finn("Keyboard");
-      return el && native("GET", `/element/${el}/rect`).catch(() => null);
+    tastatur,
+    /** Types into the field that has the keyboard. */
+    skriv: async (tekst) => {
+      const [felt] = await finn('type == "XCUIElementTypeTextView"');
+      if (!felt) throw new Error("no text field has the keyboard");
+      await native("POST", `/element/${felt}/value`, { text: tekst });
     },
-    /** Types into the field that has the keyboard, as key presses. */
-    skriv: async (tekst) => native("POST", `/element/${await finn("TextView")}/value`, { text: tekst }),
+    /** The middle of the software keyboard's own send key. */
+    sendTast: async () => {
+      const tast = await tastatur();
+      const send = await finn('type == "XCUIElementTypeButton" AND name ==[c] "send"');
+      const r = tast && (await Promise.all(send.map(ramme))).find((k) => k && k.y >= tast.y);
+      if (!r) throw new Error("the keyboard has no send key");
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    },
+    /** Closes the tip Safari shows on its first start: it covers the page. */
+    lukkTips: async () => {
+      const knapper = await finn('type == "XCUIElementTypeButton" AND label IN[c] {"close", "dismiss", "close tip"}');
+      for (const el of knapper) await native("POST", `/element/${el}/click`, {});
+      return knapper.length;
+    },
+    /** The screen as XCUITest sees it, to find out why a step got stuck. */
+    kilde: () => native("GET", "/source"),
     /** What the device's screen shows: Safari's own bars and the keyboard included. */
     bilde: (fil) => kjor("xcrun", ["simctl", "io", capabilities.udid, "screenshot", fil]),
     slutt: () => kall("DELETE", okt),
