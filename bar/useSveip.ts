@@ -119,8 +119,8 @@ function lyttEtterSveip(ark: HTMLElement, slor: HTMLElement | null, skjul: () =>
     const [dx, dy] = [t.clientX - drag.x, t.clientY - drag.y];
     // The browser has started a scroll of its own: the touch is no longer ours.
     if (!e.cancelable && !drag.tatt) { drag = null; return; }
-    // From the first pixel down, or iOS starts its scroll before the direction is known.
-    if (e.cancelable && (drag.tatt || dy > Math.abs(dx))) e.preventDefault();
+    // Before the direction is certain, or iOS starts its scroll first; but not for a finger that only shakes.
+    if (e.cancelable && (drag.tatt || (dy >= 3 && dy > Math.abs(dx)))) e.preventDefault();
     if (!ta(drag, dx, dy)) return;
     drag.naa = Math.max(0, dy);
     drag.prover = [...drag.prover.slice(-29), { t: e.timeStamp, y: dy }];

@@ -3,7 +3,7 @@
 // A drag, a hide or a keyboard change never stops an answer, loses typed text or sends anything.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { act, createRef, useState } from "react";
+import { act, Activity, createRef, useState } from "react";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import {
@@ -144,6 +144,10 @@ describe("drag to hide", () => {
     await spor();
     const e = await dra(en(".cw-bar-thread")!, [[104, 50]], 60);
     expect(e!.defaultPrevented).toBe(true);
+    en(".cw-bar-thread")!.style.overflowY = "auto";
+    Object.defineProperty(en(".cw-bar-thread")!, "scrollHeight", { value: 1000 });
+    const skjelv = await dra(en(".cw-bar-thread")!, [[101, 10]], 20);
+    expect(skjelv!.defaultPrevented).toBe(false); // a finger that shakes a pixel may still be on its way up
     const nettleserens = (type: string, y: number | null) => {
       const h = new Event(type, { bubbles: true, cancelable: false });
       Object.defineProperty(h, "touches", { value: y === null ? [] : [{ clientX: 50, clientY: y }] });
@@ -508,6 +512,30 @@ describe("several conversations (BarTraad.id)", () => {
     expect(tilstand(onTraadEndret.mock.lastCall![0])).toEqual(["stoppet"]);
   });
 
+  it("a bar hidden and shown again (React Activity) is not stuck on the answer it lost", async () => {
+    const s = styrtSend();
+    const vis = (mode: "visible" | "hidden") => act(async () => rot.render(
+      <Activity mode={mode}><AiBar tolkKommando={tolk} send={s.send} kontekst={KONTEKST} /></Activity>));
+    await vis("visible");
+    await spor();
+    await vis("hidden");
+    await vis("visible");
+    expect(en('[data-stopp="true"]')).toBeNull();
+    expect(en('[data-tilstand="stoppet"]')).not.toBeNull();
+    await spor("En til");
+    expect(s.send).toHaveBeenCalledTimes(2);
+  });
+
+  it("an answer goes on when the app takes over the thread half way", async () => {
+    const s = styrtSend();
+    const tegn = (mer: Partial<AiBarProps<K>>) => act(async () => rot.render(
+      <AiBar tolkKommando={tolk} send={s.send} kontekst={KONTEKST} {...mer} />));
+    await tegn({});
+    await spor();
+    await tegn({ traad: { turer: [] }, onTraadEndret: () => {} });
+    expect(s.signaler[0]!.aborted).toBe(false);
+  });
+
   it("keeps what the app changed in a running thread when another one is shown", async () => {
     const { velg, lager, slutt, endre } = app();
     await spor("Første");
@@ -644,6 +672,17 @@ describe("dialog focus and Esc", () => {
     act(() => (document.activeElement as HTMLElement).blur());
     await tast(document.body, { key: "Escape" });
     expect(ark()).not.toBeNull(); // the user's own way out of the bar is not undone
+  });
+
+  it("Shift+Tab after such a button goes to the sheet's last control, not to the page behind", async () => {
+    const { slutt } = oppsett();
+    await spor();
+    await slutt[0]!({ type: "feil", melding: "Fikk ikke svar." });
+    const igjen = [...vert.querySelectorAll("button")].find((b) => b.textContent === "Prøv igjen")!;
+    act(() => igjen.focus());
+    await trykk(igjen);
+    await tast(document.body, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(en('[data-stopp="true"]'));
   });
 
   it("Esc hides only when the focus is inside the bar", async () => {

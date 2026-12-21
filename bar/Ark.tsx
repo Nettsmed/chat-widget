@@ -13,11 +13,14 @@ const FOKUSERBAR = "a[href], button:not([disabled]), textarea:not([disabled]), i
 
 const synlig = (el: Element) => (typeof el.checkVisibility === "function" ? el.checkVisibility() : true);
 
+export const fokuserbare = (ark: HTMLElement) =>
+  [...ark.querySelectorAll<HTMLElement>(FOKUSERBAR)].filter(synlig);
+
 /** Tab and Shift+Tab go round inside `ark`. Focus the app has moved elsewhere (its own popover) is left alone. */
 function holdFokus(e: KeyboardEvent<HTMLElement>, ark: HTMLElement | null) {
   const naa = document.activeElement;
   if (e.key !== "Tab" || !ark?.contains(naa)) return;
-  const alle = [...ark.querySelectorAll<HTMLElement>(FOKUSERBAR)].filter(synlig);
+  const alle = fokuserbare(ark);
   const [forste, siste] = [alle[0], alle[alle.length - 1]];
   const mal = e.shiftKey && (naa === forste || naa === ark) ? siste : !e.shiftKey && naa === siste ? forste : null;
   if (!mal) return;

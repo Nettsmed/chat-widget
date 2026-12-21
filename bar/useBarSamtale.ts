@@ -203,16 +203,13 @@ export function useBarSamtale<K>(valg: Valg<K>): BarSamtale {
     void kjor(turId, gammel.sporsmal);
   }, [kjor, naa, oppdater]);
 
-  const varsle = useRef(valg.onTraadEndret);
-  varsle.current = valg.onTraadEndret;
+  const stoppNaa = useRef(stopp);
+  stoppNaa.current = stopp;
   useEffect(() => {
     const kart = aktive.current;
     return () => {
-      for (const a of kart.values()) {
-        a.ctrl.abort();
-        varsle.current?.(medTur(a.traad, a.turId, stoppet));
-      }
-      kart.clear();
+      // Through the bar's own state too: React can hide the bar and show it again with that state (Activity).
+      for (const id of [...kart.keys()]) stoppNaa.current(id);
     };
   }, []);
 
