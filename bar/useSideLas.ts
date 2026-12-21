@@ -23,12 +23,19 @@ export function useSideLas(ark: RefObject<HTMLElement | null>) {
     const side = document.documentElement;
     const forrige = side.style.overflow;
     side.style.overflow = "hidden";
+    // iOS scrolls the page to the caret on the first key, whatever `overflow` says. A fixed body has nothing to scroll.
+    const kropp = document.body.style;
+    const [x, y] = [window.scrollX, window.scrollY];
+    const { position, top, left, right, width } = kropp;
+    Object.assign(kropp, { position: "fixed", top: `${-y}px`, left: `${-x}px`, right: "0", width: "100%" });
     const stopp = (e: TouchEvent) => {
       if (e.touches.length === 1 && e.cancelable && !kanRulle(e.target as Element, el!)) e.preventDefault();
     };
     el?.addEventListener("touchmove", stopp, { passive: false });
     return () => {
       if (side.style.overflow === "hidden") side.style.overflow = forrige;
+      Object.assign(kropp, { position, top, left, right, width });
+      window.scrollTo({ left: x, top: y, behavior: "instant" });
       el?.removeEventListener("touchmove", stopp);
     };
   }, [ark]);
