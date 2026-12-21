@@ -16,6 +16,6 @@
     "jsx": "react-jsx",
     "types": ["node", "react", "react-dom"]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "server/**/*.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "server/**/*.ts", "bar/**/*.ts"],
   "exclude": ["node_modules"]
 }

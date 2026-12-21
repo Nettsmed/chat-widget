@@ -1,0 +1,66 @@
+/*
+ * @nettsmed/chat-widget/bar.css: the bar's styles. Reads only the tokens in docs/bar-contract.md § The token list and
+ * defines none; the app defines every one (check it with `barTokens` from `@nettsmed/chat-widget/bar/kontrakt-test`).
+ * No literal colours, fonts or radii, and no fallback in var(): a missing token must show in the app's design test.
+ * test/bar-design.test.ts guards this file. The bar UI itself arrives in a later release.
+ */
+
+.cw-bar {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.cw-bar-composer {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-block);
+}
+
+.cw-bar-composer:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.cw-bar-hint {
+  color: var(--ink-muted);
+}
+
+.cw-bar-hint[data-slag="grep"] {
+  color: var(--primary);
+}
+
+.cw-bar-hint[data-slag="feil"],
+.cw-bar-error {
+  color: var(--danger);
+}
+
+.cw-bar-key,
+.cw-bar-ref {
+  font-family: var(--font-mono);
+}
+
+.cw-bar-send {
+  background: var(--primary);
+  color: var(--surface);
+  border-radius: var(--radius-control);
+}
+
+.cw-bar-send:hover {
+  background: var(--primary-strong);
+}
+
+.cw-bar-chip {
+  background: var(--surface-sunk);
+  border-radius: var(--radius-pill);
+}
+
+.cw-bar-message[data-rolle="bruker"] {
+  background: var(--selected);
+  border-radius: var(--radius-block);
+}
+
+.cw-bar-sheet {
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}

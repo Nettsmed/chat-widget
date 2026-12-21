@@ -8,7 +8,8 @@
     "src",
     "server",
     "public",
-    "styles"
+    "styles",
+    "bar"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -26,6 +27,15 @@
     "./styles.css": "./styles/widget.css",
     "./widget.js": "./public/widget.js",
     "./site-bridge.js": "./public/site-bridge.js",
+    "./bar": {
+      "types": "./bar/index.ts",
+      "default": "./bar/index.ts"
+    },
+    "./bar/kontrakt-test": {
+      "types": "./bar/kontrakt-test/index.ts",
+      "default": "./bar/kontrakt-test/index.ts"
+    },
+    "./bar.css": "./bar/bar.css",
     "./package.json": "./package.json"
   },
   "peerDependencies": {
@@ -40,20 +50,54 @@
     "react-dom": "^19",
     "react-markdown": "^10",
     "remark-gfm": "^4",
+    "vitest": "^3 || ^4",
     "zod": "^4"
   },
   "peerDependenciesMeta": {
+    "@ai-sdk/anthropic": {
+      "optional": true
+    },
     "@ai-sdk/openai": {
+      "optional": true
+    },
+    "@ai-sdk/react": {
+      "optional": true
+    },
+    "@libsql/client": {
+      "optional": true
+    },
+    "@upstash/ratelimit": {
+      "optional": true
+    },
+    "@upstash/redis": {
+      "optional": true
+    },
+    "ai": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    },
+    "zod": {
       "optional": true
     }
   },
   "devDependencies": {
+    "@ai-sdk/anthropic": "^3",
+    "@ai-sdk/react": "^3",
+    "@libsql/client": "^0.17",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@upstash/ratelimit": "^2",
+    "@upstash/redis": "^1",
+    "ai": "^6",
+    "ai6": "npm:ai@^6",
+    "ai7": "npm:ai@^7",
     "jsdom": "^29.1.1",
     "next": "^16",
     "typescript": "^5",
-    "vitest": "^4.1.9"
+    "vitest": "^4.1.9",
+    "zod": "^4"
   }
 }

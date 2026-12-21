@@ -1,0 +1,20 @@
+/* An app's token mapping, as barTokens() expects it: every bar token defined. */
+:root {
+  --primary: #1f5eff;
+  --primary-strong: #1645c0;
+  --primary-soft: #e6edff;
+  --ink: #16181d;
+  --ink-muted: #5c6370;
+  --line: #e3e5ea;
+  --surface: #ffffff;
+  --surface-sunk: #f4f5f7;
+  --page: #fafafb;
+  --selected: #eef2ff;
+  --danger: #c62828;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+  --radius-control: 8px;
+  --radius-block: 12px;
+  --radius-pill: 999px;
+  --shadow-raised: 0 8px 24px rgb(0 0 0 / 12%);
+}
