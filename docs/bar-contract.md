@@ -17,7 +17,9 @@ access. The package never knows what a task is.
 The app can drive the field and keep the keys for itself:
 
 - `ref` (`AiBarHandle`): `settTekst(tekst)` puts text in the field as typing would (the hint is read again, the last
-  outcome is cleared); `fokuser()` does what ⌘J does (shows the thread or opens the mobile sheet, focuses the field).
+  outcome is cleared); `fokuser()` does what ⌘J does (shows the thread or opens the mobile sheet, focuses the field);
+  `lukk()` does what Esc does (hides the thread or closes the mobile sheet) and is reported through
+  `onApenEndret(false)`.
 - `snarveier={false}`: the bar binds no `document` keys, neither ⌘J/Ctrl+J nor Esc. Default `true`. Enter and ⌘⏎ in
   the field are unchanged. The ⌘J hint in the field shows only when `snarveier` is true (and never on mobile).
 - `pille="innebygd"`: the mobile pill sits in normal flow at its container's full width, so the app can place it in

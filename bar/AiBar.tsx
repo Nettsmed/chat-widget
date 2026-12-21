@@ -19,6 +19,8 @@ export type AiBarHandle = {
   settTekst(tekst: string): void;
   /** What ⌘J does: shows the thread (opens the sheet on mobile) and focuses the field. */
   fokuser(): void;
+  /** What Esc does: hides the thread (closes the mobile sheet). Reported through `onApenEndret(false)`. */
+  lukk(): void;
 };
 
 export type AiBarProps<K> = {
@@ -46,7 +48,7 @@ export type AiBarProps<K> = {
   onApenEndret?: (apen: boolean) => void;
   /** Called whenever the field's text changes: typing, `settTekst`, and the clear after a run or send. */
   onTekstEndret?: (tekst: string) => void;
-  /** React 19 ref-as-prop: `settTekst` and `fokuser`. */
+  /** React 19 ref-as-prop: `settTekst`, `fokuser` and `lukk`. */
   ref?: Ref<AiBarHandle>;
 };
 
@@ -156,13 +158,14 @@ function useApen(
     settApen(true);
     feltRef.current?.focus();
   }, [feltRef]);
-  useSnarveier(fokuser, () => settApen(false), snarveier);
+  const lukk = useCallback(() => settApen(false), []);
+  useSnarveier(fokuser, lukk, snarveier);
   useEffect(() => { if (mobil) settApen(false); }, [mobil]);
   useEffect(() => {
     if (apen && skalFokusere.current) feltRef.current?.focus();
     skalFokusere.current = false;
   }, [apen, mobil, feltRef]);
-  return { apen, settApen, fokuser };
+  return { apen, settApen, fokuser, lukk };
 }
 
 /**
@@ -201,6 +204,12 @@ function useSnarveier(fokuser: () => void, skjul: () => void, aktiv: boolean) {
   }, [aktiv]);
 }
 
+/** The app's handle on the bar (`ref`). */
+function useHandtak(ref: Ref<AiBarHandle> | undefined, settTekst: (tekst: string) => void, fokuser: () => void,
+  lukk: () => void) {
+  useImperativeHandle(ref, () => ({ settTekst, fokuser, lukk }), [settTekst, fokuser, lukk]);
+}
+
 export function AiBar<K>(props: AiBarProps<K>) {
   const tekster = { ...STANDARD_TEKSTER, ...props.tekster };
   const samtale = useBarSamtale({
@@ -213,8 +222,8 @@ export function AiBar<K>(props: AiBarProps<K>) {
   const mobil = useErMobil(props.mobilBredde ?? 760);
   const feltRef = useRef<HTMLTextAreaElement>(null);
   const snarveier = props.snarveier ?? true;
-  const { apen, settApen, fokuser } = useApen(mobil, feltRef, snarveier, props.onApenEndret);
-  useImperativeHandle(props.ref, () => ({ settTekst: felt.endreTekst, fokuser }), [felt.endreTekst, fokuser]);
+  const { apen, settApen, fokuser, lukk } = useApen(mobil, feltRef, snarveier, props.onApenEndret);
+  useHandtak(props.ref, felt.endreTekst, fokuser, lukk);
   const harTurer = samtale.traad.turer.length > 0;
 
   // Stop removes the focused button: the field takes focus so the keyboard stays in the bar.
