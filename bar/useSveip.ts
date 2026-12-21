@@ -7,6 +7,10 @@ import { fartVedSlipp, kanDra, lasRetning, skalSkjule, skjulVarighet, type Prove
 const TILBAKE_MS = 220;
 const FELT = "textarea, input, select, [contenteditable]:not([contenteditable='false'])";
 
+const KONTROLL = "a, button, summary, label, [role='button'], [role='link'], [role='checkbox'], [role='switch'], "
+  + "[role='radio'], [role='tab'], [role='option']";
+const RULLER = /auto|scroll/;
+
 const roligBevegelse = () =>
   typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -85,7 +89,51 @@ function lagFolger(lyttere: readonly Lytter[]) {
   };
 }
 
-type Drag = { x: number; y: number; tatt: boolean; naa: number; prover: Prove[] };
+/**
+ * One touch. `slag`: not decided yet, a drag of the sheet, or a scroll of `rull` that the sheet does itself.
+ * `vaar`: a move was prevented, so the browser will not scroll for this touch. `fra`: how far down (px) takes it.
+ */
+type Drag = {
+  x: number; y: number; slag: "vent" | "dra" | "rull"; vaar: boolean; fra: number; rull: Element[]; naa: number;
+  prover: Prove[];
+};
+
+/**
+ * A touch that may drag. `rull` is what scrolls up and down from `mal` to `ark`, innermost first. The first pixel down
+ * takes it, since iOS starts its own scroll on a first move nobody took. The third does on a control, where the finger
+ * may be a tap that shakes, and in an area that scrolls sideways.
+ */
+function nyDrag(t: Touch, mal: Element, ark: HTMLElement, tid: number): Drag {
+  const rull: Element[] = [];
+  let fra = mal.closest(KONTROLL) ? 3 : 0;
+  for (let el: Element | null = mal; el && el !== ark; el = el.parentElement) {
+    const stil = getComputedStyle(el);
+    if (el.scrollHeight > el.clientHeight && RULLER.test(stil.overflowY)) rull.push(el);
+    if (el.scrollWidth > el.clientWidth && RULLER.test(stil.overflowX)) fra = 3;
+  }
+  return { x: t.clientX, y: t.clientY, slag: "vent", vaar: false, fra, rull, naa: 0, prover: [{ t: tid, y: 0 }] };
+}
+
+/** Scrolls `y` px from the top (all were there when the touch started); what one cannot take goes to the next. */
+function rullTil(elementer: readonly Element[], y: number) {
+  let rest = Math.max(0, y);
+  for (const el of elementer) {
+    el.scrollTop = rest;
+    rest = Math.max(0, rest - el.scrollTop);
+  }
+}
+
+/** What an undecided touch has become. Upwards is the browser's, unless its first move was taken: then `rull`. */
+function avgjor(d: Drag, dx: number, dy: number): Drag["slag"] | "slipp" {
+  const retning = lasRetning(dx, dy);
+  if (retning !== "slipp" || !d.vaar || !d.rull.length) return retning;
+  return dy < 0 && -dy > Math.abs(dx) ? "rull" : "slipp";
+}
+
+/** Lowers the keyboard, and keeps the focus in the dialog. */
+function slippFelt(ark: HTMLElement) {
+  if (document.activeElement?.matches(FELT)) ark.focus({ preventScroll: true });
+}
 
 /** Binds the drag to `ark`. Returns the cleanup. */
 function lyttEtterSveip(ark: HTMLElement, slor: HTMLElement | null, skjul: () => void): () => void {
@@ -94,34 +142,29 @@ function lyttEtterSveip(ark: HTMLElement, slor: HTMLElement | null, skjul: () =>
   const start = (e: TouchEvent) => {
     const t = e.touches[0];
     folg(e.target as Element);
-    if (drag?.tatt) slutt.tilbake(); // a second finger ends the drag
+    if (drag?.slag === "dra") slutt.tilbake(); // a second finger ends the drag
     drag = null;
     if (slutt.skjuler() || !t || e.touches.length > 1) return;
     const rull = ark.querySelector(".cw-bar-thread")?.scrollTop ?? 0;
     if (!kanDra(soneFor(e.target as Element, ark), rull)) return;
-    drag = { x: t.clientX, y: t.clientY, tatt: false, naa: 0, prover: [{ t: e.timeStamp, y: 0 }] };
-  };
-  /** Takes the touch once it is a drag downwards; a touch that goes another way is left to the browser. */
-  const ta = (d: Drag, dx: number, dy: number): boolean => {
-    if (d.tatt) return true;
-    const retning = lasRetning(dx, dy);
-    if (retning === "slipp") drag = null;
-    if (retning !== "dra") return false;
-    d.tatt = true;
-    slutt.avbryt();
-    // Lower the keyboard, and keep the focus in the dialog.
-    if (document.activeElement?.matches(FELT)) ark.focus({ preventScroll: true });
-    return true;
+    drag = nyDrag(t, e.target as Element, ark, e.timeStamp);
   };
   const bevegelse = (e: TouchEvent) => {
     const t = e.touches[0];
     if (!drag || !t) return;
     const [dx, dy] = [t.clientX - drag.x, t.clientY - drag.y];
     // The browser has started a scroll of its own: the touch is no longer ours.
-    if (!e.cancelable && !drag.tatt) { drag = null; return; }
-    // Before the direction is certain, or iOS starts its scroll first; but not for a finger that only shakes.
-    if (e.cancelable && (drag.tatt || (dy >= 3 && dy > Math.abs(dx)))) e.preventDefault();
-    if (!ta(drag, dx, dy)) return;
+    if (!e.cancelable && !drag.vaar) { drag = null; return; }
+    if (dy > 0 && dy >= drag.fra && dy > Math.abs(dx)) drag.vaar = true;
+    if (drag.vaar && e.cancelable) e.preventDefault();
+    if (drag.slag === "vent") {
+      const slag = avgjor(drag, dx, dy);
+      if (slag === "slipp") { drag = null; return; }
+      drag.slag = slag;
+      if (slag === "dra") { drag.vaar = true; slutt.avbryt(); slippFelt(ark); }
+    }
+    if (drag.slag === "rull") rullTil(drag.rull, -dy);
+    if (drag.slag !== "dra") return;
     drag.naa = Math.max(0, dy);
     drag.prover = [...drag.prover.slice(-29), { t: e.timeStamp, y: dy }];
     flytt(ark, slor, drag.naa, null);
@@ -129,7 +172,7 @@ function lyttEtterSveip(ark: HTMLElement, slor: HTMLElement | null, skjul: () =>
   const slipp = (e: TouchEvent) => {
     const d = drag;
     drag = null;
-    if (!d?.tatt) return;
+    if (d?.slag !== "dra") return;
     const fart = fartVedSlipp(d.prover, e.timeStamp);
     if (e.type !== "touchcancel" && skalSkjule(d.naa, fart)) slutt.ut(d.naa, fart);
     else slutt.tilbake();

@@ -113,6 +113,13 @@
   border-radius: var(--radius-pill);
 }
 
+.cw-bar-field-slot {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
 .cw-bar-field {
   flex: 1;
   min-width: 0;
@@ -132,11 +139,29 @@
   outline: none;
 }
 
+/* .cw-bar-placeholder is the one that shows. */
 .cw-bar-field::placeholder {
-  color: var(--ink-muted);
+  opacity: 0;
   white-space: nowrap;
   overflow: hidden;
+}
+
+.cw-bar-placeholder {
+  position: absolute;
+  inset: 0;
+  padding: 6px 0;
+  overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+/* By the field's real value: a page from the server takes text before React does. */
+.cw-bar-field:not(:placeholder-shown) + .cw-bar-placeholder {
+  display: none;
 }
 
 .cw-bar-key,
@@ -713,6 +738,15 @@
 
 .cw-bar-sheet-foot .cw-bar-field {
   min-height: 38px;
+  padding: 8px 0;
+}
+
+/* On <html> or <body> while the sheet is open (bar/useSideLas.ts): it must win over the app's own overflow. */
+[data-cw-bar-las] {
+  overflow: hidden !important;
+}
+
+.cw-bar-sheet-foot .cw-bar-placeholder {
   padding: 8px 0;
 }
 

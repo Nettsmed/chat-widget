@@ -9,6 +9,9 @@ import "./tokens.css";
 
 const STARTFORSLAG = ["w fre", "pri høy", "Hva er neste steg?"];
 
+/** `?mobil=960` tries another breakpoint, as an app sets with `mobilBredde`. */
+const MOBIL_BREDDE = Number(new URLSearchParams(location.search).get("mobil")) || 760;
+
 const START: Oppgave = {
   id: "TSK-22683", navn: "Prototype felles AI-UI/UX: Utsikt først, så felles kode", status: "Next action",
   review: "–", pri: "Middels",
@@ -45,7 +48,7 @@ function Demo() {
   scenarioRef.current = scenario;
   const send = useMemo(() => lagSend(() => scenarioRef.current), []);
   const bar = useRef<AiBarHandle>(null);
-  const mobil = useErMobil(760);
+  const mobil = useErMobil(MOBIL_BREDDE);
   const samtaler = useSamtaler();
   const [nylige, settNylige] = useState(false);
   const { alle, status } = samtaler;
@@ -65,6 +68,7 @@ function Demo() {
       <main className="demo-main">
         <OppgaveVisning oppgave={oppgave} />
         <AiBar
+          mobilBredde={MOBIL_BREDDE}
           tolkKommando={tolkKommando}
           send={send}
           kontekst={kontekst}

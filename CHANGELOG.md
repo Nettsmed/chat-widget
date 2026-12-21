@@ -18,7 +18,9 @@ All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile s
 
 ### Changed
 - Esc acts only when the focus is inside the bar, so closing the app's own popover leaves the thread open.
-- The open sheet keeps Tab inside it, gives the focus back to the pill when it closes, and locks the page behind it.
+- The open sheet keeps Tab inside it and gives the focus back to the pill when it closes.
+- The open sheet locks the page behind it: the attribute `data-cw-bar-las` (`overflow: hidden` in bar.css) on `<html>`, or on `<body>` when `<html>` sets no overflow. The page keeps its scroll position while the sheet is open and after it closes. An app that locks the page itself for the sheet must drop that.
+- A placeholder that does not fit ends in an ellipsis. The visible one is `.cw-bar-placeholder`; styling `.cw-bar-field::placeholder` no longer shows.
 - On a phone the context chip has its own row above the field, so neither is cut.
 - The bar paints no background of its own. An app that lets content scroll under it gives it one, through its own wrapper. `--page` leaves the token list.
 - `.cw-bar-pill` is now a button inside `.cw-bar-pill-shell`, which carries the border, shadow and position.

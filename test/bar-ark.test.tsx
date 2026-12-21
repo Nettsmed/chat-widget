@@ -146,8 +146,9 @@ describe("drag to hide", () => {
     expect(e!.defaultPrevented).toBe(true);
     en(".cw-bar-thread")!.style.overflowY = "auto";
     Object.defineProperty(en(".cw-bar-thread")!, "scrollHeight", { value: 1000 });
-    const skjelv = await dra(en(".cw-bar-thread")!, [[101, 10]], 20);
-    expect(skjelv!.defaultPrevented).toBe(false); // a finger that shakes a pixel may still be on its way up
+    // The first pixel decides: iOS starts its own scroll on a first move nobody took.
+    expect((await dra(en(".cw-bar-thread")!, [[101, 10]], 20))!.defaultPrevented).toBe(true);
+    expect((await dra(en(".cw-bar-thread")!, [[99, 10]], 20))!.defaultPrevented).toBe(false); // up: the browser's
     const nettleserens = (type: string, y: number | null) => {
       const h = new Event(type, { bubbles: true, cancelable: false });
       Object.defineProperty(h, "touches", { value: y === null ? [] : [{ clientX: 50, clientY: y }] });
@@ -159,6 +160,62 @@ describe("drag to hide", () => {
       nettleserens("touchend", null);
     });
     expect(ark()).not.toBeNull();
+  });
+
+  it("a touch taken on its first pixel that turns upwards scrolls the thread, and never the sheet", async () => {
+    oppsett();
+    await spor();
+    const t = en(".cw-bar-thread")!;
+    t.style.overflowY = "auto";
+    Object.defineProperty(t, "scrollHeight", { value: 1000 });
+    t.scrollTop = 0;
+    const e = await dra(t, [[101, 10], [97, 30], [60, 60], [40, 90]], 100);
+    expect(e!.defaultPrevented).toBe(true); // iOS gives no scroll once the first move was taken
+    expect(t.scrollTop).toBe(60);
+    expect(ark()!.style.transform).toBe("");
+    t.scrollTop = 0;
+    await dra(t, [[101, 10], [60, 60], [300, 90]], 100);
+    expect(ark()).not.toBeNull(); // back down in the same touch: still a scroll
+  });
+
+  it("such a scroll goes on in the thread when an area inside it has no more", async () => {
+    oppsett();
+    await spor();
+    const t = en(".cw-bar-thread")!;
+    const indre = t.appendChild(document.createElement("div"));
+    for (const [el, maks] of [[t, 900], [indre, 10]] as const) {
+      let topp = 0;
+      el.style.overflowY = "auto";
+      Object.defineProperty(el, "scrollHeight", { value: maks });
+      const set = (y: number) => { topp = Math.min(maks, Math.max(0, y)); };
+      Object.defineProperty(el, "scrollTop", { get: () => topp, set });
+    }
+    await dra(indre, [[101, 10], [40, 90]], 100);
+    expect([indre.scrollTop, t.scrollTop]).toEqual([10, 50]);
+  });
+
+  it("leaves a tap that shakes a pixel on a button or a link in a long thread alone", async () => {
+    oppsett();
+    await spor();
+    const t = en(".cw-bar-thread")!;
+    t.style.overflowY = "auto";
+    Object.defineProperty(t, "scrollHeight", { value: 1000 });
+    for (const slag of ["button", "a", "label"]) {
+      const inni = t.appendChild(document.createElement(slag)).appendChild(document.createElement("span"));
+      expect((await dra(inni, [[101, 10]], 20))!.defaultPrevented).toBe(false);
+      expect((await dra(inni, [[104, 10]], 20))!.defaultPrevented).toBe(true);
+    }
+  });
+
+  it("leaves the first pixel alone in an area that scrolls sideways", async () => {
+    oppsett();
+    await spor();
+    const t = en(".cw-bar-thread")!;
+    const tabell = t.appendChild(document.createElement("div"));
+    tabell.style.overflowX = "auto";
+    Object.defineProperty(tabell, "scrollWidth", { value: 900 });
+    expect((await dra(tabell, [[101, 10]], 20))!.defaultPrevented).toBe(false);
+    expect((await dra(tabell, [[104, 10]], 20))!.defaultPrevented).toBe(true);
   });
 
   it("an interrupted touch springs back", async () => {
@@ -353,16 +410,96 @@ describe("the keyboard", () => {
 });
 
 describe("the page behind", () => {
+  const last = () => [...document.querySelectorAll("[data-cw-bar-las]")];
+
   it("is locked while the sheet is open, and a touch with nothing to scroll does not reach it", async () => {
     document.documentElement.style.overflow = "clip";
     const { ref } = oppsett();
     await trykk(pille());
-    expect(document.documentElement.style.overflow).toBe("hidden");
+    expect(last()).toEqual([document.documentElement]);
     const opp = await dra(en(".cw-bar-sheet-foot")!, [[60, 100]], 110);
     expect(opp!.defaultPrevented).toBe(true);
     act(() => ref.current!.lukk());
+    expect(last()).toEqual([]);
     expect(document.documentElement.style.overflow).toBe("clip");
     document.documentElement.style.overflow = "";
+  });
+
+  // demo/scroll-probe.mjs shows in a browser what the wrong element does: the page jumps to its top.
+  it("is locked on <body> when <html> sets no overflow, and an app dialog's own lock never sees it", async () => {
+    document.body.style.overflow = "auto";
+    const { ref } = oppsett();
+    await trykk(pille());
+    expect(last()).toEqual([document.body]);
+    // An app dialog opens over the sheet and outlives it. It saves and restores the inline style, as most do.
+    const lagret = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    act(() => ref.current!.lukk());
+    expect(last()).toEqual([]);
+    expect(document.body.style.overflow).toBe("hidden");
+    document.body.style.overflow = lagret;
+    expect(document.body.style.overflow).toBe("auto");
+    document.body.style.overflow = "";
+  });
+
+  it("the lock has its rule in bar.css", () => {
+    const css = readFileSync("bar/bar.css", "utf8");
+    expect(css).toMatch(/\[data-cw-bar-las\] \{\s+overflow: hidden !important;\s+\}/);
+  });
+
+  it("goes back to where it was if the keyboard shifted it, and stays where the app scrolled it", async () => {
+    const vv = Object.assign(new EventTarget(), { width: 390, height: 844, offsetLeft: 0, offsetTop: 0, scale: 1 });
+    vi.stubGlobal("visualViewport", vv);
+    const { ref } = oppsett();
+    const rull = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const staar = vi.spyOn(window, "scrollY", "get");
+    const klokke = vi.spyOn(performance, "now");
+    const side = (t: number, y: number) => {
+      klokke.mockReturnValue(t);
+      staar.mockReturnValue(y);
+      window.dispatchEvent(new Event("scroll"));
+    };
+    const tastatur = (t: number, height: number) => act(() => {
+      klokke.mockReturnValue(t);
+      vv.height = height;
+      vv.dispatchEvent(new Event("resize"));
+    });
+    /** Opens at 1500, runs `skjer`, closes. Returns where the page was sent, if anywhere. */
+    const lukkEtter = async (skjer: () => void, fokus = true) => {
+      rull.mockClear();
+      klokke.mockReturnValue(0);
+      staar.mockReturnValue(1500);
+      vv.height = 844;
+      if (fokus) await trykk(pille());
+      else act(() => ref.current!.apne());
+      skjer();
+      act(() => ref.current!.lukk());
+      return rull.mock.calls.map(([til]) => (til as ScrollToOptions).top);
+    };
+    expect(await lukkEtter(() => tastatur(200, 508))).toEqual([]);
+    expect(await lukkEtter(() => { tastatur(200, 508); side(300, 1590); })).toEqual([1500]);
+    expect(rull).toHaveBeenCalledWith({ left: 0, top: 1500, behavior: "instant" });
+    // The field is tapped long after, and iOS shifts the page before it tells about the keyboard.
+    const sent = () => {
+      klokke.mockReturnValue(5000);
+      act(() => felt().focus());
+      side(5010, 1590);
+      tastatur(5200, 508);
+    };
+    expect(await lukkEtter(sent, false)).toEqual([1500]);
+    // The app's own scrolls stand: later, in the handler that closes the sheet, as the keyboard goes, without one.
+    expect(await lukkEtter(() => { tastatur(200, 508); side(5000, 200); })).toEqual([]);
+    expect(await lukkEtter(() => {
+      tastatur(200, 508);
+      side(300, 1590);
+      staar.mockReturnValue(200);
+    })).toEqual([]);
+    expect(await lukkEtter(() => { tastatur(200, 508); tastatur(5000, 844); side(5100, 200); })).toEqual([]);
+    expect(await lukkEtter(() => side(300, 200))).toEqual([]);
+    // The app scrolled first, then the keyboard shifted that place: back to the app's.
+    const begge = () => { side(5000, 200); tastatur(6000, 508); side(6100, 290); };
+    expect(await lukkEtter(begge, false)).toEqual([200]);
+    for (const s of [rull, staar, klokke]) s.mockRestore();
   });
 });
 

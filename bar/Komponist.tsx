@@ -77,17 +77,21 @@ export function Komponist(p: Props) {
       {p.hint}
       <div className="cw-bar-composer">
         {p.kontekstChip ? <span className="cw-bar-chip-slot">{p.kontekstChip}</span> : null}
-        <textarea
-          ref={p.feltRef}
-          className="cw-bar-field"
-          rows={1}
-          value={p.tekst}
-          placeholder={p.tekster.plassholder}
-          aria-label={p.tekster.plassholder}
-          enterKeyHint="send"
-          onChange={(e) => p.onTekst(e.target.value)}
-          onKeyDown={p.onTast}
-        />
+        <span className="cw-bar-field-slot">
+          <textarea
+            ref={p.feltRef}
+            className="cw-bar-field"
+            rows={1}
+            value={p.tekst}
+            placeholder={p.tekster.plassholder}
+            aria-label={p.tekster.plassholder}
+            enterKeyHint="send"
+            onChange={(e) => p.onTekst(e.target.value)}
+            onKeyDown={p.onTast}
+          />
+          {/* A textarea cuts its own placeholder without an ellipsis, so the visible one is drawn here. */}
+          <span className="cw-bar-placeholder" aria-hidden="true">{p.tekster.plassholder}</span>
+        </span>
         {p.visSnarvei ? <kbd className="cw-bar-key" aria-hidden="true">⌘J</kbd> : null}
         {p.verktoy ? <span className="cw-bar-tool-slot">{p.verktoy}</span> : null}
         {p.strommer ? (
