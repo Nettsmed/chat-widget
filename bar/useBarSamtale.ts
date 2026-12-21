@@ -27,7 +27,8 @@ export type BarSamtale = {
   /** Forget the ended answer of one conversation: the user has it in front of them. */
   sett: (samtaleId: string | undefined) => void;
   sporr: (tekst: string, nestenKommando?: boolean) => void;
-  stopp: () => void;
+  /** Stops the answer of `samtaleId`, or of the conversation shown. */
+  stopp: (samtaleId?: string) => void;
   provIgjen: (turId: string) => void;
 };
 
@@ -98,6 +99,8 @@ function useTraadTilstand(
   return { traad: naa.current, naa, oppdater };
 }
 
+type Tilstand = ReturnType<typeof useTraadTilstand>;
+
 type Lesing<K> = Valg<K> & {
   turId: string;
   tekst: string;
@@ -144,10 +147,11 @@ function useJobber() {
   return { jobber, start, slutt, sett };
 }
 
-export function useBarSamtale<K>(valg: Valg<K>): BarSamtale {
-  const aktive = useRef<Aktive>(new Map());
-  const { traad, naa, oppdater } = useTraadTilstand(valg.traad, valg.onTraadEndret, aktive);
-  const { jobber, start, slutt, sett } = useJobber();
+/** Starts and stops answers. One runs per conversation. */
+function useKjoring<K>(
+  valg: Valg<K>, aktive: RefObject<Aktive>, { naa, oppdater }: Pick<Tilstand, "naa" | "oppdater">,
+  { start, slutt }: Pick<ReturnType<typeof useJobber>, "start" | "slutt">,
+) {
   const siste = useRef(valg);
   siste.current = valg;
 
@@ -167,17 +171,26 @@ export function useBarSamtale<K>(valg: Valg<K>): BarSamtale {
         slutt(id, turId, aktiv.traad.turer.find((t) => t.id === turId));
       }
     }
-  }, [naa, oppdater, slutt, start]);
+  }, [aktive, naa, oppdater, slutt, start]);
 
-  const stopp = useCallback(() => {
-    const id = naa.current.id;
+  const stopp = useCallback((samtaleId?: string) => {
+    const id = samtaleId ?? naa.current.id;
     const a = aktive.current.get(id);
     if (!a) return;
     a.ctrl.abort();
+    // Before the run is forgotten: a conversation that is not shown has its thread only there.
+    oppdater(id, (t) => medTur(t, a.turId, stoppet));
     aktive.current.delete(id);
     slutt(id, a.turId, undefined);
-    oppdater(id, (t) => medTur(t, a.turId, stoppet));
-  }, [naa, oppdater, slutt]);
+  }, [aktive, naa, oppdater, slutt]);
+  return { kjor, stopp };
+}
+
+export function useBarSamtale<K>(valg: Valg<K>): BarSamtale {
+  const aktive = useRef<Aktive>(new Map());
+  const { traad, naa, oppdater } = useTraadTilstand(valg.traad, valg.onTraadEndret, aktive);
+  const { jobber, start, slutt, sett } = useJobber();
+  const { kjor, stopp } = useKjoring(valg, aktive, { naa, oppdater }, { start, slutt });
 
   const sporr = useCallback((tekst: string, nestenKommando = false) => {
     const id = naa.current.id;

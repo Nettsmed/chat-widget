@@ -13,17 +13,19 @@ All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile s
 - Status capsule in the pill while the sheet is hidden: running (title, elapsed time), ✓ when done, «!» when failed, until the sheet opens.
 - `feltVerktoy` (the mic's slot in the field row), `arkVenstre` and `arkHoyre` (the sheet's head), `startforslag` (chips in an empty thread; a tap fills the field and sends nothing).
 - `BarTraad.id`: the app can show another conversation while an answer runs; it goes on and `onTraadEndret` reports it by `id`. `onVelgSamtale(id)`: the capsule was tapped for a conversation that is not shown.
-- `AiBarHandle.apne()` (open without the keyboard) and `leggTilTekst(tekst)` (add dictated text).
+- `AiBarHandle.apne()` (open without the keyboard) `leggTilTekst(tekst)` (add dictated text) and `stopp(samtaleId?)`.
 - `BarTekster`: `forslag`, `kapselJobber`, `kapselFerdig`, `kapselFeil`, `kapselFlere`. Type `Startforslag`.
 
 ### Changed
 - Esc acts only when the focus is inside the bar, so closing the app's own popover leaves the thread open.
-- The open sheet keeps Tab inside it, and gives the focus back to the pill when it closes.
+- The open sheet keeps Tab inside it, gives the focus back to the pill when it closes, and locks the page behind it.
+- On a phone the context chip has its own row above the field, so neither is cut.
 - `.cw-bar-pill` is now a button inside `.cw-bar-pill-shell`, which carries the border, shadow and position.
 
 ### Fixed
 - A phone no longer paints the desktop bar first, neither from the server's HTML nor for one frame in the browser.
 - Font sizes and colours the bar declares for its buttons and field now apply. The field was 15px instead of 16px, which makes iOS zoom in when it gets the focus.
+- Scrolling the thread up with a finger now stops it from following the answer.
 
 ## [0.16.1] - 2026-12-21
 

@@ -29,6 +29,8 @@ export type AiBarHandle = {
   apne(): void;
   /** What Esc does: hides the thread (closes the mobile sheet). Reported through `onApenEndret(false)`. */
   lukk(): void;
+  /** Stops the answer of that conversation (`BarTraad.id`), or of the one shown. */
+  stopp(samtaleId?: string): void;
 };
 
 export type AiBarProps<K> = {
@@ -100,11 +102,20 @@ function useTekst(onTekstEndret: ((tekst: string) => void) | undefined) {
   return { tekst, tekstNaa, sett };
 }
 
+const medTillegg = (naa: string, mer: string) => (naa && !/\s$/.test(naa) ? `${naa} ${mer}` : naa + mer);
+
+/** The question that had to wait, by its conversation: another one shown has nothing to wait for. */
+function useVenter(id: string | undefined) {
+  const [venterI, settVenterI] = useState<{ id: string | undefined } | null>(null);
+  const settVenter = (venter: boolean) => settVenterI(venter ? { id } : null);
+  return [venterI !== null && venterI.id === id, settVenter] as const;
+}
+
 /** The field's text, the hint state, and what Enter and ⌘⏎ do. A command never runs before Enter. */
 function useFelt<K>({ tolkKommando, kontekst, samtale, tekster, onTekstEndret }: Felt<K>) {
   const { tekst, tekstNaa, sett } = useTekst(onTekstEndret);
   const [utfall, settUtfall] = useState<Utfall | null>(null);
-  const [venter, settVenter] = useState(false);
+  const [venter, settVenter] = useVenter(samtale.traad.id);
   const lesning: Tolking = tolkKommando(tekst, kontekst);
   // Whether a command is running.
   const kjorer = useRef(false);
@@ -148,10 +159,7 @@ function useFelt<K>({ tolkKommando, kontekst, samtale, tekster, onTekstEndret }:
       () => settUtfall({ ok: false, feil: tekster.kommandoFeilet }));
   };
   const hint = <Hint lesning={lesning} utfall={utfall} venter={venter} tekster={tekster} angre={() => void angre()} />;
-  const leggTilTekst = (mer: string) => {
-    const naa = tekstNaa.current;
-    if (mer.trim()) endreTekst(naa && !/\s$/.test(naa) ? `${naa} ${mer.trim()}` : naa + mer.trim());
-  };
+  const leggTilTekst = (mer: string) => { if (mer.trim()) endreTekst(medTillegg(tekstNaa.current, mer.trim())); };
   return { tekst, endreTekst, leggTilTekst, utfor, hint };
 }
 
@@ -194,6 +202,31 @@ function mobilFlate<K>(props: AiBarProps<K>, d: {
   );
 }
 
+/** What the app gets through `ref`. */
+function useHandtak(
+  ref: Ref<AiBarHandle> | undefined, felt: Pick<ReturnType<typeof useFelt>, "endreTekst" | "leggTilTekst">,
+  { fokuser, apne, lukk }: ReturnType<typeof useApen>, stopp: BarSamtale["stopp"],
+) {
+  const { endreTekst: settTekst, leggTilTekst } = felt;
+  useImperativeHandle(ref, () => ({ settTekst, leggTilTekst, fokuser, apne, lukk, stopp }),
+    [settTekst, leggTilTekst, fokuser, apne, lukk, stopp]);
+}
+
+/**
+ * Send and Stop replace each other, so the one with the focus goes away: the field takes the focus. After Send on a
+ * phone the sheet takes it instead, unless the field has it: no keyboard over the answer.
+ */
+function knapper(refs: BarRefs, mobil: boolean, utfor: () => boolean, apne: () => void, stopp: () => void) {
+  return {
+    stoppOgFokuser: () => { stopp(); refs.felt.current?.focus(); },
+    send: () => {
+      if (!utfor()) return;
+      apne();
+      if (document.activeElement !== refs.felt.current) (mobil ? refs.ark : refs.felt).current?.focus();
+    },
+  };
+}
+
 export function AiBar<K>(props: AiBarProps<K>) {
   const tekster = { ...STANDARD_TEKSTER, ...props.tekster };
   const samtale = useBarSamtale({
@@ -209,15 +242,12 @@ export function AiBar<K>(props: AiBarProps<K>) {
   const refs = useRefs();
   const snarveier = props.snarveier ?? true;
   const flate = useApen({ mobil, refs, snarveier, onApenEndret: props.onApenEndret });
-  const { apen, apne, fokuser, lukk } = flate;
-  const { endreTekst: settTekst, leggTilTekst } = felt;
-  useImperativeHandle(props.ref, () => ({ settTekst, leggTilTekst, fokuser, apne, lukk }),
-    [settTekst, leggTilTekst, fokuser, apne, lukk]);
-  const { sett, jobber, traad: { id, turer } } = samtale;
+  const { apen, apne } = flate;
+  const { sett, stopp, jobber, traad: { id, turer } } = samtale;
+  useHandtak(props.ref, felt, flate, stopp);
   useLayoutEffect(() => { if (apen) sett(id); }, [apen, id, jobber, sett]);
 
-  // Stop removes the focused button: the field takes focus so the keyboard stays in the bar.
-  const stoppOgFokuser = () => { samtale.stopp(); refs.felt.current?.focus(); };
+  const { send, stoppOgFokuser } = knapper(refs, mobil, () => felt.utfor(false), apne, stopp);
   const onTast = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
     e.preventDefault();
@@ -225,7 +255,7 @@ export function AiBar<K>(props: AiBarProps<K>) {
   };
   const komponist = (
     <Komponist feltRef={refs.felt} tekst={felt.tekst} onTekst={felt.endreTekst} onTast={onTast}
-      onSend={() => { if (felt.utfor(false)) apne(); }} onStopp={stoppOgFokuser} strommer={samtale.strommer}
+      onSend={send} onStopp={stoppOgFokuser} strommer={samtale.strommer}
       kontekstChip={props.kontekstChip} verktoy={props.feltVerktoy} visSnarvei={snarveier && !mobil}
       tekster={tekster} hint={felt.hint} />
   );
@@ -235,7 +265,8 @@ export function AiBar<K>(props: AiBarProps<K>) {
   ) : null;
   return (
     <div ref={refs.rot} className={["cw-bar", props.className].filter(Boolean).join(" ")}
-      data-flate={mobil ? "mobil" : "desktop"} data-hydrert={hydrert ? undefined : "false"}>
+      data-flate={mobil ? "mobil" : "desktop"} data-hydrert={hydrert ? undefined : "false"}
+      tabIndex={mobil ? undefined : -1}>
       {/* The server cannot know the width: a phone hides the desktop bar until React has taken over. */}
       {hydrert ? null : <style>{`@media ${mobilSporring(bredde)}{.cw-bar[data-hydrert]{display:none}}`}</style>}
       {mobil ? mobilFlate(props, { tekster, refs, samtale, felt, flate, traad, komponist })

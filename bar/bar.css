@@ -547,6 +547,7 @@
 }
 
 /* The dialog holds the focus when no control in it does; that is not a control to point out. */
+.cw-bar:focus-visible,
 .cw-bar .cw-bar-sheet:focus-visible {
   outline: none;
 }
@@ -662,6 +663,34 @@
   flex: none;
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Under the sheet, behind the keyboard: the page never shows between the field and the keyboard. */
+.cw-bar-sheet::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 100vh;
+  background: var(--surface);
+}
+
+/* Under 16px iOS zooms the page when a control gets the focus. The app's own controls in the sheet count too. */
+.cw-bar .cw-bar-sheet input,
+.cw-bar .cw-bar-sheet select,
+.cw-bar .cw-bar-sheet textarea {
+  font-size: 16px;
+}
+
+/* The chip has its own row, so neither it nor the placeholder is cut on a phone. */
+.cw-bar-sheet-foot .cw-bar-composer {
+  flex-wrap: wrap;
+}
+
+.cw-bar-sheet-foot .cw-bar-chip-slot {
+  flex: 0 0 100%;
+  max-width: 100%;
 }
 
 /* The keyboard covers the home indicator. */

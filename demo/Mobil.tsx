@@ -65,16 +65,18 @@ export function Dikter({ bar }: { bar: React.RefObject<AiBarHandle | null> }) {
   );
 }
 
-type NyligeProps = { samtaler: ReturnType<typeof useSamtaler>; velg: (id: string) => void; ny: () => void };
+type NyligeProps = {
+  samtaler: ReturnType<typeof useSamtaler>; bar: React.RefObject<AiBarHandle | null>; lukk: () => void;
+};
 
-export const Nylige = ({ samtaler, velg, ny }: NyligeProps) => (
+export const Nylige = ({ samtaler, bar, lukk }: NyligeProps) => (
   <div className="demo-nylige" role="dialog" aria-label="Nylige">
     <b>Nylige</b>
     {samtaler.alle.map((t) => (
-      <button key={t.id} type="button" onClick={() => velg(t.id!)}>
+      <button key={t.id} type="button" onClick={() => { samtaler.velg(t.id!); lukk(); bar.current?.apne(); }}>
         <span>{t.turer[0]?.sporsmal}</span><small>{samtaler.status(t)}</small>
       </button>
     ))}
-    <button type="button" onClick={ny}>＋ Ny samtale</button>
+    <button type="button" onClick={() => { samtaler.ny(); lukk(); bar.current?.fokuser(); }}>＋ Ny samtale</button>
   </div>
 );

@@ -4,7 +4,8 @@
 import { useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { LukkIkon } from "./ikoner";
 import type { BarTekster } from "./tekster";
-import { useTastatur } from "./tastatur";
+import { useSynlig } from "./tastatur";
+import { useSideLas } from "./useSideLas";
 import { useSveip } from "./useSveip";
 
 const FOKUSERBAR = "a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), "
@@ -37,15 +38,19 @@ type Props = {
 
 export function Ark({ arkRef, tekster, lukk, venstre, hoyre, kropp, komponist }: Props) {
   const slorRef = useRef<HTMLDivElement>(null);
-  const tastatur = useTastatur();
+  const synlig = useSynlig();
+  useSideLas(arkRef);
   useSveip(arkRef, slorRef, lukk);
-  const plass = tastatur
-    ? { bottom: tastatur.bunn, top: `calc(env(safe-area-inset-top) + 10px + ${tastatur.topp}px)` } : undefined;
+  const plass = synlig ? {
+    left: synlig.left, right: "auto", width: synlig.width, bottom: "auto",
+    top: `calc(env(safe-area-inset-top) + ${synlig.top + 10}px)`,
+    height: `calc(${synlig.height - 10}px - env(safe-area-inset-top))`,
+  } : undefined;
   return (
     <>
       <div ref={slorRef} className="cw-bar-scrim" onClick={lukk} aria-hidden="true" />
       <div ref={arkRef} className="cw-bar-sheet" role="dialog" aria-modal="true" aria-label={tekster.arkTittel}
-        tabIndex={-1} style={plass} data-tastatur={tastatur ? "true" : undefined}
+        tabIndex={-1} style={plass} data-tastatur={synlig?.tastatur ? "true" : undefined}
         onKeyDown={(e) => holdFokus(e, arkRef.current)}>
         <div className="cw-bar-grab" aria-hidden="true" />
         <div className="cw-bar-sheet-head">

@@ -157,6 +157,44 @@ describe("drag to hide", () => {
     expect(ark()).toBeNull();
   });
 
+  it("one quick move is a flick: its speed counts from where the finger landed", async () => {
+    oppsett();
+    await trykk(pille());
+    await dra(en(".cw-bar-grab")!, [[160, 20]], 24);
+    expect(ark()).toBeNull();
+  });
+
+  it("follows the finger when the text under it is replaced by the stream", async () => {
+    oppsett();
+    await spor();
+    const linje = en('[data-rolle="assistent"]')!.appendChild(document.createElement("p"));
+    const hendelse = (type: string, y: number | null, t: number) => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, "touches", { value: y === null ? [] : [{ clientX: 50, clientY: y }] });
+      Object.defineProperty(e, "timeStamp", { value: t });
+      linje.dispatchEvent(e);
+    };
+    await act(async () => {
+      hendelse("touchstart", 100, 0);
+      hendelse("touchmove", 140, 200);
+      linje.remove();
+      hendelse("touchmove", 150, 400);
+    });
+    expect(ark()!.style.transform).toContain("50px");
+    await act(async () => { hendelse("touchend", null, 600); });
+    expect(ark()!.style.transform).toBe("");
+  });
+
+  it("leaves a scrolled area or a menu inside the sheet to itself", async () => {
+    oppsett({ arkVenstre: <div role="menu" id="meny"><i>Valg</i></div> });
+    await spor();
+    const liste = en('[data-rolle="assistent"]')!.appendChild(document.createElement("div"));
+    liste.scrollTop = 30;
+    await dra(liste, [[200, 100], [400, 200]], 400);
+    await dra(en("#meny i")!, [[200, 100], [400, 200]], 400);
+    expect(ark()).not.toBeNull();
+  });
+
   it("does not stop the answer, lose the text or send anything", async () => {
     const { send, signaler, slutt } = oppsett();
     await spor();
@@ -174,7 +212,7 @@ describe("drag to hide", () => {
 
 describe("the keyboard", () => {
   function synligFlate() {
-    const vv = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, scale: 1 });
+    const vv = Object.assign(new EventTarget(), { width: 390, height: 800, offsetLeft: 0, offsetTop: 0, scale: 1 });
     vi.stubGlobal("innerHeight", 800);
     vi.stubGlobal("visualViewport", vv);
     return async (height: number, offsetTop = 0) => {
@@ -183,13 +221,22 @@ describe("the keyboard", () => {
     };
   }
 
-  it("the field is 16px: under that, iOS zooms in on focus", async () => {
+  it("every text control is at least 16px: under that, iOS zooms in on focus", async () => {
     const stil = document.head.appendChild(document.createElement("style"));
     stil.textContent = readFileSync("bar/bar.css", "utf8");
     vert.style.fontSize = "13px";
-    oppsett();
+    const liten = { fontSize: "13px" };
+    oppsett({
+      arkVenstre: <div style={liten}><input className="egen" /></div>,
+      feltVerktoy: <div style={liten}><select /></div>,
+      renderData: () => <div style={liten}><textarea className="i-svaret" /></div>,
+      traad: { turer: [{ id: "1", sporsmal: "?", statuser: [], tekst: "", data: [{ navn: "x", verdi: 1 }],
+        tilstand: "ferdig" }] },
+    });
     await trykk(pille());
-    expect(getComputedStyle(felt()!).fontSize).toBe("16px");
+    const felter = [...vert.querySelectorAll("input, select, textarea")];
+    expect(felter).toHaveLength(4);
+    for (const f of felter) expect(parseFloat(getComputedStyle(f).fontSize)).toBeGreaterThanOrEqual(16);
     stil.remove();
   });
 
@@ -199,12 +246,14 @@ describe("the keyboard", () => {
     await spor();
     skriv("mer");
     await sett(730);
-    expect(ark()!.style.bottom).toBe("");
+    expect(ark()!.style.height).toBe("");
     await sett(460, 40);
-    expect(ark()!.style.bottom).toBe("300px");
+    // Top at the visible area's own top, so the head stays in view, and the foot ends where the keyboard starts.
+    expect(ark()!.style.top).toContain("50px");
+    expect(ark()!.style.height).toContain("450px");
     expect(ark()!.dataset.tastatur).toBe("true");
     await sett(800);
-    expect(ark()!.style.bottom).toBe("");
+    expect([ark()!.style.top, ark()!.style.height]).toEqual(["", ""]);
     expect([felt()!.value, signaler[0]!.aborted, send.mock.calls.length]).toEqual(["mer", false, 1]);
   });
 
@@ -233,6 +282,34 @@ describe("the keyboard", () => {
     expect(en(".cw-bar-jump")).toBeNull();
   });
 
+  it("a finger scroll counts, although the browser cancels the pointer when it takes over", async () => {
+    const sett = maalbarTraad();
+    oppsett();
+    await spor();
+    const t = en(".cw-bar-thread")!;
+    t.scrollTop = 500;
+    await act(async () => { await new Promise((f) => setTimeout(f, 80)); });
+    const finger = (type: string, y: number | null) => t.dispatchEvent(Object.defineProperty(
+      new Event(type, { bubbles: true }), "touches", { value: y === null ? [] : [{ clientX: 50, clientY: y }] }));
+    const peker = (type: string) => t.dispatchEvent(Object.assign(
+      new Event(type, { bubbles: true }), { pointerType: "touch", clientY: 100 }));
+    await act(async () => {
+      t.dispatchEvent(new Event("scroll"));
+      peker("pointerdown");
+      finger("touchstart", 100);
+      finger("touchmove", 130);
+      peker("pointercancel");
+      finger("touchmove", 300);
+      t.scrollTop = 300;
+      t.dispatchEvent(new Event("scroll"));
+      finger("touchend", null);
+      t.dispatchEvent(new Event("scrollend"));
+    });
+    await sett(200);
+    expect(t.scrollTop).toBe(300);
+    expect(en(".cw-bar-jump")).not.toBeNull();
+  });
+
   it("a thread scrolled up stays put and offers «Nytt svar»", async () => {
     const sett = maalbarTraad();
     oppsett();
@@ -250,6 +327,20 @@ describe("the keyboard", () => {
     await sett(200);
     expect(t.scrollTop).toBe(300);
     expect(en(".cw-bar-jump")?.textContent).toBe("Nytt svar");
+  });
+});
+
+describe("the page behind", () => {
+  it("is locked while the sheet is open, and a touch with nothing to scroll does not reach it", async () => {
+    document.documentElement.style.overflow = "clip";
+    const { ref } = oppsett();
+    await trykk(pille());
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    const opp = await dra(en(".cw-bar-sheet-foot")!, [[60, 100]], 110);
+    expect(opp!.defaultPrevented).toBe(true);
+    act(() => ref.current!.lukk());
+    expect(document.documentElement.style.overflow).toBe("clip");
+    document.documentElement.style.overflow = "";
   });
 });
 
@@ -347,6 +438,26 @@ describe("several conversations (BarTraad.id)", () => {
     await trykk(en('[data-stopp="true"]'));
     expect(signaler.map((s) => s.aborted)).toEqual([true, false]);
     expect([tilstand(lager().a), tilstand(lager().b)]).toEqual([["stoppet"], ["strommer"]]);
+  });
+
+  it("the app can stop a conversation that is not shown, and then forget it", async () => {
+    const { velg, lager, signaler, ref } = app();
+    await spor("Første");
+    velg("b");
+    act(() => ref.current!.stopp("a"));
+    expect(signaler[0]!.aborted).toBe(true);
+    expect(tilstand(lager().a)).toEqual(["stoppet"]);
+    act(() => ref.current!.lukk());
+    expect(kapsel()).toBeNull();
+  });
+
+  it("«Stopp det før du spør igjen» stays with the conversation it is about", async () => {
+    const { velg } = app();
+    await spor("Første");
+    await spor("For tidlig");
+    expect(vert.textContent).toContain("Stopp det før du spør igjen");
+    velg("b");
+    expect(vert.textContent).not.toContain("Stopp det før du spør igjen");
   });
 
   it("the capsule counts them, and opens the one that ended", async () => {
@@ -458,6 +569,33 @@ describe("dialog focus and Esc", () => {
     act(() => felt()!.focus());
     await tast(felt()!, { key: "Escape" });
     expect(ark()).toBeNull();
+  });
+});
+
+describe("desktop focus", () => {
+  beforeEach(() => vi.stubGlobal("matchMedia", (media: string) => ({
+    matches: false, media, addEventListener: () => {}, removeEventListener: () => {},
+  })));
+
+  it("fokuser scrolls the bar into view", () => {
+    const { ref } = oppsett();
+    const fokus = vi.spyOn(felt()!, "focus");
+    act(() => ref.current!.fokuser());
+    expect(fokus.mock.calls.every(([v]) => !v?.preventScroll)).toBe(true);
+    expect(fokus).toHaveBeenCalled();
+  });
+
+  it("the focus stays in the bar after a click on Send, and a click in the thread can take it", async () => {
+    oppsett();
+    skriv("Hva?");
+    const send = en('[aria-label="Send"]')!;
+    act(() => send.focus());
+    await trykk(send);
+    expect(document.activeElement).toBe(felt());
+    expect(en(".cw-bar")!.tabIndex).toBe(-1); // what a browser focuses for a click on plain text inside it
+    act(() => en(".cw-bar")!.focus());
+    await tast(document.activeElement!, { key: "Escape" });
+    expect(en(".cw-bar-turn")).toBeNull();
   });
 });
 

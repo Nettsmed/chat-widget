@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { kapselFor, kortTittel, medJobb, mmss, type BarJobb } from "../bar/jobber";
 import { fartVedSlipp, kanDra, lasRetning, skalSkjule, skjulVarighet } from "../bar/sveip";
-import { tastaturFra } from "../bar/tastatur";
+import { synligFra } from "../bar/tastatur";
 
 describe("skalSkjule", () => {
   it.each([
@@ -46,19 +46,26 @@ describe("fartVedSlipp", () => {
   });
 });
 
-describe("tastaturFra", () => {
-  it("lifts by what the keyboard covers", () => {
-    expect(tastaturFra(844, { height: 508, offsetTop: 0 })).toEqual({ bunn: 336, topp: 0 });
+describe("synligFra", () => {
+  const vv = (height: number, mer = {}) => ({ width: 390, height, offsetLeft: 0, offsetTop: 0, scale: 1, ...mer });
+
+  it("stands in what the keyboard leaves", () => {
+    expect(synligFra(844, vv(508))).toEqual({ left: 0, top: 0, width: 390, height: 508, tastatur: true });
   });
 
   it("follows a visible area the browser scrolled down", () => {
-    expect(tastaturFra(844, { height: 508, offsetTop: 100 })).toEqual({ bunn: 236, topp: 100 });
+    expect(synligFra(844, vv(508, { offsetTop: 100 }))).toMatchObject({ top: 100, height: 508, tastatur: true });
   });
 
-  it("a change under 80 px is not a keyboard, and neither is pinch zoom", () => {
-    expect(tastaturFra(844, { height: 765, offsetTop: 0 })).toBeNull();
-    expect(tastaturFra(844, { height: 764, offsetTop: 0 })).toEqual({ bunn: 80, topp: 0 });
-    expect(tastaturFra(844, { height: 422, offsetTop: 0, scale: 2 })).toBeNull();
+  it("a change under 80 px is not a keyboard", () => {
+    expect(synligFra(844, vv(765))).toBeNull();
+    expect(synligFra(844, vv(764))).toMatchObject({ tastatur: true });
+  });
+
+  it("zoom is not a keyboard, but the sheet still stands in the visible part", () => {
+    const zoom = { width: 195, scale: 2, offsetLeft: 60, offsetTop: 30 };
+    expect(synligFra(844, vv(422, zoom))).toEqual({ left: 60, top: 30, width: 195, height: 422, tastatur: false });
+    expect(synligFra(844, vv(254, zoom))).toMatchObject({ left: 60, width: 195, height: 254, tastatur: true });
   });
 });
 

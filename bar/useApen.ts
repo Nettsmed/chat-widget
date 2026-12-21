@@ -32,13 +32,13 @@ export function useApen({ mobil, refs, snarveier, onApenEndret }: Valg) {
   const fokuser = useCallback(() => {
     skalFokusere.current = true;
     settApen(true);
-    refs.felt.current?.focus({ preventScroll: true });
-  }, [refs]);
+    refs.felt.current?.focus({ preventScroll: mobil });
+  }, [mobil, refs]);
   const lukk = useCallback(() => settApen(false), []);
   useSnarveier(fokuser, lukk, snarveier, refs.rot);
   useFokusflyt(mobil && apen, skalFokusere, refs);
   useLayoutEffect(() => {
-    if (apen && skalFokusere.current) refs.felt.current?.focus({ preventScroll: true });
+    if (apen && skalFokusere.current) refs.felt.current?.focus({ preventScroll: mobil });
     skalFokusere.current = false;
   }, [apen, mobil, refs]);
   return { apen, apne, fokuser, lukk };

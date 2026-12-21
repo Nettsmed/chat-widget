@@ -27,6 +27,17 @@ const renderData: RenderData = (del) => (
   </div>
 );
 
+const OppgaveVisning = ({ oppgave }: { oppgave: DemoKontekst["oppgave"] }) => (
+  <section className="demo-view">
+    <h1>{oppgave.navn}</h1>
+    <dl className="demo-props">
+      <dt>Status</dt><dd>{oppgave.status}</dd>
+      <dt>Review</dt><dd>{oppgave.review}</dd>
+      <dt>Prioritet</dt><dd>{oppgave.pri}</dd>
+    </dl>
+  </section>
+);
+
 function Demo() {
   const [oppgave, settOppgave] = useState(START);
   const [scenario, settScenario] = useState(forsteScenario);
@@ -52,14 +63,7 @@ function Demo() {
         </select>
       </nav>
       <main className="demo-main">
-        <section className="demo-view">
-          <h1>{oppgave.navn}</h1>
-          <dl className="demo-props">
-            <dt>Status</dt><dd>{oppgave.status}</dd>
-            <dt>Review</dt><dd>{oppgave.review}</dd>
-            <dt>Prioritet</dt><dd>{oppgave.pri}</dd>
-          </dl>
-        </section>
+        <OppgaveVisning oppgave={oppgave} />
         <AiBar
           tolkKommando={tolkKommando}
           send={send}
@@ -77,9 +81,7 @@ function Demo() {
           arkHoyre={<NyKnapp onClick={() => { samtaler.ny(); bar.current?.fokuser(); }} />}
         />
         {nylige ? (
-          <Nylige samtaler={samtaler}
-            velg={(id) => { samtaler.velg(id); settNylige(false); bar.current?.apne(); }}
-            ny={() => { samtaler.ny(); settNylige(false); bar.current?.fokuser(); }} />
+          <Nylige samtaler={samtaler} bar={bar} lukk={() => settNylige(false)} />
         ) : null}
       </main>
     </div>

@@ -19,6 +19,7 @@ The app can drive the field and keep the keys for itself:
 - `ref` (`AiBarHandle`): `settTekst(tekst)` puts text in the field as typing would (the hint is read again, the last
   outcome is cleared); `leggTilTekst(tekst)` adds to it after a space (dictation); `fokuser()` does what ⌘J does (shows
   the thread or opens the mobile sheet, focuses the field); `apne()` opens it to read, without the keyboard;
+  `stopp(samtaleId?)` stops the answer of that conversation, or of the one shown;
   `lukk()` does what Esc does (hides the thread or closes the mobile sheet) and is reported through
   `onApenEndret(false)`.
 - `snarveier={false}`: the bar binds no `document` keys, neither ⌘J/Ctrl+J nor Esc. Default `true`. Enter and ⌘⏎ in
@@ -41,7 +42,9 @@ not change what they claim.
 - **Hide:** a drag down from the grabber, the head, or the thread when it is at its top. Let go at 96 px or more, or at
   0.55 px/ms or faster: it hides. An upward flick at 0.3 px/ms or faster keeps it. ✕, the scrim, Esc and `lukk()` hide it
   too. Hiding stops no answer, keeps the field's text and sends nothing.
-- **Keyboard:** the sheet follows `visualViewport`; a change under 80 px is not a keyboard.
+- **Keyboard and zoom:** the sheet stands in the visible part of the page (`visualViewport`), head included. A change
+  under 80 px, or a zoom, is not a keyboard. Text controls in the sheet, the app's too, are 16px: less makes iOS zoom.
+- **Page behind:** locked while the sheet is open (`overflow` on `<html>`, put back on close).
 - **Capsule:** with the sheet hidden, the pill shows an answer that runs, and one that ended until it is opened.
 - **Focus:** Tab stays in the open sheet. Focus the app moves elsewhere (its own popover) is left alone. On close the
   focus returns to the pill, unless the app has moved it.
@@ -62,6 +65,7 @@ conversation, and showing another one does not stop it. Then:
   read is the app's to keep (`onApenEndret` and the `id` shown).
 - `onVelgSamtale(id)`: the capsule was tapped for a conversation that is not shown. Pass it as `traad`.
 - New conversation: pass `{ id: <new>, turer: [] }`, then `fokuser()`. Open an old one: pass it, then `apne()`.
+- Delete one: `stopp(id)` first, else its running answer reports it back.
 - Do not switch with React's `key`: a remount aborts every running answer.
 
 Without `id` the bar has one conversation, as before 0.17.

@@ -10,8 +10,16 @@ const FELT = "textarea, input, select, [contenteditable]:not([contenteditable='f
 const roligBevegelse = () =>
   typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function soneFor(mal: Element): SveipSone {
-  if (mal.closest(FELT)) return "annet";
+const MENY = "[role='menu'], [role='listbox'], [role='dialog'], [popover]";
+
+/** True for a touch inside an area of the app's own that is scrolled down: it scrolls back up first. */
+function iRullet(mal: Element, ark: HTMLElement): boolean {
+  for (let el: Element | null = mal; el && el !== ark; el = el.parentElement) if (el.scrollTop > 0) return true;
+  return false;
+}
+
+function soneFor(mal: Element, ark: HTMLElement): SveipSone {
+  if (mal.closest(FELT) || mal.closest(MENY) !== ark || iRullet(mal, ark)) return "annet";
   if (mal.closest(".cw-bar-grab, .cw-bar-sheet-head")) return "handtak";
   return mal.closest(".cw-bar-sheet-body") ? "traad" : "annet";
 }
@@ -60,6 +68,23 @@ function lagSlutt(ark: HTMLElement, slor: HTMLElement | null, skjul: () => void)
   };
 }
 
+type Lytter = [string, (e: TouchEvent) => void, boolean];
+
+/**
+ * Listens on the element a touch started on. The touch belongs to that element: the stream can replace it, and then
+ * nothing bubbles to the sheet. Null lets go.
+ */
+function lagFolger(lyttere: readonly Lytter[]) {
+  let mal: Element | null = null;
+  return (ny: Element | null) => {
+    for (const [navn, f, passive] of lyttere) {
+      mal?.removeEventListener(navn, f as EventListener);
+      ny?.addEventListener(navn, f as EventListener, { passive });
+    }
+    mal = ny;
+  };
+}
+
 type Drag = { x: number; y: number; tatt: boolean; naa: number; prover: Prove[] };
 
 /** Binds the drag to `ark`. Returns the cleanup. */
@@ -68,13 +93,13 @@ function lyttEtterSveip(ark: HTMLElement, slor: HTMLElement | null, skjul: () =>
   const slutt = lagSlutt(ark, slor, skjul);
   const start = (e: TouchEvent) => {
     const t = e.touches[0];
+    folg(e.target as Element);
     if (drag?.tatt) slutt.tilbake(); // a second finger ends the drag
     drag = null;
     if (slutt.skjuler() || !t || e.touches.length > 1) return;
     const rull = ark.querySelector(".cw-bar-thread")?.scrollTop ?? 0;
-    if (kanDra(soneFor(e.target as Element), rull)) {
-      drag = { x: t.clientX, y: t.clientY, tatt: false, naa: 0, prover: [] };
-    }
+    if (!kanDra(soneFor(e.target as Element, ark), rull)) return;
+    drag = { x: t.clientX, y: t.clientY, tatt: false, naa: 0, prover: [{ t: e.timeStamp, y: 0 }] };
   };
   /** Takes the touch once it is a drag downwards; a touch that goes another way is left to the browser. */
   const ta = (d: Drag, dx: number, dy: number): boolean => {
@@ -106,15 +131,9 @@ function lyttEtterSveip(ark: HTMLElement, slor: HTMLElement | null, skjul: () =>
     if (e.type !== "touchcancel" && skalSkjule(d.naa, fart)) slutt.ut(d.naa, fart);
     else slutt.tilbake();
   };
-  const lyttere: [string, (e: TouchEvent) => void, boolean][] = [
-    ["touchstart", start, true], ["touchmove", bevegelse, false], ["touchend", slipp, true],
-    ["touchcancel", slipp, true],
-  ];
-  for (const [navn, f, passive] of lyttere) ark.addEventListener(navn, f as EventListener, { passive });
-  return () => {
-    slutt.avbryt();
-    for (const [navn, f] of lyttere) ark.removeEventListener(navn, f as EventListener);
-  };
+  const folg = lagFolger([["touchmove", bevegelse, false], ["touchend", slipp, true], ["touchcancel", slipp, true]]);
+  ark.addEventListener("touchstart", start, { passive: true });
+  return () => { slutt.avbryt(); folg(null); ark.removeEventListener("touchstart", start); };
 }
 
 /** Drag the sheet down to hide it. `skjul` is read when the drag ends, so it need not be memoized. */
