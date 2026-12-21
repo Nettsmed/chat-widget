@@ -860,6 +860,31 @@ describe("AiInline: on a phone", () => {
     rekt.mockRestore();
   });
 
+  it("the keyboard for another field, and a pinch, do not pull the page to the card", async () => {
+    await paaTelefon();
+    await trykk("Skriv bedre");
+    act(() => vi.advanceTimersByTime(300));
+    rull.mockClear();
+    vv.scale = 1.5;
+    act(() => { vv.dispatchEvent(new Event("resize")); });
+    vv.scale = 1;
+    const annet = document.body.appendChild(document.createElement("textarea"));
+    annet.focus();
+    act(() => { vv.dispatchEvent(new Event("resize")); });
+    annet.remove();
+    expect(rull).not.toHaveBeenCalled();
+  });
+
+  it("a narrow window with a mouse has no such keyboard or menu: focus and selection stay as on desktop", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => Object.assign(new EventTarget(), { matches: !q.includes("coarse") }));
+    const fjern = vi.spyOn(Selection.prototype, "removeAllRanges");
+    const { onApenEndret } = await paaTelefon();
+    expect(fjern).not.toHaveBeenCalled();
+    fjern.mockRestore();
+    await tast("Escape");
+    expect(onApenEndret).toHaveBeenLastCalledWith(false, expect.objectContaining({ fokus: true }));
+  });
+
   it("shows the finished card again a moment later: the page may not have had room for it yet", async () => {
     await paaTelefon();
     await trykk("Skriv bedre");

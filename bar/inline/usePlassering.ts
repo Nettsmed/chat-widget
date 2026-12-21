@@ -28,7 +28,10 @@ export const plasserKort: Plasser = (el, rekt, rot) => {
   el.style.top = `${rekt.bottom - rot.top + 6}px`;
 };
 
-/** How far down the window shows the page. iOS leaves `innerHeight` as it was when the keyboard comes up. */
+/**
+ * How far down the window shows the page. iOS leaves `innerHeight` as it was when the keyboard comes up. Without
+ * `offsetTop`: measured in Safari on iOS 26.5 and 27.2, `getBoundingClientRect` counts from the top of what shows.
+ */
 export function synligHoyde(): number {
   const vv = window.visualViewport;
   return vv && Math.abs(vv.scale - 1) < 0.01 ? Math.min(window.innerHeight, vv.height) : window.innerHeight;

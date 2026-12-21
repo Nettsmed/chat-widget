@@ -17,8 +17,8 @@ import { Valgliste } from "./Valgliste";
 export type InlineApenInfo<M> = {
   markering: InlineMarkering<M>;
   /**
-   * On close: the focus was in the card, so the app should give it back to the editor. Never on a phone (under
-   * `mobilBredde`), where that opens the keyboard and moves the page.
+   * On close: the focus was in the card, so the app should give it back to the editor. Never on a phone (touch, and
+   * under `mobilBredde`), where that opens the keyboard and moves the page.
    */
   fokus: boolean;
 };
@@ -52,6 +52,9 @@ export type AiInlineProps<M> = {
 const PILLE_VENTER_MS = 150;
 /** What a user scrolls with: wheel, finger, keys, the scrollbar. */
 const GESTER = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
+
+/** Touch: the keyboard is on the screen, and the selection has a menu of its own. A narrow window can have a mouse. */
+const erTouch = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
 /** True once the marked text has stood still, so the pill does not follow a selection being dragged. */
 function useRo(nokkel: string | null): boolean {
@@ -89,7 +92,7 @@ function useFokus<M>(
       synlig.current = true;
       bruker.current = false;
       // The document's selection keeps the phone's own menu (Copy, Paste) up, over the card. The app marks the text.
-      if (mobilRef.current) getSelection()?.removeAllRanges();
+      if (mobilRef.current && erTouch()) getSelection()?.removeAllRanges();
     }
     if (synlig.current) visKortet(kort);
     // Safari on iOS cannot scroll past the page's old height yet when the card itself makes the page taller.
@@ -124,8 +127,12 @@ function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synl
     const vv = window.visualViewport;
     if (!apen || !vv) return;
     const endret = () => {
-      const felt = document.activeElement?.closest(".cw-inline-composer");
-      if (!felt || !kortRef.current?.contains(felt)) {
+      if (Math.abs(vv.scale - 1) >= 0.01) return; // a pinch
+      const naa = document.activeElement;
+      const iKortet = !!kortRef.current?.contains(naa);
+      if (!iKortet && naa && naa !== document.body) return; // the user writes somewhere else
+      const felt = iKortet ? naa?.closest(".cw-inline-composer") : null;
+      if (!felt) {
         if (synlig.current) visKortet(kortRef.current);
         return;
       }
@@ -226,7 +233,9 @@ export function AiInline<M>(p: AiInlineProps<M>) {
   const styring = useInlineOkt<M>({
     handlinger: p.handlinger, send: p.send, godta: p.godta, tekster, linje,
     onEndret: (apen, markering) => p.onApenEndret?.(apen, {
-      markering, fokus: !apen && !mobil && !trykketUtenfor.current && !!kortRef.current?.contains(document.activeElement),
+      markering,
+      fokus: !apen && !(mobil && erTouch()) && !trykketUtenfor.current
+        && !!kortRef.current?.contains(document.activeElement),
     }),
   });
   const { okt } = styring;
