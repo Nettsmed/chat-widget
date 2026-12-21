@@ -1,0 +1,78 @@
+// A small WebDriver client for Appium's XCUITest driver: Safari in an iOS simulator, driven by native touches.
+// Coordinates given to the gestures are points on the device's screen, not px in the page.
+import { execFile } from "node:child_process";
+import { setTimeout as vent } from "node:timers/promises";
+import { promisify } from "node:util";
+
+const kjor = promisify(execFile);
+const SERVER = "http://127.0.0.1:4723";
+
+async function kall(metode, sti, kropp) {
+  const svar = await fetch(SERVER + sti, {
+    method: metode, headers: { "content-type": "application/json" },
+    ...(kropp ? { body: JSON.stringify(kropp) } : {}), signal: AbortSignal.timeout(15 * 60_000),
+  });
+  const { value } = await svar.json();
+  if (!svar.ok) throw new Error(`${metode} ${sti}: ${value?.message ?? svar.status}`);
+  return value;
+}
+
+export async function startSafari({ enhet, ios }) {
+  const { sessionId, capabilities } = await kall("POST", "/session", { capabilities: { alwaysMatch: {
+    platformName: "iOS", browserName: "Safari", "appium:automationName": "XCUITest",
+    "appium:deviceName": enhet, "appium:platformVersion": ios, "appium:newCommandTimeout": 600,
+    // With a hardware keyboard connected the software keyboard never shows.
+    "appium:connectHardwareKeyboard": false, "appium:forceSimulatorSoftwareKeyboardPresence": true,
+    "appium:simulatorStartupTimeout": 600_000, "appium:wdaLaunchTimeout": 900_000,
+    "appium:wdaConnectionTimeout": 600_000, "appium:webviewConnectTimeout": 60_000,
+  } } });
+  const okt = `/session/${sessionId}`;
+  let kontekst = null;
+  const bytt = async (native) => {
+    const navn = native ? "NATIVE_APP" : (await kall("GET", `${okt}/contexts`)).find((k) => k.startsWith("WEBVIEW"));
+    if (!navn) throw new Error("Safari has no web context");
+    if (kontekst !== navn) await kall("POST", `${okt}/context`, { name: navn });
+    kontekst = navn;
+  };
+  const native = async (metode, sti, kropp) => { await bytt(true); return kall(metode, okt + sti, kropp); };
+  const finn = async (klasse) => {
+    const alle = await native("POST", "/elements", { using: "class name", value: `XCUIElementType${klasse}` });
+    return alle[0] ? Object.values(alle[0])[0] : null;
+  };
+  /** One finger along `punkter`: [x, y, ms since the point before]. The first is where it lands. */
+  const finger = (punkter) => native("POST", "/actions", { actions: [{
+    type: "pointer", id: "finger", parameters: { pointerType: "touch" }, actions: punkter.flatMap(([x, y, ms], i) => {
+      const flytt = { type: "pointerMove", duration: ms, x: Math.round(x), y: Math.round(y) };
+      return i === 0 ? [flytt, { type: "pointerDown", button: 0 }] : [flytt];
+    }).concat({ type: "pointerUp", button: 0 }),
+  }] });
+  return {
+    versjon: `${capabilities.deviceName}, iOS ${capabilities.platformVersion}`,
+    finger,
+    trykk: (x, y) => finger([[x, y, 0], [x, y, 60]]),
+    side: async (f, ...args) => {
+      await bytt(false);
+      return kall("POST", `${okt}/execute/sync`, { script: `return (${f}).apply(null, arguments)`, args });
+    },
+    apne: async (url) => { await bytt(false); await kall("POST", `${okt}/url`, { url }); },
+    /** The keyboard's frame on the screen, or null when it is down. */
+    tastatur: async () => {
+      const el = await finn("Keyboard");
+      return el && native("GET", `/element/${el}/rect`).catch(() => null);
+    },
+    /** Types into the field that has the keyboard, as key presses. */
+    skriv: async (tekst) => native("POST", `/element/${await finn("TextView")}/value`, { text: tekst }),
+    /** What the device's screen shows: Safari's own bars and the keyboard included. */
+    bilde: (fil) => kjor("xcrun", ["simctl", "io", capabilities.udid, "screenshot", fil]),
+    slutt: () => kall("DELETE", okt),
+  };
+}
+
+/** Polls until `f` gives something truthy. Null when it never does. */
+export async function til(f, ms = 15_000) {
+  for (const slutt = Date.now() + ms; Date.now() < slutt; await vent(250)) {
+    const svar = await f();
+    if (svar) return svar;
+  }
+  return null;
+}
