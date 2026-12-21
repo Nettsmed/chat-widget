@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { medJobb, uten, type BarJobb } from "./jobber";
 import { avgrensStrom, erSlutt } from "./strom";
 import {
-  erAktiv, feilet, medHendelse, medTur, nyTur, stoppet, tilHistorikk, TOM_TRAAD, type BarTraad, type BarTur,
+  feilet, medHendelse, medTur, nyTur, ryddTraad, stoppet, tilHistorikk, TOM_TRAAD, type BarTraad, type BarTur,
 } from "./traad";
 import type { Send } from "./types";
 
@@ -27,7 +27,7 @@ export type BarSamtale = {
   /** Forget the ended answer of one conversation: the user has it in front of them. */
   sett: (samtaleId: string | undefined) => void;
   sporr: (tekst: string, nestenKommando?: boolean) => void;
-  /** Stops the answer of `samtaleId`, or of the conversation shown. */
+  /** Stops the answer of `samtaleId`, or of the conversation shown. An ended one leaves the capsule. */
   stopp: (samtaleId?: string) => void;
   provIgjen: (turId: string) => void;
 };
@@ -44,15 +44,6 @@ type SamtaleId = string | undefined;
 type Aktiv = { turId: string; ctrl: AbortController; traad: BarTraad };
 type Aktive = Map<SamtaleId, Aktiv>;
 type Endring = (t: BarTraad) => BarTraad;
-
-/**
- * A thread taken from outside (a stored one after reload) can hold turns left in `venter` or `strommer` with no
- * stream behind them. Those become `stoppet`; the turn that is streaming now (`aktivId`) is left alone.
- */
-function settStaende(traad: BarTraad, aktivId: string | undefined): BarTraad {
-  const staende = traad.turer.some((t) => erAktiv(t) && t.id !== aktivId);
-  return staende ? { ...traad, turer: traad.turer.map((t) => (t.id === aktivId ? t : stoppet(t))) } : traad;
-}
 
 /**
  * Thread state that is the app's when `traad` is given, else the hook's own. Reads are always current. A change to a
@@ -73,7 +64,8 @@ function useTraadTilstand(
     const byttet = sistKilde.current !== null && sistKilde.current.id !== kilde.id;
     sistKilde.current = kilde;
     // Back to a conversation whose answer runs: its live copy is at least as new as the app's.
-    naa.current = byttet && aktiv ? aktiv.traad : settStaende(kilde, aktiv?.turId);
+    naa.current = byttet && aktiv ? aktiv.traad : ryddTraad(kilde, aktiv?.turId);
+    if (aktiv && !byttet) aktiv.traad = naa.current;
     meld.current = !(byttet && aktiv) && naa.current !== kilde;
   }
   const endreRef = useRef(onEndret);
@@ -150,7 +142,7 @@ function useJobber() {
 /** Starts and stops answers. One runs per conversation. */
 function useKjoring<K>(
   valg: Valg<K>, aktive: RefObject<Aktive>, { naa, oppdater }: Pick<Tilstand, "naa" | "oppdater">,
-  { start, slutt }: Pick<ReturnType<typeof useJobber>, "start" | "slutt">,
+  { start, slutt, sett }: Pick<ReturnType<typeof useJobber>, "start" | "slutt" | "sett">,
 ) {
   const siste = useRef(valg);
   siste.current = valg;
@@ -163,7 +155,9 @@ function useKjoring<K>(
     start(id, turId, tekst);
     try {
       await lesStrom({
-        ...siste.current, turId, tekst, signal: ctrl.signal, naa: naa.current, oppdater: (f) => oppdater(id, f),
+        ...siste.current, turId, tekst, signal: ctrl.signal, naa: naa.current,
+        // Once stopped, the run has nothing more to say: the app may have deleted the conversation.
+        oppdater: (f) => { if (aktive.current.get(id) === aktiv) oppdater(id, f); },
       });
     } finally {
       if (aktive.current.get(id) === aktiv) {
@@ -176,13 +170,13 @@ function useKjoring<K>(
   const stopp = useCallback((samtaleId?: string) => {
     const id = samtaleId ?? naa.current.id;
     const a = aktive.current.get(id);
-    if (!a) return;
+    if (!a) return sett(id);
     a.ctrl.abort();
     // Before the run is forgotten: a conversation that is not shown has its thread only there.
     oppdater(id, (t) => medTur(t, a.turId, stoppet));
     aktive.current.delete(id);
     slutt(id, a.turId, undefined);
-  }, [aktive, naa, oppdater, slutt]);
+  }, [aktive, naa, oppdater, sett, slutt]);
   return { kjor, stopp };
 }
 
@@ -190,7 +184,7 @@ export function useBarSamtale<K>(valg: Valg<K>): BarSamtale {
   const aktive = useRef<Aktive>(new Map());
   const { traad, naa, oppdater } = useTraadTilstand(valg.traad, valg.onTraadEndret, aktive);
   const { jobber, start, slutt, sett } = useJobber();
-  const { kjor, stopp } = useKjoring(valg, aktive, { naa, oppdater }, { start, slutt });
+  const { kjor, stopp } = useKjoring(valg, aktive, { naa, oppdater }, { start, slutt, sett });
 
   const sporr = useCallback((tekst: string, nestenKommando = false) => {
     const id = naa.current.id;
@@ -209,9 +203,17 @@ export function useBarSamtale<K>(valg: Valg<K>): BarSamtale {
     void kjor(turId, gammel.sporsmal);
   }, [kjor, naa, oppdater]);
 
+  const varsle = useRef(valg.onTraadEndret);
+  varsle.current = valg.onTraadEndret;
   useEffect(() => {
     const kart = aktive.current;
-    return () => { for (const a of kart.values()) a.ctrl.abort(); };
+    return () => {
+      for (const a of kart.values()) {
+        a.ctrl.abort();
+        varsle.current?.(medTur(a.traad, a.turId, stoppet));
+      }
+      kart.clear();
+    };
   }, []);
 
   const strommer = jobber.some((j) => j.samtaleId === traad.id && j.tilstand === "jobber");

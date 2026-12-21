@@ -23,6 +23,6 @@ export { useErMobil } from "./useErMobil";
 export { STANDARD_TEKSTER, type BarTekster } from "./tekster";
 export type { RenderData } from "./TraadVisning";
 export {
-  medHendelse, tilHistorikk, TOM_TRAAD,
+  medHendelse, ryddTraad, tilHistorikk, TOM_TRAAD,
   type BarDataDel, type BarTraad, type BarTur, type BarTurTilstand,
 } from "./traad";

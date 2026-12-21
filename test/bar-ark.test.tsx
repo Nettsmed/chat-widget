@@ -7,7 +7,7 @@ import { act, createRef, useState } from "react";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import {
-  AiBar, type AiBarHandle, type AiBarProps, type BarHendelse, type BarTraad, type Send, type TolkKommando,
+  AiBar, ryddTraad, type AiBarHandle, type AiBarProps, type BarHendelse, type BarTraad, type Send, type TolkKommando,
 } from "../bar";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -136,6 +136,24 @@ describe("drag to hide", () => {
     const e = await dra(en(".cw-bar-message")!, [[200, 100], [400, 200]], 210);
     expect(e!.defaultPrevented).toBe(false);
     await dra(felt()!, [[200, 100], [400, 200]], 210);
+    expect(ark()).not.toBeNull();
+  });
+
+  it("takes a slow pull at the top before the browser does, and drops one the browser has", async () => {
+    oppsett();
+    await spor();
+    const e = await dra(en(".cw-bar-thread")!, [[104, 50]], 60);
+    expect(e!.defaultPrevented).toBe(true);
+    const nettleserens = (type: string, y: number | null) => {
+      const h = new Event(type, { bubbles: true, cancelable: false });
+      Object.defineProperty(h, "touches", { value: y === null ? [] : [{ clientX: 50, clientY: y }] });
+      en(".cw-bar-thread")!.dispatchEvent(h);
+    };
+    await act(async () => {
+      nettleserens("touchstart", 100);
+      nettleserens("touchmove", 300);
+      nettleserens("touchend", null);
+    });
     expect(ark()).not.toBeNull();
   });
 
@@ -396,10 +414,12 @@ describe("several conversations (BarTraad.id)", () => {
     const ref = createRef<AiBarHandle>();
     let velg: (id: string) => void = () => {};
     let lager: Record<string, BarTraad> = {};
+    let endre: (id: string, f: (t: BarTraad) => BarTraad) => void = () => {};
     function App() {
       const [alle, settAlle] = useState<Record<string, BarTraad>>({});
       const [vist, settVist] = useState("a");
       velg = settVist;
+      endre = (id, f) => settAlle((alt) => ({ ...alt, [id]: f(alt[id]!) }));
       lager = alle;
       return (
         <AiBar tolkKommando={tolk} send={s.send} kontekst={KONTEKST} ref={ref} onVelgSamtale={settVist}
@@ -408,7 +428,9 @@ describe("several conversations (BarTraad.id)", () => {
     }
     const tomme: Record<string, BarTraad> = { a: { id: "a", turer: [] }, b: { id: "b", turer: [] } };
     act(() => rot.render(<App />));
-    return { ...s, ref, velg: (id: string) => act(() => velg(id)), lager: () => lager };
+    return { ...s, ref, velg: (id: string) => act(() => velg(id)),
+      endre: (...a: Parameters<typeof endre>) => act(() => endre(...a)),
+      lager: () => lager };
   }
   const tilstand = (t: BarTraad | undefined) => t?.turer.map((x) => x.tilstand);
 
@@ -449,6 +471,56 @@ describe("several conversations (BarTraad.id)", () => {
     expect(tilstand(lager().a)).toEqual(["stoppet"]);
     act(() => ref.current!.lukk());
     expect(kapsel()).toBeNull();
+  });
+
+  it("nothing is reported about a conversation after `stopp`, so the app can delete it", async () => {
+    const onTraadEndret = vi.fn();
+    const send: Send<K> = async function* (_m, _k, signal) {
+      await new Promise((_, nei) => signal.addEventListener("abort", () => nei(new DOMException("", "AbortError"))));
+      yield { type: "ferdig" };
+    };
+    const { ref } = oppsett({ send, onTraadEndret, traad: { id: "a", turer: [] } });
+    await spor();
+    act(() => ref.current!.stopp("a"));
+    expect(tilstand(onTraadEndret.mock.lastCall![0])).toEqual(["stoppet"]);
+    const antall = onTraadEndret.mock.calls.length;
+    await act(async () => { await new Promise((f) => setTimeout(f, 5)); });
+    expect(onTraadEndret).toHaveBeenCalledTimes(antall);
+  });
+
+  it("`stopp` also takes an ended answer out of the capsule", async () => {
+    const { velg, slutt, ref } = app();
+    await spor("Første");
+    velg("b");
+    act(() => ref.current!.lukk());
+    await slutt[0]!({ type: "ferdig" });
+    expect(kapsel()!.dataset.tilstand).toBe("ferdig");
+    act(() => ref.current!.stopp("a"));
+    expect(kapsel()).toBeNull();
+  });
+
+  it("a bar that goes away reports its running answers as stopped", async () => {
+    const onTraadEndret = vi.fn();
+    const { signaler } = oppsett({ onTraadEndret, traad: { id: "a", turer: [] } });
+    await spor();
+    act(() => rot.render(null));
+    expect(signaler[0]!.aborted).toBe(true);
+    expect(tilstand(onTraadEndret.mock.lastCall![0])).toEqual(["stoppet"]);
+  });
+
+  it("keeps what the app changed in a running thread when another one is shown", async () => {
+    const { velg, lager, slutt, endre } = app();
+    await spor("Første");
+    endre("a", (t) => ({ ...t, turer: t.turer.map((x) => ({ ...x, sporsmal: "Rettet" })) }));
+    velg("b");
+    await slutt[0]!({ type: "ferdig" });
+    expect(lager().a!.turer[0]).toMatchObject({ sporsmal: "Rettet", tilstand: "ferdig" });
+  });
+
+  it("ryddTraad settles a stored thread that has no stream behind it", () => {
+    const tur = { id: "1", sporsmal: "?", statuser: [], tekst: "Halvt", data: [], tilstand: "strommer" as const };
+    expect(tilstand(ryddTraad({ id: "a", turer: [tur, { ...tur, id: "2", tilstand: "ferdig" }] })))
+      .toEqual(["stoppet", "ferdig"]);
   });
 
   it("«Stopp det før du spør igjen» stays with the conversation it is about", async () => {
@@ -557,6 +629,21 @@ describe("dialog focus and Esc", () => {
     const { ref } = oppsett();
     act(() => ref.current!.apne());
     expect(document.activeElement).toBe(ark());
+  });
+
+  it("a button that goes away on its own click leaves the focus in the sheet", async () => {
+    const { slutt } = oppsett();
+    await spor();
+    await slutt[0]!({ type: "feil", melding: "Fikk ikke svar." });
+    const igjen = [...vert.querySelectorAll("button")].find((b) => b.textContent === "Prøv igjen")!;
+    act(() => igjen.focus());
+    await trykk(igjen);
+    expect(document.activeElement).toBe(document.body);
+    await tast(document.body, { key: "Tab" });
+    expect(ark()!.contains(document.activeElement)).toBe(true);
+    act(() => (document.activeElement as HTMLElement).blur());
+    await tast(document.body, { key: "Escape" });
+    expect(ark()).not.toBeNull(); // the user's own way out of the bar is not undone
   });
 
   it("Esc hides only when the focus is inside the bar", async () => {

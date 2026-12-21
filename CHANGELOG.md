@@ -13,7 +13,7 @@ All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile s
 - Status capsule in the pill while the sheet is hidden: running (title, elapsed time), ✓ when done, «!» when failed, until the sheet opens.
 - `feltVerktoy` (the mic's slot in the field row), `arkVenstre` and `arkHoyre` (the sheet's head), `startforslag` (chips in an empty thread; a tap fills the field and sends nothing).
 - `BarTraad.id`: the app can show another conversation while an answer runs; it goes on and `onTraadEndret` reports it by `id`. `onVelgSamtale(id)`: the capsule was tapped for a conversation that is not shown.
-- `AiBarHandle.apne()` (open without the keyboard) `leggTilTekst(tekst)` (add dictated text) and `stopp(samtaleId?)`.
+- `AiBarHandle.apne()` (open without the keyboard), `leggTilTekst(tekst)` (add dictated text) and `stopp(samtaleId?)`. Helper `ryddTraad(traad)`.
 - `BarTekster`: `forslag`, `kapselJobber`, `kapselFerdig`, `kapselFeil`, `kapselFlere`. Type `Startforslag`.
 
 ### Changed
@@ -23,6 +23,7 @@ All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile s
 - `.cw-bar-pill` is now a button inside `.cw-bar-pill-shell`, which carries the border, shadow and position.
 
 ### Fixed
+- A bar that unmounts reports its running answer as `stoppet` instead of leaving it as running.
 - A phone no longer paints the desktop bar first, neither from the server's HTML nor for one frame in the browser.
 - The other half of 0.16.1: sizes and colours declared for the bar's buttons apply too, and the app's own text controls in the sheet are 16px.
 - The sheet stands in the visible part of the page, also when the page is already zoomed, and nothing shows between it and the keyboard.

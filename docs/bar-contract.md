@@ -65,7 +65,9 @@ conversation, and showing another one does not stop it. Then:
   read is the app's to keep (`onApenEndret` and the `id` shown).
 - `onVelgSamtale(id)`: the capsule was tapped for a conversation that is not shown. Pass it as `traad`.
 - New conversation: pass `{ id: <new>, turer: [] }`, then `fokuser()`. Open an old one: pass it, then `apne()`.
-- Delete one: `stopp(id)` first, else its running answer reports it back.
+- Delete one: `stopp(id)` first, else its running answer reports it back and the capsule keeps showing it.
+- Read from storage: pass each thread through `ryddTraad`, so one cut off by a reload is not listed as running.
+- Do not edit a thread that runs while it is not shown: the bar's own copy is the newest.
 - Do not switch with React's `key`: a remount aborts every running answer.
 
 Without `id` the bar has one conversation, as before 0.17.

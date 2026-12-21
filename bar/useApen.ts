@@ -37,6 +37,7 @@ export function useApen({ mobil, refs, snarveier, onApenEndret }: Valg) {
   const lukk = useCallback(() => settApen(false), []);
   useSnarveier(fokuser, lukk, snarveier, refs.rot);
   useFokusflyt(mobil && apen, skalFokusere, refs);
+  useFokusvakt(mobil, refs);
   useLayoutEffect(() => {
     if (apen && skalFokusere.current) refs.felt.current?.focus({ preventScroll: mobil });
     skalFokusere.current = false;
@@ -54,6 +55,28 @@ function useFokusflyt(arkApent: boolean, skalFokusere: RefObject<boolean>, refs:
     if (!arkApent && varApent.current && ingen) refs.pille.current?.focus({ preventScroll: true });
     varApent.current = arkApent;
   }, [arkApent, refs, skalFokusere]);
+}
+
+/**
+ * Some buttons go away on their own click («Prøv igjen», «Nytt svar»), and the focus falls out of the bar with them.
+ * The next key puts it back in the sheet (desktop: the bar) first, so Tab and Esc work as if it never left.
+ */
+function useFokusvakt(mobil: boolean, refs: BarRefs) {
+  useEffect(() => {
+    let siste: Element | null = null;
+    const merk = (e: Event) => {
+      const mal = e.target as Element;
+      if (e.type === "focusin") siste = refs.rot.current?.contains(mal) ? mal : null;
+      else if (!refs.rot.current?.contains(mal)) siste = null;
+    };
+    const tast = () => {
+      if (document.activeElement !== document.body || !siste || siste.isConnected) return;
+      (mobil ? refs.ark : refs.rot).current?.focus({ preventScroll: true });
+    };
+    const lyttere = [["focusin", merk], ["pointerdown", merk], ["keydown", tast]] as const;
+    for (const [navn, f] of lyttere) document.addEventListener(navn, f, true);
+    return () => { for (const [navn, f] of lyttere) document.removeEventListener(navn, f, true); };
+  }, [mobil, refs]);
 }
 
 /**
