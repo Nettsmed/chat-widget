@@ -1,29 +1,37 @@
 // A small WebDriver client for Appium's XCUITest driver: Safari in an iOS simulator, driven by native touches.
 // Coordinates given to the gestures are points on the device's screen, not px in the page.
 import { execFile } from "node:child_process";
+import { request } from "node:http";
 import { setTimeout as vent } from "node:timers/promises";
 import { promisify } from "node:util";
 
 const kjor = promisify(execFile);
 const SERVER = "http://127.0.0.1:4723";
 
+/** One WebDriver call. Not `fetch`: it gives up after 5 minutes, and starting a simulator can take longer. */
 async function kall(metode, sti, kropp) {
-  const svar = await fetch(SERVER + sti, {
-    method: metode, headers: { "content-type": "application/json" },
-    ...(kropp ? { body: JSON.stringify(kropp) } : {}), signal: AbortSignal.timeout(15 * 60_000),
+  const svar = await new Promise((ok, nei) => {
+    const valg = { method: metode, headers: { "content-type": "application/json" } };
+    const req = request(SERVER + sti, valg, async (res) => {
+      ok({ status: res.statusCode, tekst: Buffer.concat(await res.toArray()).toString("utf8") });
+    });
+    req.setTimeout(20 * 60_000, () => req.destroy(new Error(`${metode} ${sti}: no answer`)));
+    req.on("error", nei).end(kropp && JSON.stringify(kropp));
   });
-  const { value } = await svar.json();
-  if (!svar.ok) throw new Error(`${metode} ${sti}: ${value?.message ?? svar.status}`);
+  const { value } = JSON.parse(svar.tekst);
+  if (svar.status >= 400) throw new Error(`${metode} ${sti}: ${value?.message ?? svar.status}`);
   return value;
 }
 
-export async function startSafari({ enhet, ios }) {
+export async function startSafari({ enhet, ios, wda }) {
   const { sessionId, capabilities } = await kall("POST", "/session", { capabilities: { alwaysMatch: {
     platformName: "iOS", browserName: "Safari", "appium:automationName": "XCUITest",
     "appium:deviceName": enhet, "appium:platformVersion": ios, "appium:newCommandTimeout": 600,
     // With a hardware keyboard connected the software keyboard never shows.
     "appium:connectHardwareKeyboard": false, "appium:forceSimulatorSoftwareKeyboardPresence": true,
     "appium:simulatorStartupTimeout": 600_000, "appium:wdaLaunchTimeout": 900_000,
+    // Appium's own build of its helper app, if given: compiling it on the runner takes minutes and can fail.
+    ...(wda ? { "appium:usePreinstalledWDA": true, "appium:prebuiltWDAPath": wda } : {}),
     "appium:wdaConnectionTimeout": 600_000, "appium:webviewConnectTimeout": 60_000,
   } } });
   const okt = `/session/${sessionId}`;

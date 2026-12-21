@@ -16,7 +16,8 @@ const TESTSIDE = `
 
 export async function serverDemo(port) {
   const outDir = await mkdtemp(join(tmpdir(), "bar-demo-"));
-  const testside = { name: "testside", transformIndexHtml: () => [{ tag: "style", children: TESTSIDE, injectTo: "body" }] };
+  const stil = { tag: "style", children: TESTSIDE, injectTo: "body" };
+  const testside = { name: "testside", transformIndexHtml: () => [stil] };
   await build({ root, logLevel: "error", plugins: [testside], build: { outDir, emptyOutDir: true } });
   const server = await preview({
     root, logLevel: "error", build: { outDir }, preview: { host: "127.0.0.1", port, strictPort: true },

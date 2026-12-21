@@ -144,7 +144,8 @@ async function sjekkRulling() {
   await dra(140, -110, { steg: 12, ms: 30, hvil: 200 });
   const ned = await iRo();
   sjekk("finger up from the top scrolls the thread, the sheet stays",
-    ned.ark !== null && topp.rull.top <= 0 && ned.rull.top > 40, rund({ for: topp.rull, etter: ned.rull, ark: ned.ark }));
+    ned.ark !== null && topp.rull.top <= 0 && ned.rull.top > 40,
+    rund({ for: topp.rull, etter: ned.rull, ark: ned.ark }));
   await tilToppen();
 }
 
@@ -200,7 +201,7 @@ async function kjor(base) {
 await mkdir(UT, { recursive: true });
 const demo = await serverDemo(5183);
 try {
-  s = await startSafari({ enhet: process.env.ENHET ?? "iPhone 17", ios: process.env.IOS });
+  s = await startSafari({ enhet: process.env.ENHET ?? "iPhone 17", ios: process.env.IOS, wda: process.env.WDA });
   await kjor(demo.url);
 } catch (feil) {
   console.error(`::error::The simulator or Appium failed, not a check: ${feil.message}`);

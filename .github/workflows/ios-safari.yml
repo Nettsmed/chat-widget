@@ -39,11 +39,13 @@ jobs:
         run: |
           npm install --global appium@4.1.0
           appium driver install --source=npm appium-xcuitest-driver@13.11.1
+          appium driver run xcuitest download-wda -- --kind=sim --platform=iOS --outdir="$RUNNER_TEMP/wda"
       - name: Drive the bar in Safari
         env:
           IOS: ${{ matrix.ios }}
           ENHET: iPhone 17
           UT: ios-safari
+          WDA: ${{ runner.temp }}/wda/WebDriverAgentRunner-Runner.app
         run: |
           mkdir -p ios-safari
           appium --address 127.0.0.1 --port 4723 --log-no-colors > ios-safari/appium.log 2>&1 &
