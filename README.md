@@ -283,6 +283,9 @@ One-time setup on npmjs.com (npm cannot configure a trusted publisher for a pack
 
 1. Publish the first version by hand from a clean checkout of `main` (`npm publish --access public`, 2FA on).
 2. Package settings, Trusted Publisher, GitHub Actions: organization `Nettsmed`, repository `chat-widget`,
-   workflow filename `ci.yml`, environment empty.
-3. Trusted publishing needs npm CLI 11.5.1+ and Node 22.14+; the workflow installs a matching npm.
+   workflow filename `ci.yml`, environment `npm-publish`.
+3. In the GitHub repo settings, create the environment `npm-publish` with a deployment-branch rule that allows
+   only `main` (done by hand). npm matches repo and workflow file, not the branch, so this rule is what stops
+   other branches from publishing.
+4. Trusted publishing needs npm CLI 11.5.1+ and Node 22.14+; the workflow installs a matching npm.
    See https://docs.npmjs.com/trusted-publishers.
