@@ -181,7 +181,11 @@ Rules for the app:
 
 - Hide the editor's own toolbar while the card is open, and keep the text visibly marked (`onApenEndret`).
 - When the document changes, call `ref.lukk()` and `ref.fjernAngre()`: the range and the undo no longer fit. Both are
-  safe during the app's own write and undo; the undo line still comes, and «Angret» still stands.
+  safe while `godta` itself runs and during `angre`: the undo line still comes, and «Angret» still stands.
+- With an async `godta`, write before the first `await`. A `fjernAngre()` while its promise is pending cancels the undo
+  line that would follow, because the card cannot tell the app's own write from the user's typing.
+- `angre` must refuse when the document has changed since the write: throw, and change nothing. The card then shows
+  «Kunne ikke angre.». Without this check an undo can overwrite newer text.
 - ⌘J is taken in the capture phase, only on marked text, and never inside `.cw-bar`. `snarveier={false}` binds no
   `document` key. With several cards on a page, give each its own container: the key goes to
   the card whose parent element is the innermost around the focus.

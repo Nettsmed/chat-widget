@@ -470,6 +470,47 @@ describe("AiInline: the undo line", () => {
     expect(onApenEndret.mock.calls.filter(([apen]) => !apen)).toHaveLength(1);
   });
 
+  it("fjernAngre() while godta is pending cancels the undo, so it cannot overwrite newer typing", async () => {
+    const { godta } = oppsett();
+    let dok = "old";
+    let ferdig = () => {};
+    godta.mockImplementation(() => {
+      dok = "AI";
+      ref.current?.lukk(); // the app's own write, still inside the call: the undo line stands
+      ref.current?.fjernAngre();
+      return new Promise((ok) => { ferdig = () => ok({ ok: true, angre: () => { dok = "old"; } }); });
+    });
+    await apneOg("Skriv bedre");
+    await trykk("Godta");
+    dok += " + newer typing";
+    act(() => { ref.current?.lukk(); ref.current?.fjernAngre(); });
+    await act(async () => ferdig());
+    if (knapp("Angre")) await trykk("Angre");
+    expect(dok).toBe("AI + newer typing");
+    expect(linje()).toBeNull();
+  });
+
+  it("without newer typing a pending godta still gets its undo line, and a refusal is always shown", async () => {
+    const { godta } = oppsett();
+    let ferdig: (u: InlineUtfall) => void = () => {};
+    godta.mockImplementation(() => {
+      ref.current?.lukk();
+      ref.current?.fjernAngre();
+      return new Promise((ok) => { ferdig = ok; });
+    });
+    await apneOg("Skriv bedre");
+    await trykk("Godta");
+    await act(async () => ferdig({ ok: true, angre: () => {} }));
+    expect(linje()?.textContent).toContain("Angre");
+    act(() => ref.current?.fjernAngre());
+    act(() => vi.advanceTimersByTime(200));
+    await apneOg("Skriv bedre");
+    await trykk("Godta");
+    act(() => ref.current?.fjernAngre());
+    await act(async () => ferdig({ ok: false, feil: "Ikke lagret." }));
+    expect(linje()?.textContent).toBe("Ikke lagret.");
+  });
+
   it("fjernAngre() and a new card take it away", async () => {
     oppsett();
     await apneOg("Skriv bedre");

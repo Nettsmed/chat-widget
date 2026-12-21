@@ -191,8 +191,7 @@ export function AiInline<M>(p: AiInlineProps<M>) {
   };
   const siste = useRef(apne);
   siste.current = apne;
-  const { start, lukk } = styring;
-  const { fjern } = linje;
+  const { start, lukk, fjernAngre } = styring;
   useImperativeHandle(p.ref, () => ({
     apne: (m) => siste.current(m),
     start: (s, m) => {
@@ -201,8 +200,8 @@ export function AiInline<M>(p: AiInlineProps<M>) {
       return ok;
     },
     lukk,
-    fjernAngre: fjern,
-  }), [start, lukk, fjern]);
+    fjernAngre,
+  }), [start, lukk, fjernAngre]);
 
   const markert = p.markering?.tekst.trim() ? p.markering : null;
   const visPille = useRo(markert && !okt && p.visPille !== false ? markert.tekst : null);

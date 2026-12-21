@@ -72,6 +72,8 @@ export function useInlineOkt<M>(valg: Valg<M>) {
   siste.current = valg;
   const strom = useRef<AbortController | null>(null);
   const teller = useRef(0);
+  /** How many times the app has said that an undo no longer fits. */
+  const fjernet = useRef(0);
 
   const avbryt = useCallback(() => {
     strom.current?.abort();
@@ -154,8 +156,13 @@ export function useInlineOkt<M>(valg: Valg<M>) {
     const { linje, tekster } = siste.current;
     endre((x) => ({ ...x, opptatt: true, brukFeil: null }));
     let u: InlineUtfall | InlineNyRunde;
+    let foreldet = () => false;
     try {
-      u = await f({ tekst: o.tekst, bestilling: o.bestilling, markering: o.markering });
+      const svar = f({ tekst: o.tekst, bestilling: o.bestilling, markering: o.markering });
+      // Inside the call the document changes by the app's own write. While its promise is pending it can be typing.
+      const etterKallet = fjernet.current;
+      foreldet = () => fjernet.current !== etterKallet;
+      u = await svar;
     } catch {
       u = { ok: false, feil: tekster.brukFeilet };
     }
@@ -170,16 +177,22 @@ export function useInlineOkt<M>(valg: Valg<M>) {
       else linje.vis({ melding: feil, feil: true });
     } else {
       if (samme) lukk();
-      linje.vis({ melding: u.melding ?? tekster.endret, angre: u.angre });
+      if (!foreldet()) linje.vis({ melding: u.melding ?? tekster.endret, angre: u.angre });
     }
   }, [endre, kjor, lukk, naa]);
+
+  /** Takes the undo line away, also the one a pending `godta` would have shown. */
+  const fjernAngre = useCallback(() => {
+    fjernet.current++;
+    siste.current.linje.fjern();
+  }, []);
 
   const godta = useCallback(() => {
     if (naa.current && kanGodtas(naa.current)) void bruk((f) => siste.current.godta(f));
   }, [bruk, naa]);
   const ekstra = useCallback((e: InlineEkstra<M>, tekst: string) => void bruk((f) => e.kjor(f, tekst)), [bruk]);
 
-  return { okt, naa, apne, start, lukk, stopp, igjen, godta, ekstra };
+  return { okt, naa, apne, start, lukk, stopp, igjen, godta, ekstra, fjernAngre };
 }
 
 export type InlineStyring<M> = ReturnType<typeof useInlineOkt<M>>;

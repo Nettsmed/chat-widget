@@ -49,7 +49,10 @@ export type InlineSend<M> = (bestilling: InlineBestilling<M>, signal: AbortSigna
 /** A finished answer: `tekst` is the stream's text as it came, `bestilling` what was asked. */
 export type InlineForslag<M> = { tekst: string; bestilling: InlineBestilling<M>; markering: InlineMarkering<M> };
 
-/** What the app's write to the document gave. With `angre`, the undo line offers it. */
+/**
+ * What the app's write to the document gave. With `angre`, the undo line offers it. `angre` must throw, and change
+ * nothing, when the document has changed since the write.
+ */
 export type InlineUtfall =
   | { ok: true; melding?: string; angre?: () => void | Promise<void> }
   | { ok: false; feil: string };
@@ -81,6 +84,9 @@ export type AiInlineHandle<M> = {
   start(valg: InlineStart, markering?: InlineMarkering<M>): boolean;
   /** Closes the card and aborts its stream. Leaves the undo line, so it is safe to call when the document changes. */
   lukk(): void;
-  /** Takes the undo line away, when `angre` would no longer undo the right thing. */
+  /**
+   * Takes the undo line away, when `angre` would no longer undo the right thing. While a promise from `godta` is
+   * pending, it cancels the line that would have followed.
+   */
   fjernAngre(): void;
 };
