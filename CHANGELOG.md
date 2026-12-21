@@ -24,7 +24,8 @@ All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile s
 
 ### Fixed
 - A phone no longer paints the desktop bar first, neither from the server's HTML nor for one frame in the browser.
-- Font sizes and colours the bar declares for its buttons and field now apply. The field was 15px instead of 16px, which makes iOS zoom in when it gets the focus.
+- The other half of 0.16.1: sizes and colours declared for the bar's buttons apply too, and the app's own text controls in the sheet are 16px.
+- The sheet stands in the visible part of the page, also when the page is already zoomed, and nothing shows between it and the keyboard.
 - Scrolling the thread up with a finger now stops it from following the answer.
 
 ## [0.16.1] - 2026-12-21
