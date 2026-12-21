@@ -536,6 +536,17 @@ describe("several conversations (BarTraad.id)", () => {
     expect(s.signaler[0]!.aborted).toBe(false);
   });
 
+  it("a bar that goes away also stops an answer from before the thread had an id", async () => {
+    const s = styrtSend();
+    const tegn = (traad: BarTraad) => act(async () => rot.render(
+      <AiBar tolkKommando={tolk} send={s.send} kontekst={KONTEKST} traad={traad} onTraadEndret={() => {}} />));
+    await tegn({ turer: [] });
+    await spor();
+    await tegn({ id: "b", turer: [] });
+    act(() => rot.render(null));
+    expect(s.signaler[0]!.aborted).toBe(true);
+  });
+
   it("keeps what the app changed in a running thread when another one is shown", async () => {
     const { velg, lager, slutt, endre } = app();
     await spor("Første");

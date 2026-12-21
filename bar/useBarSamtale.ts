@@ -167,8 +167,8 @@ function useKjoring<K>(
     }
   }, [aktive, naa, oppdater, slutt, start]);
 
-  const stopp = useCallback((samtaleId?: string) => {
-    const id = samtaleId ?? naa.current.id;
+  /** Exactly this conversation: a thread without an id has the key `undefined`. */
+  const stoppI = useCallback((id: SamtaleId) => {
     const a = aktive.current.get(id);
     if (!a) return sett(id);
     a.ctrl.abort();
@@ -176,15 +176,15 @@ function useKjoring<K>(
     oppdater(id, (t) => medTur(t, a.turId, stoppet));
     aktive.current.delete(id);
     slutt(id, a.turId, undefined);
-  }, [aktive, naa, oppdater, sett, slutt]);
-  return { kjor, stopp };
+  }, [aktive, oppdater, sett, slutt]);
+  return { kjor, stoppI };
 }
 
 export function useBarSamtale<K>(valg: Valg<K>): BarSamtale {
   const aktive = useRef<Aktive>(new Map());
   const { traad, naa, oppdater } = useTraadTilstand(valg.traad, valg.onTraadEndret, aktive);
   const { jobber, start, slutt, sett } = useJobber();
-  const { kjor, stopp } = useKjoring(valg, aktive, { naa, oppdater }, { start, slutt, sett });
+  const { kjor, stoppI } = useKjoring(valg, aktive, { naa, oppdater }, { start, slutt, sett });
 
   const sporr = useCallback((tekst: string, nestenKommando = false) => {
     const id = naa.current.id;
@@ -203,8 +203,9 @@ export function useBarSamtale<K>(valg: Valg<K>): BarSamtale {
     void kjor(turId, gammel.sporsmal);
   }, [kjor, naa, oppdater]);
 
-  const stoppNaa = useRef(stopp);
-  stoppNaa.current = stopp;
+  const stopp = useCallback((samtaleId?: string) => stoppI(samtaleId ?? naa.current.id), [naa, stoppI]);
+  const stoppNaa = useRef(stoppI);
+  stoppNaa.current = stoppI;
   useEffect(() => {
     const kart = aktive.current;
     return () => {
