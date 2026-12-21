@@ -1,0 +1,37 @@
+### AI bar
+
+The dashboard AI bar is `AiBar` from `@nettsmed/chat-widget/bar` (`github:Nettsmed/chat-widget`). The contract is
+`docs/bar-contract.md` in that package. Rules:
+
+1. **One bar.** AI in the app goes through `AiBar`. No second composer, command bar or chat box of its own.
+2. **Two functions.** The app supplies `tolkKommando(tekst, kontekst)` (synchronous, pure, never runs `kjor`) and
+   `send(melding, kontekst, signal)` (yields `BarHendelse`, passes `signal` on to the model call).
+3. **Commands wait for Enter.** Enter runs `kjor` on `grep`, sends on `ai`, shows the error on `feil`. ⌘⏎ always
+   sends. A text the app reads as a command never reaches the model without ⌘⏎.
+4. **Abort is quiet.** On abort `send` returns (or throws `AbortError`) without `feil`; the bar shows «Stoppet».
+5. **No thrown message to the user.** A `feil` event's text is the app's choice; a thrown error shows a generic text.
+6. **Tokens only.** Import `@nettsmed/chat-widget/bar.css` and define every token in the app's CSS; never style the
+   bar with literal colours, fonts or radii.
+7. **The app owns its data.** Context, storage of threads (`traad` + `onTraadEndret`) and access stay in the app.
+
+Wire the contract test once (paths relative to the repo root):
+
+```ts
+// test/bar.test.ts
+import { barKontrakt, barTokens } from "@nettsmed/chat-widget/bar/kontrakt-test";
+
+barKontrakt({ tolkKommando, send, kontekst: () => testKontekst, eksempler: { tolk: [...], send: [...] } });
+barTokens(["app/globals.css"]);
+```
+
+Mount it once per layout:
+
+```tsx
+import { AiBar } from "@nettsmed/chat-widget/bar";
+import "@nettsmed/chat-widget/bar.css";
+
+<AiBar tolkKommando={tolkKommando} send={send} kontekst={kontekst} kontekstChip={<Chip />} />
+```
+
+Needs `react`, `react-dom`, `react-markdown` and `remark-gfm`. In Next.js add `@nettsmed/chat-widget` to
+`transpilePackages`.

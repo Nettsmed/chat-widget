@@ -15,3 +15,12 @@ export { avgrensStrom, erBarHendelse, erSlutt } from "./strom";
 export { fraNdjson, tilNdjson, type Kilde } from "./ndjson";
 export { fraUiMeldingsDeler, type UiDelerValg } from "./ui-deler";
 export { BAR_TOKENS, type BarToken } from "./tokens";
+
+// The bar UI (docs/bar-contract.md § What the package owns): React, `react-markdown` and `remark-gfm` as peers.
+export { AiBar, useErMobil, type AiBarProps } from "./AiBar";
+export { STANDARD_TEKSTER, type BarTekster } from "./tekster";
+export type { RenderData } from "./TraadVisning";
+export {
+  medHendelse, tilHistorikk, TOM_TRAAD,
+  type BarDataDel, type BarTraad, type BarTur, type BarTurTilstand,
+} from "./traad";

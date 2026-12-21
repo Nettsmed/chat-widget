@@ -9,6 +9,9 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 - `@nettsmed/chat-widget/bar`: the contract types and the helpers `fraUiMeldingsDeler` (AI SDK UI message chunks → `BarHendelse`, by shape, for `ai` 6 and 7; a thrown error shows a generic text unless the app passes `feilTekst`), `tilNdjson`, `fraNdjson`, `avgrensStrom`, `erBarHendelse`, and `BAR_TOKENS`. Imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/`.
 - `@nettsmed/chat-widget/bar/kontrakt-test`: `barKontrakt` and `barTokens` register the contract as vitest tests in the app's own run.
 - `@nettsmed/chat-widget/bar.css`: reads only the listed tokens and defines none.
+- The bar UI, `AiBar` from `@nettsmed/chat-widget/bar` [TSK-22690]: the field with the app's context chip, Send and Stop; the hint line from `tolkKommando` (Enter runs `kjor` or calls `send`, ⌘⏎ always sends); the thread with status lines, streaming markdown, `erstatt`, `data` parts through `renderData`, «Stoppet» and «Prøv igjen»; stay-at-bottom with «Nytt svar»; ⌘J/Ctrl+J and Esc; a pill and near full-height sheet under 760 px. Every text is a prop (`tekster`, Norwegian defaults), and the thread can be controlled (`traad`, `onTraadEndret`).
+- `AGENTS-block.md`: the bar's rules for an app's `AGENTS.md`.
+- `npm run demo` and `npm run screenshots` (`demo/`): the bar in a fake app with the prototype's scenarios, screenshots at 1440 and 390 px in `docs/screenshots/`.
 
 ### Changed
 - Peers the bar does not use are optional: `@ai-sdk/anthropic`, `@ai-sdk/react`, `@libsql/client`, `@upstash/ratelimit`, `@upstash/redis`, `ai`, `zod` (and the new `vitest`, for `./bar/kontrakt-test`). The ranges are unchanged; `.` and `./server` still need `ai ^6`. An npm app that relied on npm installing these peers for it must list the ones it uses in its own `dependencies` when it bumps.

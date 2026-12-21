@@ -200,7 +200,52 @@ export const POST = createChatHandler({
 The AI bar for dashboards (Utsikt, intern.nettsmed) is a separate surface with its own contract:
 [docs/bar-contract.md](docs/bar-contract.md). `@nettsmed/chat-widget/bar` holds the types and stream helpers and
 imports nothing from `ai`, so apps on `ai` 6 and 7 can both use it; `./bar/kontrakt-test` gives the app's vitest run
-`barKontrakt` and `barTokens`. The bar UI itself comes in a later release.
+`barKontrakt` and `barTokens`. Agent rules to paste into the app's `AGENTS.md`: [AGENTS-block.md](AGENTS-block.md).
+
+```tsx
+import { AiBar } from "@nettsmed/chat-widget/bar";
+import "@nettsmed/chat-widget/bar.css"; // reads the tokens in docs/bar-contract.md; the app defines them
+
+<AiBar
+  tolkKommando={tolkKommando}          // (tekst, kontekst) => Tolking, on every keystroke
+  send={send}                          // (melding, kontekst, signal) => AsyncIterable<BarHendelse>
+  kontekst={kontekst}                  // the app's own; passed through, never read
+  kontekstChip={<span className="cw-bar-chip">TSK-22683</span>}
+/>
+```
+
+What it does:
+
+- **Bar:** text field, the app's context chip, Send, and Stop while a stream runs.
+- **Hint line:** from `tolkKommando` on every keystroke: the command's description (`grep`), the error (`feil`), or
+  nothing. Enter runs `kjor` on `grep` and shows its `melding` (with «Angre» when the app gives `angre`), shows the
+  error on `feil`, and calls `send` on `ai`. ⌘⏎ (Ctrl+Enter) always calls `send`. Shift+Enter is a new line.
+- **Thread** above the bar: the question, `status` lines, the text as it streams (markdown via `MessageText`),
+  `erstatt`, `data` parts through `renderData`, «Stoppet», and an error line with «Prøv igjen» (resends; hidden when
+  the `feil` event says `kanProvesIgjen: false`). It stays at the bottom while streaming; scrolled up it stays put
+  and shows «Nytt svar».
+- **Keys:** ⌘J (Ctrl+J) focuses the bar and shows the thread; Esc hides the thread (closes the sheet on mobile).
+- **Mobile** (under `mobilBredde`, default 760 px): a pill «Skriv eller spør» opens a near full-height sheet with the
+  same thread and field, and a close button.
+- One stream at a time: Enter on a question while an answer is coming shows a hint instead of sending.
+
+Props beyond the contract:
+
+| Prop | What |
+|---|---|
+| `kontekstChip?: ReactNode` | Drawn inside the field. Class `cw-bar-chip` gives the bar's chip look. |
+| `renderData?: (del, { tur, nestenKommando }) => ReactNode` | Draws `data` parts; without it they are not shown. With `nestenKommando` true, show the part but hold any action until the user confirms. |
+| `traad?: BarTraad`, `onTraadEndret?: (t) => void` | Controlled thread: the app owns it and its storage. `BarTraad` is plain JSON (`{ turer: BarTur[] }`). Without them the bar keeps its own. |
+| `tekster?: Partial<BarTekster>` | Every text the bar shows; Norwegian defaults in `STANDARD_TEKSTER`. |
+| `mobilBredde?: number` | Width (px) below which the pill and sheet are used. Default 760. |
+| `className?: string` | Added to the root (`.cw-bar`). |
+
+`historikk` for `send` holds the finished turns before the question (user text and answer, with the `ferdig` id);
+stopped and failed turns are left out. Helpers: `medHendelse`, `tilHistorikk`, `TOM_TRAAD`.
+
+Demo: `npm run demo` serves `demo/` (a fake app with the prototype's scenarios: `?scenario=normal|treg|feil|brudd|lang`).
+`npm run screenshots` writes light screenshots at 1440 and 390 px to `docs/screenshots/` (Playwright's Chromium, or
+the system Chrome).
 
 ## Distribution
 

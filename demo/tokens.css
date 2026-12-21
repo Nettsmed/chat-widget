@@ -1,0 +1,136 @@
+/* The demo app's token mapping (light), close to the prototype's paper-and-ink palette. An app maps its own. */
+:root {
+  color-scheme: light;
+  --primary: #1f7a55;
+  --primary-strong: #185d41;
+  --primary-soft: #e9f2ee;
+  --ink: #1b1a17;
+  --ink-muted: #6b6760;
+  --line: #e7e3da;
+  --surface: #ffffff;
+  --surface-sunk: #f8f7f3;
+  --page: #f5f3ee;
+  --selected: #eae6dc;
+  --danger: #9a3412;
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --radius-control: 10px;
+  --radius-block: 16px;
+  --radius-pill: 999px;
+  --shadow-raised: 0 1px 2px rgb(27 26 23 / 5%), 0 4px 14px rgb(27 26 23 / 7%);
+}
+
+/* The demo app around the bar. Not part of the package. */
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.demo-app {
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+}
+
+.demo-nav {
+  border-right: 1px solid var(--line);
+  padding: 16px 12px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.demo-logo {
+  font-size: 19px;
+  color: var(--primary);
+  margin: 0 8px 12px;
+}
+
+.demo-nav label {
+  margin-top: 20px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  padding: 0 8px;
+}
+
+.demo-nav select {
+  margin: 4px 8px;
+  font: inherit;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.demo-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+}
+
+.demo-view {
+  flex: 1;
+  overflow: auto;
+  padding: 24px clamp(16px, 3.5vw, 40px);
+}
+
+.demo-view h1 {
+  font-size: 26px;
+  font-weight: 500;
+  margin: 0 0 14px;
+}
+
+.demo-props {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 4px 12px;
+  max-width: 520px;
+  padding: 12px 14px;
+  font-size: 14px;
+  background: var(--surface-sunk);
+  border-radius: var(--radius-control);
+}
+
+.demo-props dt {
+  color: var(--ink-muted);
+}
+
+.demo-props dd {
+  margin: 0;
+}
+
+.demo-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.demo-card ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.demo-card small {
+  color: var(--ink-muted);
+}
+
+@media (max-width: 759.98px) {
+  .demo-app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .demo-nav {
+    display: none;
+  }
+
+  .demo-view {
+    padding-bottom: 100px;
+  }
+}
