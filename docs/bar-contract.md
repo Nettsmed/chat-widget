@@ -183,7 +183,8 @@ Rules for the app:
 - When the document changes, call `ref.lukk()` and `ref.fjernAngre()`: the range and the undo no longer fit. Both are
   safe while `godta` itself runs and during `angre`: the undo line still comes, and «Angret» still stands.
 - With an async `godta`, write before the first `await`. A `fjernAngre()` while its promise is pending cancels the undo
-  line that would follow, because the card cannot tell the app's own write from the user's typing.
+  that would follow, because the card cannot tell the app's own write from the user's typing. The message still comes,
+  without «Angre».
 - `angre` must refuse when the document has changed since the write: throw, and change nothing. The card then shows
   «Kunne ikke angre.». Without this check an undo can overwrite newer text.
 - ⌘J is taken in the capture phase, only on marked text, and never inside `.cw-bar`. `snarveier={false}` binds no

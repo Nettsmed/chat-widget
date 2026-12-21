@@ -487,7 +487,23 @@ describe("AiInline: the undo line", () => {
     await act(async () => ferdig());
     if (knapp("Angre")) await trykk("Angre");
     expect(dok).toBe("AI + newer typing");
-    expect(linje()).toBeNull();
+    expect(knapp("Angre")).toBeFalsy();
+    expect(linje()?.textContent).toBe("Endret i teksten"); // the write did happen, so the receipt stands
+  });
+
+  it.each([
+    ["plain", false],
+    ["async", true],
+  ])("an editor that reports the %s write in a microtask keeps the undo", async (_, vent) => {
+    const { godta } = oppsett();
+    godta.mockImplementation(() => {
+      queueMicrotask(() => { ref.current?.lukk(); ref.current?.fjernAngre(); });
+      const svar = { ok: true as const, angre: () => {} };
+      return vent ? Promise.resolve(svar) : svar;
+    });
+    await apneOg("Skriv bedre");
+    await trykk("Godta");
+    expect(knapp("Angre")).toBeTruthy();
   });
 
   it("without newer typing a pending godta still gets its undo line, and a refusal is always shown", async () => {

@@ -159,8 +159,10 @@ export function useInlineOkt<M>(valg: Valg<M>) {
     let foreldet = () => false;
     try {
       const svar = f({ tekst: o.tekst, bestilling: o.bestilling, markering: o.markering });
-      // Inside the call the document changes by the app's own write. While its promise is pending it can be typing.
-      const etterKallet = fjernet.current;
+      // In the call, and in the microtasks it queued (a MutationObserver), the document changes by the app's own
+      // write. After that, while the promise is pending, it can be the user's typing.
+      let etterKallet = fjernet.current;
+      queueMicrotask(() => { etterKallet = fjernet.current; });
       foreldet = () => fjernet.current !== etterKallet;
       u = await svar;
     } catch {
@@ -177,11 +179,11 @@ export function useInlineOkt<M>(valg: Valg<M>) {
       else linje.vis({ melding: feil, feil: true });
     } else {
       if (samme) lukk();
-      if (!foreldet()) linje.vis({ melding: u.melding ?? tekster.endret, angre: u.angre });
+      linje.vis({ melding: u.melding ?? tekster.endret, angre: foreldet() ? undefined : u.angre });
     }
   }, [endre, kjor, lukk, naa]);
 
-  /** Takes the undo line away, also the one a pending `godta` would have shown. */
+  /** Takes the undo line away, and the undo that a pending `godta` would have offered. */
   const fjernAngre = useCallback(() => {
     fjernet.current++;
     siste.current.linje.fjern();

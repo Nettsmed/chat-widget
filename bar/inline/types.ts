@@ -86,7 +86,7 @@ export type AiInlineHandle<M> = {
   lukk(): void;
   /**
    * Takes the undo line away, when `angre` would no longer undo the right thing. While a promise from `godta` is
-   * pending, it cancels the line that would have followed.
+   * pending, it cancels the undo that would have followed; the message still comes.
    */
   fjernAngre(): void;
 };
