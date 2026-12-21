@@ -1,0 +1,122 @@
+// A fake app for the demo: a small command reader (like Utsikt's Superskriv) and a `send` that plays the prototype's
+// scenarios. Nothing here is part of the package.
+import type { BarHendelse, GrepUtfall, Send, TolkKommando, Tolking } from "../bar";
+
+export type Scenario = "normal" | "treg" | "feil" | "brudd" | "lang";
+export const SCENARIOER: [Scenario, string][] = [
+  ["normal", "Normalt"], ["treg", "Tregt verktøy"], ["feil", "Feil før svar"], ["brudd", "Brudd midt i svaret"],
+  ["lang", "Langt svar"],
+];
+
+export type Oppgave = { id: string; navn: string; status: string; review: string; pri: string };
+export type DemoKontekst = { oppgave: Oppgave; endre: (f: (o: Oppgave) => Oppgave) => void };
+
+const IDAG = new Date(2026, 11, 21);
+const DAGER = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"];
+const kort = (d: Date) => `${DAGER[d.getDay()]?.slice(0, 3)} ${d.getDate()}.${d.getMonth() + 1}.`;
+
+function dag(ord: string): Date | null {
+  if (ord.length < 3) return null;
+  const i = DAGER.findIndex((d) => d.startsWith(ord));
+  if (i < 0) return null;
+  const d = new Date(IDAG);
+  d.setDate(d.getDate() + ((i - IDAG.getDay() + 7) % 7 || 7));
+  return d;
+}
+
+const STATUS: Record<string, string> = { f: "Ferdig", ferdig: "Ferdig", w: "Venter på", venter: "Venter på",
+  n: "Next action", next: "Next action", s: "Someday", someday: "Someday" };
+const PRI: Record<string, string> = { haster: "Haster", høy: "Høy", middels: "Middels", lav: "Lav" };
+
+type Grep = { deler: string[]; endre: (o: Oppgave) => Oppgave };
+
+/** The words as one command, or a reason it is not one. `null`: not a command at all. */
+function grammatikk(ord: string[]): Grep | { feil: string } | null {
+  if (ord[0] === "pri") {
+    const p = PRI[ord[1] ?? ""];
+    return p ? { deler: [`Prioritet ${p}`], endre: (o) => ({ ...o, pri: p }) }
+      : { feil: "Prioriteten mangler: haster, høy, middels eller lav." };
+  }
+  let status: string | undefined, dato: Date | null = null;
+  for (const o of ord) {
+    if (STATUS[o] && !status) status = STATUS[o];
+    else if (dag(o) && !dato) dato = dag(o);
+    else return null;
+  }
+  const review = dato ? kort(dato) : undefined;
+  const deler = [...(status ? [status] : []), ...(review ? [`review ${review}`] : [])];
+  return { deler, endre: (o) => ({ ...o, ...(status ? { status } : {}), ...(review ? { review } : {}) }) };
+}
+
+export const tolkKommando: TolkKommando<DemoKontekst> = (tekst, k): Tolking => {
+  const t = tekst.trim();
+  if (!t) return { slag: "tom" };
+  if (/^(\?|\/|ai\s)/i.test(t)) return { slag: "ai", tekst: t.replace(/^(\?|\/|ai\s)\s*/i, "") };
+  const ord = t.toLowerCase().split(/\s+/);
+  const g = grammatikk(ord);
+  if (g && "feil" in g) return { slag: "feil", feil: g.feil };
+  if (!g) return { slag: "ai", tekst: t, nestenKommando: ord.length > 1 && grammatikk(ord.slice(1)) !== null };
+  return {
+    slag: "grep",
+    beskrivelse: `${g.deler.join(" · ")} · ${k.oppgave.id}`,
+    kjor: async (): Promise<GrepUtfall> => {
+      const for_ = k.oppgave;
+      k.endre(g.endre);
+      return { ok: true, melding: `${k.oppgave.id}: ${g.deler.join(", ")}`, angre: async () => k.endre(() => for_) };
+    },
+  };
+};
+
+const SVAR = "Neste steg er å godkjenne prototypen. Etter det gjenstår bygging i Utsikt og beslutningen om felles "
+  + "kode eller felles spec. Oppgaven har **review fredag**, så det rekker du før helgen.";
+const LANG = `${SVAR}\n\nDetaljer:\n\n- Bunnbaren, S-baren, ⌘J-chatten og oppgavebaren blir én komponent.\n`
+  + "- Svaret dokkes over baren og dytter teksten opp.\n- Kommandoer kjører uten AI når appen leser hele teksten.\n"
+  + "- Skrivende svar vises som forslag du godtar med ⏎.\n\nRisiko: lange svar får lite plass på små skjermer. "
+  + "Derfor tar arket nesten hele skjermen på mobil, og tråden står i bunnen mens svaret kommer.\n\n"
+  + "Test: rull opp mens dette strømmer. Du blir stående, og «Nytt svar» dukker opp nederst.";
+
+/** Waits `ms`, or rejects with an `AbortError` when the signal aborts (like `fetch`). */
+const vent = (ms: number, signal: AbortSignal) => new Promise<void>((ok, nei) => {
+  const t = setTimeout(ok, ms);
+  signal.addEventListener("abort", () => {
+    clearTimeout(t);
+    nei(Object.assign(new Error("Aborted"), { name: "AbortError" }));
+  }, { once: true });
+});
+
+async function* ord(tekst: string, andel: number, signal: AbortSignal): AsyncGenerator<BarHendelse> {
+  const biter = tekst.split(/(\s+)/);
+  for (const bit of biter.slice(0, Math.floor(biter.length * andel))) {
+    await vent(30, signal);
+    yield { type: "tekst", delta: bit };
+  }
+}
+
+const forsok = new Map<string, number>();
+
+/** `scenario` returns the scenario in effect now. A retry of the same question always goes through normally. */
+export function lagSend(scenario: () => Scenario): Send<DemoKontekst> {
+  return async function* (melding, k, signal) {
+    const n = (forsok.get(melding.tekst) ?? 0) + 1;
+    forsok.set(melding.tekst, n);
+    const sc = n > 1 ? "normal" : scenario();
+    await vent(400, signal);
+    yield { type: "status", tekst: `Leser ${k.oppgave.id}` };
+    await vent(sc === "treg" ? 1400 : 500, signal);
+    if (sc === "treg") {
+      yield { type: "status", tekst: "Søker i tidligere samtaler" };
+      await vent(2500, signal);
+    }
+    if (sc === "feil") {
+      yield { type: "feil", melding: "Fikk ikke svar fra modellen (tidsavbrudd).", kanProvesIgjen: true };
+      return;
+    }
+    yield* ord(sc === "lang" ? LANG : SVAR, sc === "brudd" ? 0.45 : 1, signal);
+    if (sc === "brudd") {
+      yield { type: "feil", melding: "Forbindelsen brøt midt i svaret. Teksten over er det som kom fram." };
+      return;
+    }
+    if (sc === "lang") yield { type: "data", navn: "oppgaver", verdi: ["TSK-22683", "TSK-22655", "TSK-22640"] };
+    yield { type: "ferdig", id: `svar-${n}` };
+  };
+}
