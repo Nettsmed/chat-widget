@@ -9,7 +9,6 @@ export const BAR_TOKENS = [
   "--line",
   "--surface",
   "--surface-sunk",
-  "--page",
   "--selected",
   "--danger",
   "--font-sans",

@@ -6,7 +6,6 @@
  */
 
 .cw-bar {
-  background: var(--page);
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 15px;

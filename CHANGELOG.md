@@ -20,6 +20,7 @@ All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile s
 - Esc acts only when the focus is inside the bar, so closing the app's own popover leaves the thread open.
 - The open sheet keeps Tab inside it, gives the focus back to the pill when it closes, and locks the page behind it.
 - On a phone the context chip has its own row above the field, so neither is cut.
+- The bar paints no background of its own. An app that lets content scroll under it gives it one, through its own wrapper. `--page` leaves the token list.
 - `.cw-bar-pill` is now a button inside `.cw-bar-pill-shell`, which carries the border, shadow and position.
 
 ### Fixed

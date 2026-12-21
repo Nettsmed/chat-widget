@@ -157,7 +157,7 @@ fallback values in `var()`: a missing token must show in the app's design test. 
 | `--primary`, `--primary-strong`, `--primary-soft` | send button, command hint, focus ring; hover; focus wash |
 | `--ink`, `--ink-muted` | text; hints, labels, timestamps |
 | `--line` | hairlines and borders |
-| `--surface`, `--surface-sunk`, `--page` | composer and sheet; chips and hover; the bar's own background |
+| `--surface`, `--surface-sunk` | composer and sheet; chips and hover |
 | `--selected` | user message bubble, active row |
 | `--danger` | error line and bad-command hint |
 | `--font-sans`, `--font-mono` | text; keys and refs |

@@ -659,6 +659,15 @@ describe("dialog focus and Esc", () => {
   });
 });
 
+it("the bar paints no ground of its own: it stands on the app's surface", () => {
+  const stil = document.head.appendChild(document.createElement("style"));
+  stil.textContent = readFileSync("bar/bar.css", "utf8");
+  oppsett();
+  expect(getComputedStyle(en(".cw-bar")!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  expect(stil.textContent).not.toContain("var(--page)");
+  stil.remove();
+});
+
 describe("desktop focus", () => {
   beforeEach(() => vi.stubGlobal("matchMedia", (media: string) => ({
     matches: false, media, addEventListener: () => {}, removeEventListener: () => {},
