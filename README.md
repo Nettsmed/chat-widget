@@ -224,10 +224,12 @@ What it does:
   `erstatt`, `data` parts through `renderData`, «Stoppet», and an error line with «Prøv igjen» (resends; hidden when
   the `feil` event says `kanProvesIgjen: false`). It stays at the bottom while streaming; scrolled up it stays put
   and shows «Nytt svar».
-- **Keys:** ⌘J (Ctrl+J) focuses the bar and shows the thread; Esc hides the thread (closes the sheet on mobile).
+- **Keys:** ⌘J (Ctrl+J) focuses the bar and shows the thread; Esc hides the thread (closes the sheet on
+  mobile) when the focus is inside the bar.
 - **Mobile** (under `mobilBredde`, default 760 px): a pill «Skriv eller spør» opens a near full-height sheet with the
-  same thread and field, and a close button.
-- One stream at a time: Enter on a question while an answer is coming shows a hint instead of sending.
+  same thread and field. Drag it down to hide it; the pill then shows the running answer's status. Slots for a mic,
+  head buttons and start chips: docs/bar-contract.md § The mobile sheet.
+- One stream at a time per conversation: Enter on a question while an answer is coming shows a hint instead of sending.
 
 Props beyond the contract:
 
@@ -235,7 +237,7 @@ Props beyond the contract:
 |---|---|
 | `kontekstChip?: ReactNode` | Drawn inside the field. Class `cw-bar-chip` gives the bar's chip look. |
 | `renderData?: (del, { tur, nestenKommando }) => ReactNode` | Draws `data` parts; without it they are not shown. With `nestenKommando` true, show the part but hold any action until the user confirms. |
-| `traad?: BarTraad`, `onTraadEndret?: (t) => void` | Controlled thread: the app owns it and its storage. `BarTraad` is plain JSON (`{ turer: BarTur[] }`). Without them the bar keeps its own. |
+| `traad?: BarTraad`, `onTraadEndret?: (t) => void` | Controlled thread: the app owns it and its storage. `BarTraad` is plain JSON (`{ turer: BarTur[], id? }`). Without them the bar keeps its own. |
 | `tekster?: Partial<BarTekster>` | Every text the bar shows; Norwegian defaults in `STANDARD_TEKSTER`. |
 | `mobilBredde?: number` | Width (px) below which the pill and sheet are used. Default 760. |
 | `className?: string` | Added to the root (`.cw-bar`). |

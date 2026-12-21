@@ -1,0 +1,490 @@
+// @vitest-environment jsdom
+// The mobile sheet and its pill: drag, keyboard, capsule, slots, start chips, focus, Esc, and no desktop frame.
+// A drag, a hide or a keyboard change never stops an answer, loses typed text or sends anything.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { act, createRef, useState } from "react";
+import { createRoot, hydrateRoot, type Root } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import {
+  AiBar, type AiBarHandle, type AiBarProps, type BarHendelse, type BarTraad, type Send, type TolkKommando,
+} from "../bar";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+type K = { side: string };
+const KONTEKST: K = { side: "test" };
+
+let rot: Root;
+let vert: HTMLDivElement;
+
+/** Phone width. `rolig`: the user asked for reduced motion, so a drag ends without a timer. */
+function telefon(rolig = true) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("reduced-motion") ? rolig : true, media: query,
+    addEventListener: () => {}, removeEventListener: () => {},
+  }));
+}
+
+beforeEach(() => {
+  telefon();
+  vert = document.createElement("div");
+  document.body.append(vert);
+  rot = createRoot(vert);
+});
+
+afterEach(() => {
+  act(() => rot.unmount());
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const tolk: TolkKommando<K> = (tekst) => (tekst.trim() ? { slag: "ai", tekst: tekst.trim() } : { slag: "tom" });
+
+/** A `send` whose answers the test ends itself, one per call. */
+function styrtSend() {
+  const slutt: ((h: BarHendelse) => Promise<void>)[] = [];
+  const signaler: AbortSignal[] = [];
+  const send: Send<K> = async function* (_m, _k, signal) {
+    signaler.push(signal);
+    let gi: (h: BarHendelse) => void = () => {};
+    const kommer = new Promise<BarHendelse>((ok) => { gi = ok; });
+    slutt.push(async (h) => { await act(async () => gi(h)); });
+    yield { type: "tekst", delta: "Halvt" };
+    yield await kommer;
+  };
+  return { send: vi.fn(send), slutt, signaler };
+}
+
+function oppsett(ekstra: Partial<AiBarProps<K>> = {}) {
+  const ref = createRef<AiBarHandle>();
+  const s = styrtSend();
+  const props = { tolkKommando: tolk, send: s.send, kontekst: KONTEKST, ref, ...ekstra };
+  act(() => rot.render(<AiBar {...props} />));
+  return { ...s, ref };
+}
+
+const en = <T extends Element = HTMLElement>(css: string) => vert.querySelector<T>(css);
+const ark = () => en(".cw-bar-sheet");
+const pille = () => en<HTMLButtonElement>(".cw-bar-pill");
+const kapsel = () => en<HTMLButtonElement>(".cw-bar-capsule");
+const felt = () => en<HTMLTextAreaElement>("textarea");
+const trykk = (el: HTMLElement | null) => act(async () => el!.click());
+const tast = (mal: EventTarget, init: KeyboardEventInit) => act(async () => {
+  mal.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+});
+
+function skriv(tekst: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+  act(() => {
+    setter?.call(felt(), tekst);
+    felt()!.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+async function spor(tekst = "Hva er neste steg?") {
+  if (!ark()) await trykk(pille());
+  skriv(tekst);
+  await tast(felt()!, { key: "Enter" });
+}
+
+/** One finger from y=100 through `punkter` ([y, ms]), then up at `slippMs`. */
+async function dra(mal: Element, punkter: [number, number][], slippMs: number, slutt = "touchend") {
+  const hendelse = (type: string, y: number | null, t: number) => {
+    const e = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(e, "touches", { value: y === null ? [] : [{ clientX: 50, clientY: y }] });
+    Object.defineProperty(e, "timeStamp", { value: t });
+    mal.dispatchEvent(e);
+    return e;
+  };
+  let siste: Event | undefined;
+  await act(async () => {
+    hendelse("touchstart", 100, 0);
+    for (const [y, t] of punkter) siste = hendelse("touchmove", y, t);
+    hendelse(slutt, null, slippMs);
+  });
+  return siste;
+}
+
+describe("drag to hide", () => {
+  it.each([".cw-bar-grab", ".cw-bar-sheet-head b", ".cw-bar-sheet-body"])("96 px down from %s hides", async (fra) => {
+    const onApenEndret = vi.fn();
+    oppsett({ onApenEndret });
+    await trykk(pille());
+    await dra(en(fra)!, [[150, 200], [196, 400]], 600);
+    expect(ark()).toBeNull();
+    expect(onApenEndret).toHaveBeenLastCalledWith(false);
+  });
+
+  it("a short slow drag springs back; a fast one hides; an upward flick keeps", async () => {
+    oppsett();
+    await trykk(pille());
+    await dra(en(".cw-bar-grab")!, [[150, 200], [195, 400]], 600);
+    expect(ark()).not.toBeNull();
+    expect(ark()!.style.transform).toBe("");
+    await dra(en(".cw-bar-grab")!, [[350, 200], [300, 250]], 260);
+    expect(ark()).not.toBeNull();
+    await dra(en(".cw-bar-grab")!, [[110, 10], [150, 50]], 60);
+    expect(ark()).toBeNull();
+  });
+
+  it("a drag that starts in a scrolled thread, or in the field, is left to the browser", async () => {
+    oppsett();
+    await spor();
+    en(".cw-bar-thread")!.scrollTop = 40;
+    const e = await dra(en(".cw-bar-message")!, [[200, 100], [400, 200]], 210);
+    expect(e!.defaultPrevented).toBe(false);
+    await dra(felt()!, [[200, 100], [400, 200]], 210);
+    expect(ark()).not.toBeNull();
+  });
+
+  it("an interrupted touch springs back", async () => {
+    oppsett();
+    await trykk(pille());
+    await dra(en(".cw-bar-grab")!, [[400, 200]], 210, "touchcancel");
+    expect(ark()).not.toBeNull();
+  });
+
+  it("slides out before it hides when motion is allowed", async () => {
+    telefon(false);
+    oppsett();
+    await trykk(pille());
+    vi.useFakeTimers();
+    await dra(en(".cw-bar-grab")!, [[300, 200]], 400);
+    expect(ark()!.style.transition).toContain("transform");
+    act(() => { vi.advanceTimersByTime(300); });
+    expect(ark()).toBeNull();
+  });
+
+  it("does not stop the answer, lose the text or send anything", async () => {
+    const { send, signaler, slutt } = oppsett();
+    await spor();
+    skriv("halvskrevet");
+    await dra(en(".cw-bar-grab")!, [[300, 200]], 400);
+    expect(ark()).toBeNull();
+    expect(signaler[0]!.aborted).toBe(false);
+    await slutt[0]!({ type: "ferdig" });
+    await trykk(pille());
+    expect(felt()!.value).toBe("halvskrevet");
+    expect(en('.cw-bar-message[data-tilstand="ferdig"]')?.textContent).toContain("Halvt");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the keyboard", () => {
+  function synligFlate() {
+    const vv = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, scale: 1 });
+    vi.stubGlobal("innerHeight", 800);
+    vi.stubGlobal("visualViewport", vv);
+    return async (height: number, offsetTop = 0) => {
+      Object.assign(vv, { height, offsetTop });
+      await act(async () => { vv.dispatchEvent(new Event("resize")); });
+    };
+  }
+
+  it("the field is 16px: under that, iOS zooms in on focus", async () => {
+    const stil = document.head.appendChild(document.createElement("style"));
+    stil.textContent = readFileSync("bar/bar.css", "utf8");
+    vert.style.fontSize = "13px";
+    oppsett();
+    await trykk(pille());
+    expect(getComputedStyle(felt()!).fontSize).toBe("16px");
+    stil.remove();
+  });
+
+  it("lifts the sheet, ignores a change under 80 px, and lets it down again", async () => {
+    const sett = synligFlate();
+    const { signaler, send } = oppsett();
+    await spor();
+    skriv("mer");
+    await sett(730);
+    expect(ark()!.style.bottom).toBe("");
+    await sett(460, 40);
+    expect(ark()!.style.bottom).toBe("300px");
+    expect(ark()!.dataset.tastatur).toBe("true");
+    await sett(800);
+    expect(ark()!.style.bottom).toBe("");
+    expect([felt()!.value, signaler[0]!.aborted, send.mock.calls.length]).toEqual(["mer", false, 1]);
+  });
+
+  /** A thread 1000 px long in a window the test sizes; `endre` is the browser reporting the new size. */
+  function maalbarTraad() {
+    let endre: () => void = () => {};
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(f: () => void) { endre = f; }
+      observe() {}
+      disconnect() {}
+    });
+    let hoyde = 500;
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => hoyde);
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(1000);
+    return (ny: number) => act(async () => { hoyde = ny; endre(); });
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it("a thread at the bottom stays there", async () => {
+    const sett = maalbarTraad();
+    oppsett();
+    await spor();
+    en(".cw-bar-thread")!.scrollTop = 500;
+    await sett(200);
+    expect(en(".cw-bar-thread")!.scrollTop).toBe(1000); // jsdom does not clamp: this is scrollHeight
+    expect(en(".cw-bar-jump")).toBeNull();
+  });
+
+  it("a thread scrolled up stays put and offers «Nytt svar»", async () => {
+    const sett = maalbarTraad();
+    oppsett();
+    await spor();
+    const t = en(".cw-bar-thread")!;
+    t.scrollTop = 500; // the bottom, as a browser would clamp it
+    await act(async () => { await new Promise((f) => setTimeout(f, 80)); }); // the pin lets go after two frames
+    await act(async () => {
+      t.dispatchEvent(new Event("scroll"));
+      t.dispatchEvent(new WheelEvent("wheel", { deltaY: -50 }));
+      t.scrollTop = 300;
+      t.dispatchEvent(new Event("scroll"));
+      t.dispatchEvent(new Event("scrollend"));
+    });
+    await sett(200);
+    expect(t.scrollTop).toBe(300);
+    expect(en(".cw-bar-jump")?.textContent).toBe("Nytt svar");
+  });
+});
+
+describe("the status capsule", () => {
+  it("runs with title and time, then ✓ until the sheet opens", async () => {
+    const { ref, slutt } = oppsett();
+    await spor();
+    expect(kapsel()).toBeNull();
+    vi.useFakeTimers({ now: Date.now() });
+    act(() => ref.current!.lukk());
+    expect(kapsel()!.dataset.tilstand).toBe("jobber");
+    expect(kapsel()!.querySelector(".cw-bar-dot")).not.toBeNull();
+    act(() => { vi.advanceTimersByTime(62_000); });
+    expect(kapsel()!.textContent).toMatch(/^Hva er neste steg\?1:0[123]$/);
+    vi.useRealTimers();
+    await slutt[0]!({ type: "ferdig" });
+    expect(kapsel()!.dataset.tilstand).toBe("ferdig");
+    expect(kapsel()!.getAttribute("aria-label")).toBe("Ferdig: Hva er neste steg?");
+    await trykk(kapsel());
+    expect(ark()).not.toBeNull();
+    // To read, not to write: no keyboard.
+    expect(document.activeElement).toBe(ark());
+    act(() => ref.current!.lukk());
+    expect(kapsel()).toBeNull();
+  });
+
+  it("a failed answer does not get a ✓", async () => {
+    const { ref, slutt } = oppsett();
+    await spor();
+    act(() => ref.current!.lukk());
+    await slutt[0]!({ type: "feil", melding: "Fikk ikke svar." });
+    expect(kapsel()!.dataset.tilstand).toBe("feil");
+    expect(kapsel()!.getAttribute("aria-label")).toContain("Feilet");
+  });
+
+  it("an answer that ends in the open sheet, or is stopped, leaves none", async () => {
+    const { ref, slutt } = oppsett();
+    await spor();
+    await slutt[0]!({ type: "ferdig" });
+    act(() => ref.current!.lukk());
+    expect(kapsel()).toBeNull();
+    await spor("En til");
+    await trykk(en('[data-stopp="true"]'));
+    act(() => ref.current!.lukk());
+    expect(kapsel()).toBeNull();
+  });
+});
+
+describe("several conversations (BarTraad.id)", () => {
+  /** An app that stores by id and shows the one the user chose, as docs/bar-contract.md says. */
+  function app() {
+    const s = styrtSend();
+    const ref = createRef<AiBarHandle>();
+    let velg: (id: string) => void = () => {};
+    let lager: Record<string, BarTraad> = {};
+    function App() {
+      const [alle, settAlle] = useState<Record<string, BarTraad>>({});
+      const [vist, settVist] = useState("a");
+      velg = settVist;
+      lager = alle;
+      return (
+        <AiBar tolkKommando={tolk} send={s.send} kontekst={KONTEKST} ref={ref} onVelgSamtale={settVist}
+          traad={alle[vist] ?? tomme[vist]!} onTraadEndret={(t) => settAlle((f) => ({ ...f, [t.id!]: t }))} />
+      );
+    }
+    const tomme: Record<string, BarTraad> = { a: { id: "a", turer: [] }, b: { id: "b", turer: [] } };
+    act(() => rot.render(<App />));
+    return { ...s, ref, velg: (id: string) => act(() => velg(id)), lager: () => lager };
+  }
+  const tilstand = (t: BarTraad | undefined) => t?.turer.map((x) => x.tilstand);
+
+  it("showing another conversation keeps the answer running and reports it by id", async () => {
+    const { velg, lager, slutt, signaler, send } = app();
+    await spor("Første");
+    velg("b");
+    expect(en(".cw-bar-turn")).toBeNull();
+    expect(signaler[0]!.aborted).toBe(false);
+    // The other conversation is free to ask, and runs at the same time.
+    await spor("Andre");
+    expect(send).toHaveBeenCalledTimes(2);
+    await slutt[0]!({ type: "ferdig", id: "svar-a" });
+    expect(tilstand(lager().a)).toEqual(["ferdig"]);
+    expect(tilstand(lager().b)).toEqual(["strommer"]);
+    velg("a");
+    expect(en(".cw-bar-svar")?.textContent).toContain("Halvt");
+  });
+
+  it("back in a running conversation it still streams, and Stop stops only that one", async () => {
+    const { velg, signaler, lager } = app();
+    await spor("Første");
+    velg("b");
+    await spor("Andre");
+    velg("a");
+    expect(en('.cw-bar-message[data-tilstand="strommer"]')).not.toBeNull();
+    await trykk(en('[data-stopp="true"]'));
+    expect(signaler.map((s) => s.aborted)).toEqual([true, false]);
+    expect([tilstand(lager().a), tilstand(lager().b)]).toEqual([["stoppet"], ["strommer"]]);
+  });
+
+  it("the capsule counts them, and opens the one that ended", async () => {
+    const { velg, ref, slutt } = app();
+    await spor("Første");
+    velg("b");
+    await spor("Andre");
+    act(() => ref.current!.lukk());
+    expect(kapsel()!.textContent).toMatch(/^2 jobber/);
+    await slutt[0]!({ type: "ferdig" });
+    expect(kapsel()!.textContent).toBe("Første");
+    await trykk(kapsel());
+    expect(en(".cw-bar-message")?.textContent).toBe("Første");
+    act(() => ref.current!.lukk());
+    expect(kapsel()!.textContent).toMatch(/^Andre/);
+  });
+});
+
+describe("slots and start chips", () => {
+  it("draws the mic before Send and the head controls on each side of the title", async () => {
+    oppsett({
+      feltVerktoy: <button type="button" id="mik">Dikter</button>,
+      arkVenstre: <button type="button" id="meny">Nylige</button>, arkHoyre: <button type="button" id="ny">Ny</button>,
+    });
+    await trykk(pille());
+    expect([...en(".cw-bar-sheet-head")!.querySelectorAll("button, b")].map((x) => x.id || x.textContent
+      || x.getAttribute("aria-label"))).toEqual(["meny", "Samtale", "ny", "Lukk"]);
+    expect([...en(".cw-bar-composer")!.querySelectorAll("button")].map((x) => x.id || x.ariaLabel
+      || x.getAttribute("aria-label"))).toEqual(["mik", "Send"]);
+  });
+
+  it("a chip fills the field, focuses it and sends nothing", async () => {
+    const { send } = oppsett({ startforslag: ["w fre", { tekst: "gjør research på oppgavene", etikett: "Research" }] });
+    await trykk(pille());
+    const brikker = () => [...vert.querySelectorAll<HTMLButtonElement>(".cw-bar-start button")];
+    expect(brikker().map((b) => b.textContent)).toEqual(["w fre", "Research"]);
+    await trykk(brikker()[1]!);
+    expect(felt()!.value).toBe("gjør research på oppgavene");
+    expect(document.activeElement).toBe(felt());
+    expect(send).not.toHaveBeenCalled();
+    // Another choice is open until the user writes something: a tap never replaces their text.
+    await trykk(brikker()[0]!);
+    expect(felt()!.value).toBe("w fre");
+    skriv("w fre og");
+    expect(brikker()).toEqual([]);
+  });
+
+  it("no chips once the thread has a turn", async () => {
+    oppsett({ startforslag: ["w fre"] });
+    await spor();
+    expect(en(".cw-bar-start")).toBeNull();
+  });
+
+  it("leggTilTekst adds dictated text, also while the sheet is hidden", async () => {
+    const { ref } = oppsett();
+    act(() => ref.current!.leggTilTekst(" Ring Kari "));
+    act(() => ref.current!.leggTilTekst("i morgen"));
+    act(() => ref.current!.leggTilTekst(" "));
+    await trykk(pille());
+    expect(felt()!.value).toBe("Ring Kari i morgen");
+  });
+});
+
+describe("dialog focus and Esc", () => {
+  it("Tab goes round inside the sheet", async () => {
+    oppsett({ arkVenstre: <button type="button" id="meny">Nylige</button> });
+    await trykk(pille());
+    skriv("x");
+    const send = en('[aria-label="Send"]')!;
+    act(() => send.focus());
+    await tast(send, { key: "Tab" });
+    expect(document.activeElement?.id).toBe("meny");
+    await tast(document.activeElement!, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(send);
+    act(() => ark()!.focus());
+    await tast(ark()!, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(send);
+  });
+
+  it("the focus returns to the pill, unless the app has moved it", async () => {
+    const { ref } = oppsett();
+    await trykk(pille());
+    await trykk(en('[aria-label="Lukk"]'));
+    expect(document.activeElement).toBe(pille());
+    await trykk(pille());
+    const annet = document.body.appendChild(document.createElement("input"));
+    act(() => { ref.current!.lukk(); annet.focus(); });
+    expect(document.activeElement).toBe(annet);
+  });
+
+  it("the pill does not take the focus on mount", () => {
+    oppsett();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("apne opens to read: the field is not focused", () => {
+    const { ref } = oppsett();
+    act(() => ref.current!.apne());
+    expect(document.activeElement).toBe(ark());
+  });
+
+  it("Esc hides only when the focus is inside the bar", async () => {
+    oppsett();
+    await trykk(pille());
+    const popover = document.body.appendChild(document.createElement("input"));
+    act(() => popover.focus());
+    await tast(popover, { key: "Escape" });
+    expect(ark()).not.toBeNull();
+    act(() => felt()!.focus());
+    await tast(felt()!, { key: "Escape" });
+    expect(ark()).toBeNull();
+  });
+});
+
+describe("no desktop frame on a phone", () => {
+  it("the first render in the browser is the pill, with no sheet", () => {
+    const flater: (string | null | undefined)[] = [];
+    const Spion = () => { flater.push(en("[data-flate]")?.getAttribute("data-flate")); return null; };
+    oppsett({ kontekstChip: <Spion /> });
+    expect(en("[data-flate]")?.getAttribute("data-flate")).toBe("mobil");
+    // The chip is drawn in the desktop bar and the sheet only: neither was ever put in the document.
+    expect(flater).toEqual([]);
+  });
+
+  it("the server's desktop markup is hidden on a phone until React takes over", async () => {
+    const props = { tolkKommando: tolk, send: styrtSend().send, kontekst: KONTEKST };
+    act(() => rot.unmount());
+    vert.remove();
+    vert = document.body.appendChild(document.createElement("div"));
+    vert.innerHTML = renderToString(<AiBar {...props} />);
+    expect(en("[data-hydrert]")?.getAttribute("data-flate")).toBe("desktop");
+    expect(en("style")?.textContent).toBe("@media (max-width: 759.98px){.cw-bar[data-hydrert]{display:none}}");
+    const feil = vi.spyOn(console, "error").mockImplementation(() => {});
+    await act(async () => { rot = hydrateRoot(vert, <AiBar {...props} />); });
+    expect(feil).not.toHaveBeenCalled();
+    expect(pille()).not.toBeNull();
+    expect(ark()).toBeNull();
+    expect(en("style")).toBeNull();
+    feil.mockRestore();
+  });
+});

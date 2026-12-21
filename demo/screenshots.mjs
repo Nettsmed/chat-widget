@@ -32,11 +32,55 @@ async function skriv(page, tekst) {
   const pille = page.locator(".cw-bar-pill");
   if (await pille.isVisible()) await pille.click();
   await page.locator(".cw-bar-field").fill(tekst);
+  await page.waitForTimeout(400); // the sheet has slid in
 }
 
 async function bilde(page, navn) {
   await page.mouse.move(0, 0);
   await page.screenshot({ path: `${out}${navn}.png` });
+}
+
+/** A visual viewport the script sizes, and a grey box where the keyboard would be. */
+const falskTastatur = () => {
+  const vv = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1 });
+  Object.defineProperty(window, "visualViewport", { value: vv });
+  window.tastatur = (hoyde) => {
+    vv.height = innerHeight - hoyde;
+    vv.dispatchEvent(new Event("resize"));
+    const el = document.body.appendChild(document.createElement("div"));
+    el.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${hoyde}px;background:#d1d3d9;z-index:99`;
+  };
+};
+
+const skjul = (page) => page.locator(".cw-bar-sheet-head [aria-label='Lukk']").click();
+
+/** The sheet's own states at 390 px: start chips, keyboard, and the capsule running, done and failed. */
+async function kjorArk(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: "light", hasTouch: true });
+  await page.addInitScript(falskTastatur);
+  const apne = async (scenario) => {
+    await page.goto(`${base}?scenario=${scenario}`, { waitUntil: "networkidle" });
+    await page.locator(".cw-bar-pill").tap();
+    await page.waitForTimeout(400);
+  };
+  await apne("lang");
+  await bilde(page, "ark-startforslag-390");
+  await skriv(page, SPORSMAL);
+  await page.keyboard.press("Enter");
+  await page.locator('.cw-bar-message[data-tilstand="ferdig"]').waitFor({ timeout: 15000 });
+  await page.evaluate(() => window.tastatur(336));
+  await page.waitForTimeout(200);
+  await bilde(page, "ark-tastatur-390");
+  for (const [scenario, tilstand] of [["treg", "jobber"], ["normal", "ferdig"], ["feil", "feil"]]) {
+    await apne(scenario);
+    await skriv(page, SPORSMAL);
+    await page.keyboard.press("Enter");
+    await skjul(page);
+    await page.locator(`.cw-bar-capsule[data-tilstand="${tilstand}"]`).waitFor({ timeout: 15000 });
+    if (tilstand === "jobber") await page.waitForTimeout(2100);
+    await bilde(page, `kapsel-${tilstand}-390`);
+  }
+  await page.close();
 }
 
 async function kjor(browser, base) {
@@ -64,6 +108,7 @@ const base = server.resolvedUrls?.local[0] ?? "http://127.0.0.1:5182/";
 const browser = await nettleser();
 try {
   await kjor(browser, base);
+  await kjorArk(browser, base);
 } finally {
   await browser.close();
   await server.close();

@@ -89,6 +89,21 @@ export function useStaINederst(ref: RefObject<HTMLElement | null>, innhold: unkn
     else settVisNyttSvar(rt.current.stickToBottom ? false : shouldShowJumpToLatest(boks(el)));
   }, [innhold, fest, ref]);
 
+  // The room changes (the keyboard, a taller field): stay at the bottom if it was there, else offer «Nytt svar».
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let hoyde = el.clientHeight;
+    const ro = new ResizeObserver(() => {
+      if (el.clientHeight === hoyde) return;
+      hoyde = el.clientHeight;
+      if (shouldFollowContent(rt.current)) fest();
+      else if (!rt.current.stickToBottom) settVisNyttSvar(shouldShowJumpToLatest(boks(el)));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fest, ref]);
+
   useEffect(() => {
     if (!ref.current) return;
     return lyttEtterGester(ref.current, rt, (neste) => {

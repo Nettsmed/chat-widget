@@ -1,0 +1,96 @@
+"use client";
+// Whether the thread (desktop) or the sheet (mobile) shows, where the focus goes when that changes, and the bar's keys.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+
+export type BarRefs = {
+  /** The bar's root: Esc acts only when the focus is in here. */
+  rot: RefObject<HTMLDivElement | null>;
+  felt: RefObject<HTMLTextAreaElement | null>;
+  ark: RefObject<HTMLDivElement | null>;
+  pille: RefObject<HTMLButtonElement | null>;
+};
+
+type Valg = {
+  mobil: boolean;
+  refs: BarRefs;
+  snarveier: boolean;
+  onApenEndret: ((apen: boolean) => void) | undefined;
+};
+
+/** `fokuser` is ⌘J and the pill (opens, focus in the field); `apne` opens without raising the keyboard. */
+export function useApen({ mobil, refs, snarveier, onApenEndret }: Valg) {
+  const [apen, settApen] = useState(!mobil);
+  const [forrigeMobil, settForrigeMobil] = useState(mobil);
+  // Into the mobile layout the bar is a pill. Set while rendering, so no frame shows an open sheet.
+  if (mobil !== forrigeMobil) {
+    settForrigeMobil(mobil);
+    if (mobil) settApen(false);
+  }
+  useApenVarsel(apen, mobil, onApenEndret);
+  const skalFokusere = useRef(false);
+  const apne = useCallback(() => settApen(true), []);
+  const fokuser = useCallback(() => {
+    skalFokusere.current = true;
+    settApen(true);
+    refs.felt.current?.focus({ preventScroll: true });
+  }, [refs]);
+  const lukk = useCallback(() => settApen(false), []);
+  useSnarveier(fokuser, lukk, snarveier, refs.rot);
+  useFokusflyt(mobil && apen, skalFokusere, refs);
+  useLayoutEffect(() => {
+    if (apen && skalFokusere.current) refs.felt.current?.focus({ preventScroll: true });
+    skalFokusere.current = false;
+  }, [apen, mobil, refs]);
+  return { apen, apne, fokuser, lukk };
+}
+
+/** The dialog takes the focus when it opens, and gives it back to the pill when it closes. */
+function useFokusflyt(arkApent: boolean, skalFokusere: RefObject<boolean>, refs: BarRefs) {
+  const varApent = useRef(false);
+  useLayoutEffect(() => {
+    const ingen = !document.activeElement || document.activeElement === document.body;
+    if (arkApent && !varApent.current && !skalFokusere.current) refs.ark.current?.focus({ preventScroll: true });
+    // Only when the focus went down with the sheet: an app that has moved it somewhere else keeps it there.
+    if (!arkApent && varApent.current && ingen) refs.pille.current?.focus({ preventScroll: true });
+    varApent.current = arkApent;
+  }, [arkApent, refs, skalFokusere]);
+}
+
+/**
+ * Tells the app (`onApenEndret`) when `apen` changes, never on mount. The mobile switch closes the bar right after
+ * hydration; that close is not reported while the app has heard nothing yet. The latest callback is held in a ref.
+ */
+function useApenVarsel(apen: boolean, mobil: boolean, onApenEndret: ((apen: boolean) => void) | undefined) {
+  const varsle = useRef(onApenEndret);
+  varsle.current = onApenEndret;
+  const sist = useRef(apen);
+  const varslet = useRef(false);
+  useEffect(() => {
+    if (sist.current === apen) return;
+    sist.current = apen;
+    if (!varslet.current && !apen && mobil) return;
+    varslet.current = true;
+    varsle.current?.(apen);
+  }, [apen, mobil]);
+}
+
+/**
+ * ⌘J / Ctrl+J focuses the bar from anywhere; Esc hides the thread (or closes the sheet) when the focus is inside the
+ * bar, so closing the app's own popover leaves the thread alone. `aktiv` false binds nothing.
+ */
+function useSnarveier(fokuser: () => void, skjul: () => void, aktiv: boolean, rot: RefObject<HTMLElement | null>) {
+  const siste = useRef({ fokuser, skjul });
+  siste.current = { fokuser, skjul };
+  useEffect(() => {
+    if (!aktiv) return;
+    const tast = (e: globalThis.KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing) return;
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        siste.current.fokuser();
+      } else if (e.key === "Escape" && rot.current?.contains(document.activeElement)) siste.current.skjul();
+    };
+    document.addEventListener("keydown", tast);
+    return () => document.removeEventListener("keydown", tast);
+  }, [aktiv, rot]);
+}

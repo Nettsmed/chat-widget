@@ -22,18 +22,14 @@
   box-sizing: border-box;
 }
 
-.cw-bar button {
-  font: inherit;
-  color: inherit;
-}
-
-/* No specificity from .cw-bar, so .cw-bar-field keeps its 16px: under that, iOS zooms the page on focus. */
+/* No specificity of their own, so every class below wins. The field must keep its 16px: under that, iOS zooms on focus. */
+:where(.cw-bar) button,
 :where(.cw-bar) textarea {
   font: inherit;
   color: inherit;
 }
 
-.cw-bar button {
+:where(.cw-bar) button {
   cursor: pointer;
 }
 
@@ -139,6 +135,9 @@
 
 .cw-bar-field::placeholder {
   color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cw-bar-key,
@@ -159,6 +158,21 @@
 
 .cw-bar-composer > .cw-bar-key {
   align-self: center;
+}
+
+/* The app's control (a mic). While it records it may need room for more than a button. */
+.cw-bar-tool-slot {
+  display: flex;
+  align-items: center;
+  align-self: flex-end;
+  flex: none;
+  min-width: 0;
+  max-width: 60%;
+}
+
+.cw-bar-tool-slot .cw-bar-icon {
+  width: 34px;
+  height: 34px;
 }
 
 .cw-bar-send {
@@ -410,7 +424,7 @@
   background: transparent;
 }
 
-.cw-bar-pill {
+.cw-bar-pill-shell {
   position: fixed;
   left: 12px;
   right: 12px;
@@ -418,12 +432,7 @@
   z-index: 50;
   display: flex;
   align-items: center;
-  gap: 10px;
   height: 56px;
-  padding: 0 18px;
-  font-size: 17px;
-  text-align: left;
-  color: var(--ink-muted);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
@@ -431,14 +440,83 @@
 }
 
 /* pille="innebygd": the pill sits in the app's layout (e.g. its bottom bar) instead of floating over it. */
-.cw-bar-pill--innebygd {
+.cw-bar-pill-shell[data-pille="innebygd"] {
   position: static;
   z-index: auto;
   width: 100%;
 }
 
+.cw-bar-pill {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 18px;
+  font-size: 17px;
+  text-align: left;
+  color: var(--ink-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-pill);
+}
+
 .cw-bar-pill svg {
+  flex: none;
   color: var(--primary);
+}
+
+.cw-bar-pill span,
+.cw-bar-capsule span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The status capsule: an answer that runs, or has ended and is not seen yet. */
+.cw-bar-capsule {
+  flex: none;
+  max-width: 58%;
+  height: 42px;
+  margin-right: 6px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface-sunk);
+  border: 0;
+  border-radius: var(--radius-pill);
+}
+
+.cw-bar-capsule svg,
+.cw-bar-capsule small {
+  flex: none;
+}
+
+.cw-bar-capsule small {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.cw-bar-capsule[data-tilstand="ferdig"] {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.cw-bar-capsule[data-tilstand="feil"] {
+  color: var(--danger);
+}
+
+.cw-bar-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background: var(--primary);
+  border-radius: var(--radius-pill);
+  animation: cw-bar-puls 1s ease-in-out infinite;
 }
 
 .cw-bar-scrim {
@@ -446,6 +524,8 @@
   inset: 0;
   z-index: 55;
   background: color-mix(in srgb, var(--ink) 22%, transparent);
+  touch-action: none;
+  animation: cw-bar-tone 0.3s ease-out;
 }
 
 .cw-bar-sheet {
@@ -463,20 +543,58 @@
   border-top-left-radius: var(--radius-block);
   border-top-right-radius: var(--radius-block);
   box-shadow: var(--shadow-raised);
+  animation: cw-bar-opp 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The dialog holds the focus when no control in it does; that is not a control to point out. */
+.cw-bar .cw-bar-sheet:focus-visible {
+  outline: none;
+}
+
+.cw-bar-grab {
+  flex: none;
+  height: 20px;
+  display: flex;
+  justify-content: center;
+  padding-top: 8px;
+  touch-action: none;
+}
+
+.cw-bar-grab::before {
+  content: "";
+  width: 38px;
+  height: 5px;
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+  border-radius: var(--radius-pill);
 }
 
 .cw-bar-sheet-head {
   flex: none;
   display: flex;
   align-items: center;
-  height: 52px;
-  padding: 0 6px 0 16px;
+  height: 48px;
+  padding: 0 6px;
   border-bottom: 1px solid var(--line);
+  touch-action: none;
 }
 
 .cw-bar-sheet-head b {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
+}
+
+.cw-bar-sheet-head b:first-child {
+  padding-left: 10px;
+}
+
+.cw-bar-head-slot {
+  flex: none;
+  display: flex;
+  align-items: center;
 }
 
 .cw-bar-icon {
@@ -514,15 +632,57 @@
   font-size: 16px;
 }
 
+/* Start chips: at the bottom of the empty thread, next to the field they fill. */
+.cw-bar-start {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 16px 12px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.cw-bar-start > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cw-bar-start .cw-bar-chip {
+  display: block;
+  height: 36px;
+}
+
+.cw-bar-start .cw-bar-chip:hover {
+  background: var(--surface);
+}
+
 .cw-bar-sheet-foot {
   flex: none;
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* The keyboard covers the home indicator. */
+.cw-bar-sheet[data-tastatur] .cw-bar-sheet-foot {
+  padding-bottom: 0;
+}
+
 /* No keyboard shortcuts on a phone. */
 .cw-bar-sheet-foot .cw-bar-hint-side {
   display: none;
+}
+
+.cw-bar-sheet-foot .cw-bar-send,
+.cw-bar-sheet-foot .cw-bar-tool-slot .cw-bar-icon {
+  width: 38px;
+  height: 38px;
+}
+
+.cw-bar-sheet-foot .cw-bar-field {
+  min-height: 38px;
+  padding: 8px 0;
 }
 
 .cw-bar-sheet-foot .cw-bar-input {
@@ -541,7 +701,22 @@
   }
 }
 
+@keyframes cw-bar-opp {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+@keyframes cw-bar-tone {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .cw-bar-sheet,
+  .cw-bar-scrim,
+  .cw-bar-dot,
   .cw-bar-caret,
   .cw-bar-steps li[data-aktiv]::before {
     animation: none;

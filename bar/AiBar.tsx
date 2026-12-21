@@ -2,23 +2,31 @@
 // The dashboard AI bar: field, hint line, thread and Stop on desktop; a pill and a near full-height sheet on mobile.
 // Driven only by the contract (docs/bar-contract.md): the app's `tolkKommando` and `send`.
 import {
-  useCallback, useEffect, useImperativeHandle, useRef, useState,
-  type KeyboardEvent, type ReactNode, type Ref, type RefObject,
+  useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref,
 } from "react";
-import { GnistIkon, LukkIkon } from "./ikoner";
+import { flushSync } from "react-dom";
+import { Ark, Startbrikker, type Startforslag } from "./Ark";
+import type { BarJobb } from "./jobber";
 import { Hint, Komponist, type Utfall } from "./Komponist";
+import { Pille } from "./Pille";
 import { STANDARD_TEKSTER, type BarTekster } from "./tekster";
 import { Traad, type RenderData } from "./TraadVisning";
 import type { BarTraad } from "./traad";
+import { useApen, type BarRefs } from "./useApen";
 import { useBarSamtale, type BarSamtale } from "./useBarSamtale";
+import { mobilSporring, useErHydrert, useErMobil } from "./useErMobil";
 import type { Send, TolkKommando, Tolking } from "./types";
 
 /** What the app can do to the bar through `ref`. */
 export type AiBarHandle = {
   /** Sets the field's text as typing would: the hint is read again and the last outcome is cleared. */
   settTekst(tekst: string): void;
+  /** Adds to what the field holds, after a space (dictated text). Otherwise like `settTekst`. */
+  leggTilTekst(tekst: string): void;
   /** What ⌘J does: shows the thread (opens the sheet on mobile) and focuses the field. */
   fokuser(): void;
+  /** Shows the thread (opens the sheet on mobile) to read it: the field is not focused, so no keyboard comes up. */
+  apne(): void;
   /** What Esc does: hides the thread (closes the mobile sheet). Reported through `onApenEndret(false)`. */
   lukk(): void;
 };
@@ -32,7 +40,22 @@ export type AiBarProps<K> = {
   kontekstChip?: ReactNode;
   /** Draws `data` parts. Without it they are not shown. */
   renderData?: RenderData;
-  /** Controlled thread: the app owns it and its storage. Give `onTraadEndret` with it. */
+  /** The app's own control in the field row, before Send: the mic. Class `cw-bar-icon` gives the bar's button look. */
+  feltVerktoy?: ReactNode;
+  /** The app's own controls in the mobile sheet's head: left of the title, and between the title and ✕. */
+  arkVenstre?: ReactNode;
+  arkHoyre?: ReactNode;
+  /** Chips in the mobile sheet while the thread is empty. A tap fills the field and focuses it; nothing is sent. */
+  startforslag?: readonly Startforslag[];
+  /**
+   * The capsule was tapped for another conversation than the one shown (`BarTraad.id`): the app passes that one as
+   * `traad`. The sheet opens in the same tap.
+   */
+  onVelgSamtale?: (samtaleId: string) => void;
+  /**
+   * Controlled thread: the app owns it and its storage. Give `onTraadEndret` with it. With `BarTraad.id` it can also
+   * report a conversation that is not shown: store by `id`, and keep showing the one the user chose.
+   */
   traad?: BarTraad;
   onTraadEndret?: (traad: BarTraad) => void;
   /** Texts; any left out keep their Norwegian default. */
@@ -48,23 +71,9 @@ export type AiBarProps<K> = {
   onApenEndret?: (apen: boolean) => void;
   /** Called whenever the field's text changes: typing, `settTekst`, and the clear after a run or send. */
   onTekstEndret?: (tekst: string) => void;
-  /** React 19 ref-as-prop: `settTekst`, `fokuser` and `lukk`. */
+  /** React 19 ref-as-prop: see `AiBarHandle`. */
   ref?: Ref<AiBarHandle>;
 };
-
-/** True below `bredde` px. False until mounted, so server and first client render agree. */
-export function useErMobil(bredde: number): boolean {
-  const [mobil, settMobil] = useState(false);
-  useEffect(() => {
-    if (typeof matchMedia !== "function") return;
-    const mq = matchMedia(`(max-width: ${bredde - 0.02}px)`);
-    const sett = () => settMobil(mq.matches);
-    sett();
-    mq.addEventListener("change", sett);
-    return () => mq.removeEventListener("change", sett);
-  }, [bredde]);
-  return mobil;
-}
 
 type Felt<K> = Pick<AiBarProps<K>, "tolkKommando" | "kontekst"> & {
   samtale: BarSamtale;
@@ -139,75 +148,50 @@ function useFelt<K>({ tolkKommando, kontekst, samtale, tekster, onTekstEndret }:
       () => settUtfall({ ok: false, feil: tekster.kommandoFeilet }));
   };
   const hint = <Hint lesning={lesning} utfall={utfall} venter={venter} tekster={tekster} angre={() => void angre()} />;
-  return { tekst, endreTekst, utfor, hint };
+  const leggTilTekst = (mer: string) => {
+    const naa = tekstNaa.current;
+    if (mer.trim()) endreTekst(naa && !/\s$/.test(naa) ? `${naa} ${mer.trim()}` : naa + mer.trim());
+  };
+  return { tekst, endreTekst, leggTilTekst, utfor, hint };
 }
 
-/**
- * Whether the thread (desktop) or the sheet (mobile) shows, and `fokuser` for ⌘J and the pill. The sheet's field
- * exists only after it opens, so focus waits for that render.
- */
-function useApen(
-  mobil: boolean, feltRef: RefObject<HTMLTextAreaElement | null>, snarveier: boolean,
-  onApenEndret: ((apen: boolean) => void) | undefined,
-) {
-  const [apen, settApen] = useState(true);
-  useApenVarsel(apen, mobil, onApenEndret);
-  const skalFokusere = useRef(false);
-  const fokuser = useCallback(() => {
-    skalFokusere.current = true;
-    settApen(true);
-    feltRef.current?.focus();
-  }, [feltRef]);
-  const lukk = useCallback(() => settApen(false), []);
-  useSnarveier(fokuser, lukk, snarveier);
-  useEffect(() => { if (mobil) settApen(false); }, [mobil]);
-  useEffect(() => {
-    if (apen && skalFokusere.current) feltRef.current?.focus();
-    skalFokusere.current = false;
-  }, [apen, mobil, feltRef]);
-  return { apen, settApen, fokuser, lukk };
+/** The bar's own elements, one stable object. */
+function useRefs(): BarRefs {
+  const rot = useRef<HTMLDivElement>(null);
+  const felt = useRef<HTMLTextAreaElement>(null);
+  const ark = useRef<HTMLDivElement>(null);
+  const pille = useRef<HTMLButtonElement>(null);
+  return useRef({ rot, felt, ark, pille }).current;
 }
 
-/**
- * Tells the app (`onApenEndret`) when `apen` changes, never on mount. The mobile switch closes the bar right after
- * mount; that close is not reported while the app has heard nothing yet. The latest callback is held in a ref.
- */
-function useApenVarsel(apen: boolean, mobil: boolean, onApenEndret: ((apen: boolean) => void) | undefined) {
-  const varsle = useRef(onApenEndret);
-  varsle.current = onApenEndret;
-  const sist = useRef(apen);
-  const varslet = useRef(false);
-  useEffect(() => {
-    if (sist.current === apen) return;
-    sist.current = apen;
-    if (!varslet.current && !apen && mobil) return;
-    varslet.current = true;
-    varsle.current?.(apen);
-  }, [apen, mobil]);
-}
-
-/** ⌘J / Ctrl+J focuses the bar; Esc hides the thread (or closes the sheet). `aktiv` false binds nothing. */
-function useSnarveier(fokuser: () => void, skjul: () => void, aktiv: boolean) {
-  const siste = useRef({ fokuser, skjul });
-  siste.current = { fokuser, skjul };
-  useEffect(() => {
-    if (!aktiv) return;
-    const tast = (e: globalThis.KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing) return;
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "j") {
-        e.preventDefault();
-        siste.current.fokuser();
-      } else if (e.key === "Escape") siste.current.skjul();
+/** The two mobile faces: the pill with its capsule, and the sheet. */
+function mobilFlate<K>(props: AiBarProps<K>, d: {
+  tekster: BarTekster; refs: BarRefs; samtale: BarSamtale; felt: ReturnType<typeof useFelt>;
+  flate: ReturnType<typeof useApen>; traad: ReactNode; komponist: ReactNode;
+}) {
+  const { tekster, refs, samtale, felt, flate } = d;
+  if (!flate.apen) {
+    const apneJobb = (jobb: BarJobb) => {
+      if (jobb.samtaleId !== undefined && jobb.samtaleId !== samtale.traad.id) props.onVelgSamtale?.(jobb.samtaleId);
+      samtale.sett(jobb.samtaleId);
+      flate.apne();
     };
-    document.addEventListener("keydown", tast);
-    return () => document.removeEventListener("keydown", tast);
-  }, [aktiv]);
-}
-
-/** The app's handle on the bar (`ref`). */
-function useHandtak(ref: Ref<AiBarHandle> | undefined, settTekst: (tekst: string) => void, fokuser: () => void,
-  lukk: () => void) {
-  useImperativeHandle(ref, () => ({ settTekst, fokuser, lukk }), [settTekst, fokuser, lukk]);
+    return (
+      <Pille pilleRef={refs.pille} innebygd={props.pille === "innebygd"} tekster={tekster} jobber={samtale.jobber}
+        fokuser={flate.fokuser} apneJobb={apneJobb} />
+    );
+  }
+  const velg = (tekst: string) => {
+    flushSync(() => felt.endreTekst(tekst));
+    flate.fokuser();
+  };
+  const kropp = d.traad ?? (
+    <Startbrikker forslag={props.startforslag ?? []} felt={felt.tekst} tittel={tekster.forslag} velg={velg} />
+  );
+  return (
+    <Ark arkRef={refs.ark} tekster={tekster} lukk={flate.lukk} venstre={props.arkVenstre} hoyre={props.arkHoyre}
+      kropp={kropp} komponist={d.komponist} />
+  );
 }
 
 export function AiBar<K>(props: AiBarProps<K>) {
@@ -219,61 +203,43 @@ export function AiBar<K>(props: AiBarProps<K>) {
   const felt = useFelt({
     tolkKommando: props.tolkKommando, kontekst: props.kontekst, samtale, tekster, onTekstEndret: props.onTekstEndret,
   });
-  const mobil = useErMobil(props.mobilBredde ?? 760);
-  const feltRef = useRef<HTMLTextAreaElement>(null);
+  const bredde = props.mobilBredde ?? 760;
+  const mobil = useErMobil(bredde);
+  const hydrert = useErHydrert();
+  const refs = useRefs();
   const snarveier = props.snarveier ?? true;
-  const { apen, settApen, fokuser, lukk } = useApen(mobil, feltRef, snarveier, props.onApenEndret);
-  useHandtak(props.ref, felt.endreTekst, fokuser, lukk);
-  const harTurer = samtale.traad.turer.length > 0;
+  const flate = useApen({ mobil, refs, snarveier, onApenEndret: props.onApenEndret });
+  const { apen, apne, fokuser, lukk } = flate;
+  const { endreTekst: settTekst, leggTilTekst } = felt;
+  useImperativeHandle(props.ref, () => ({ settTekst, leggTilTekst, fokuser, apne, lukk }),
+    [settTekst, leggTilTekst, fokuser, apne, lukk]);
+  const { sett, jobber, traad: { id, turer } } = samtale;
+  useLayoutEffect(() => { if (apen) sett(id); }, [apen, id, jobber, sett]);
 
   // Stop removes the focused button: the field takes focus so the keyboard stays in the bar.
-  const stoppOgFokuser = () => { samtale.stopp(); feltRef.current?.focus(); };
+  const stoppOgFokuser = () => { samtale.stopp(); refs.felt.current?.focus(); };
   const onTast = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
     e.preventDefault();
-    if (felt.utfor(e.metaKey || e.ctrlKey)) settApen(true);
+    if (felt.utfor(e.metaKey || e.ctrlKey)) apne();
   };
   const komponist = (
-    <Komponist feltRef={feltRef} tekst={felt.tekst} onTekst={felt.endreTekst} onTast={onTast}
-      onSend={() => { if (felt.utfor(false)) settApen(true); }} onStopp={stoppOgFokuser} strommer={samtale.strommer}
-      kontekstChip={props.kontekstChip} visSnarvei={snarveier && !mobil} tekster={tekster} hint={felt.hint} />
+    <Komponist feltRef={refs.felt} tekst={felt.tekst} onTekst={felt.endreTekst} onTast={onTast}
+      onSend={() => { if (felt.utfor(false)) apne(); }} onStopp={stoppOgFokuser} strommer={samtale.strommer}
+      kontekstChip={props.kontekstChip} verktoy={props.feltVerktoy} visSnarvei={snarveier && !mobil}
+      tekster={tekster} hint={felt.hint} />
   );
-  const traad = harTurer ? (
-    <Traad traad={samtale.traad} tekster={tekster} renderData={props.renderData} provIgjen={samtale.provIgjen} />
+  const traad = turer.length > 0 ? (
+    <Traad key={id} traad={samtale.traad} tekster={tekster} renderData={props.renderData}
+      provIgjen={samtale.provIgjen} />
   ) : null;
-  const klasse = ["cw-bar", props.className].filter(Boolean).join(" ");
-  const pilleKlasse = props.pille === "innebygd" ? "cw-bar-pill cw-bar-pill--innebygd" : "cw-bar-pill";
-  if (!mobil) {
-    return <div className={klasse} data-flate="desktop">{apen ? traad : null}{komponist}</div>;
-  }
   return (
-    <div className={klasse} data-flate="mobil">
-      {apen ? <Ark tekster={tekster} lukk={() => settApen(false)} traad={traad} komponist={komponist} /> : (
-        <button type="button" className={pilleKlasse} aria-haspopup="dialog" onClick={fokuser}>
-          <GnistIkon /><span>{tekster.mobilPille}</span>
-        </button>
-      )}
+    <div ref={refs.rot} className={["cw-bar", props.className].filter(Boolean).join(" ")}
+      data-flate={mobil ? "mobil" : "desktop"} data-hydrert={hydrert ? undefined : "false"}>
+      {/* The server cannot know the width: a phone hides the desktop bar until React has taken over. */}
+      {hydrert ? null : <style>{`@media ${mobilSporring(bredde)}{.cw-bar[data-hydrert]{display:none}}`}</style>}
+      {mobil ? mobilFlate(props, { tekster, refs, samtale, felt, flate, traad, komponist })
+        : <>{apen ? traad : null}{komponist}</>}
     </div>
-  );
-}
-
-type ArkProps = { tekster: BarTekster; lukk: () => void; traad: ReactNode; komponist: ReactNode };
-
-/** Mobile: the same thread and field in a near full-height sheet with a close button. */
-function Ark({ tekster, lukk, traad, komponist }: ArkProps) {
-  return (
-    <>
-      <div className="cw-bar-scrim" onClick={lukk} aria-hidden="true" />
-      <div className="cw-bar-sheet" role="dialog" aria-modal="true" aria-label={tekster.arkTittel}>
-        <div className="cw-bar-sheet-head">
-          <b>{tekster.arkTittel}</b>
-          <button type="button" className="cw-bar-icon" aria-label={tekster.lukk} title={tekster.lukk} onClick={lukk}>
-            <LukkIkon />
-          </button>
-        </div>
-        <div className="cw-bar-sheet-body">{traad}</div>
-        <div className="cw-bar-sheet-foot">{komponist}</div>
-      </div>
-    </>
   );
 }

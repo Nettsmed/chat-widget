@@ -27,7 +27,14 @@ export type BarTur = {
   svarId?: string;
 };
 
-export type BarTraad = { turer: readonly BarTur[] };
+export type BarTraad = {
+  turer: readonly BarTur[];
+  /**
+   * Which conversation this is, chosen by the app. With it the app can show another conversation while an answer runs:
+   * the answer goes on, and `onTraadEndret` reports it with its own `id`.
+   */
+  id?: string;
+};
 
 export const TOM_TRAAD: BarTraad = { turer: [] };
 

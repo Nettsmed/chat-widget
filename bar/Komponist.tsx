@@ -55,6 +55,8 @@ type Props = {
   onStopp: () => void;
   strommer: boolean;
   kontekstChip?: ReactNode;
+  /** The app's own control in the field row (a mic), before Send. */
+  verktoy?: ReactNode;
   visSnarvei: boolean;
   tekster: BarTekster;
   hint: ReactNode;
@@ -87,6 +89,7 @@ export function Komponist(p: Props) {
           onKeyDown={p.onTast}
         />
         {p.visSnarvei ? <kbd className="cw-bar-key" aria-hidden="true">⌘J</kbd> : null}
+        {p.verktoy ? <span className="cw-bar-tool-slot">{p.verktoy}</span> : null}
         {p.strommer ? (
           <button type="button" className="cw-bar-send" data-stopp="true" aria-label={p.tekster.stopp}
             title={p.tekster.stopp} onClick={p.onStopp}><StoppIkon /></button>

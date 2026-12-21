@@ -17,11 +17,12 @@ access. The package never knows what a task is.
 The app can drive the field and keep the keys for itself:
 
 - `ref` (`AiBarHandle`): `settTekst(tekst)` puts text in the field as typing would (the hint is read again, the last
-  outcome is cleared); `fokuser()` does what ⌘J does (shows the thread or opens the mobile sheet, focuses the field);
+  outcome is cleared); `leggTilTekst(tekst)` adds to it after a space (dictation); `fokuser()` does what ⌘J does (shows
+  the thread or opens the mobile sheet, focuses the field); `apne()` opens it to read, without the keyboard;
   `lukk()` does what Esc does (hides the thread or closes the mobile sheet) and is reported through
   `onApenEndret(false)`.
 - `snarveier={false}`: the bar binds no `document` keys, neither ⌘J/Ctrl+J nor Esc. Default `true`. Enter and ⌘⏎ in
-  the field are unchanged. The ⌘J hint in the field shows only when `snarveier` is true (and never on mobile).
+  the field are unchanged. Esc acts only when the focus is inside the bar. The ⌘J hint in the field shows only when `snarveier` is true (and never on mobile).
 - `pille="innebygd"`: the mobile pill sits in normal flow at its container's full width, so the app can place it in
   its own bottom bar. Default `"fast"`: fixed over the page bottom. The sheet is the same either way.
 - `onApenEndret(apen)`: called when the thread (desktop) or the sheet (mobile) opens or closes. Not on mount, and not
@@ -34,6 +35,36 @@ The bar holds the latest callbacks, so the app need not memoize them.
 `./bar` imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/` (`test/bar-framework-free.test.ts`), so an app
 on `ai` 6 and an app on `ai` 7 can both import it. The widget (`.`) and `./server` stay on `ai ^6`; this contract does
 not change what they claim.
+
+## The mobile sheet
+
+- **Hide:** a drag down from the grabber, the head, or the thread when it is at its top. Let go at 96 px or more, or at
+  0.55 px/ms or faster: it hides. An upward flick at 0.3 px/ms or faster keeps it. ✕, the scrim, Esc and `lukk()` hide it
+  too. Hiding stops no answer, keeps the field's text and sends nothing.
+- **Keyboard:** the sheet follows `visualViewport`; a change under 80 px is not a keyboard.
+- **Capsule:** with the sheet hidden, the pill shows an answer that runs, and one that ended until it is opened.
+- **Focus:** Tab stays in the open sheet. Focus the app moves elsewhere (its own popover) is left alone. On close the
+  focus returns to the pill, unless the app has moved it.
+- **Slots:** `feltVerktoy` (field row, before Send), `arkVenstre` and `arkHoyre` (head). Class `cw-bar-icon` gives a button
+  the bar's look and size. The sheet and its slots unmount when it hides: keep state that must survive (a recording)
+  in a component above the bar. A menu from a slot: call `lukk()` and open it, or draw it above the
+  sheet's z-index (60).
+- **`startforslag`:** chips in the sheet while the thread is empty. A tap fills the field and focuses it. They step aside
+  for text the user wrote.
+
+## Several conversations
+
+Give each thread an `id` (`BarTraad.id`) from its first render and never change it. One answer can run per
+conversation, and showing another one does not stop it. Then:
+
+- `onTraadEndret(traad)` can report a conversation that is not shown. Store by `traad.id`; do not show it.
+- To list status, read the last turn's `tilstand`: `venter` or `strommer` runs, `ferdig` and `feil` have ended. What is
+  read is the app's to keep (`onApenEndret` and the `id` shown).
+- `onVelgSamtale(id)`: the capsule was tapped for a conversation that is not shown. Pass it as `traad`.
+- New conversation: pass `{ id: <new>, turer: [] }`, then `fokuser()`. Open an old one: pass it, then `apne()`.
+- Do not switch with React's `key`: a remount aborts every running answer.
+
+Without `id` the bar has one conversation, as before 0.17.
 
 ## Exports
 

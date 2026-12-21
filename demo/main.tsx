@@ -1,10 +1,13 @@
 // Demo page: a fake app with the bar at the bottom. `npm run demo` serves it; `?scenario=` picks the next answer.
 import { useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { AiBar, type RenderData } from "../bar";
+import { AiBar, useErMobil, type AiBarHandle, type RenderData } from "../bar";
 import "../bar/bar.css";
 import { lagSend, SCENARIOER, tolkKommando, type DemoKontekst, type Oppgave, type Scenario } from "./data";
+import { Dikter, MenyKnapp, NyKnapp, Nylige, useSamtaler } from "./Mobil";
 import "./tokens.css";
+
+const STARTFORSLAG = ["w fre", "pri høy", "Hva er neste steg?"];
 
 const START: Oppgave = {
   id: "TSK-22683", navn: "Prototype felles AI-UI/UX: Utsikt først, så felles kode", status: "Next action",
@@ -30,6 +33,12 @@ function Demo() {
   const scenarioRef = useRef(scenario);
   scenarioRef.current = scenario;
   const send = useMemo(() => lagSend(() => scenarioRef.current), []);
+  const bar = useRef<AiBarHandle>(null);
+  const mobil = useErMobil(760);
+  const samtaler = useSamtaler();
+  const [nylige, settNylige] = useState(false);
+  const { alle, status } = samtaler;
+  const venter = alle.filter((t) => status(t) === "Ferdig, ikke lest").length;
   const kontekst: DemoKontekst = { oppgave, endre: (f) => settOppgave(f) };
   return (
     <div className="demo-app">
@@ -57,7 +66,21 @@ function Demo() {
           kontekst={kontekst}
           kontekstChip={<span className="cw-bar-chip">{oppgave.id}</span>}
           renderData={renderData}
+          ref={bar}
+          traad={samtaler.traad}
+          onTraadEndret={samtaler.lagre}
+          onVelgSamtale={samtaler.velg}
+          onApenEndret={samtaler.apenEndret}
+          startforslag={STARTFORSLAG}
+          feltVerktoy={mobil ? <Dikter bar={bar} /> : null}
+          arkVenstre={<MenyKnapp antall={venter} onClick={() => { bar.current?.lukk(); settNylige(true); }} />}
+          arkHoyre={<NyKnapp onClick={() => { samtaler.ny(); bar.current?.fokuser(); }} />}
         />
+        {nylige ? (
+          <Nylige samtaler={samtaler}
+            velg={(id) => { samtaler.velg(id); settNylige(false); bar.current?.apne(); }}
+            ny={() => { samtaler.ny(); settNylige(false); bar.current?.fokuser(); }} />
+        ) : null}
       </main>
     </div>
   );

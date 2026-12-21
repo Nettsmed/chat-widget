@@ -31,6 +31,14 @@ export type BarTekster = {
   /** Mobile: the sheet's title and the thread's accessible name. */
   arkTittel: string;
   lukk: string;
+  /** Mobile: the label over the start chips. */
+  forslag: string;
+  /** The status capsule: what a screen reader hears before the title. */
+  kapselJobber: string;
+  kapselFerdig: string;
+  kapselFeil: string;
+  /** The status capsule when several answers run: «2 jobber». */
+  kapselFlere: string;
 };
 
 export const STANDARD_TEKSTER: BarTekster = {
@@ -52,4 +60,9 @@ export const STANDARD_TEKSTER: BarTekster = {
   mobilPille: "Skriv eller spør",
   arkTittel: "Samtale",
   lukk: "Lukk",
+  forslag: "Forslag",
+  kapselJobber: "Jobber",
+  kapselFerdig: "Ferdig",
+  kapselFeil: "Feilet",
+  kapselFlere: "jobber",
 };
