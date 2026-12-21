@@ -82,7 +82,8 @@ function lyttEtterGester(el: HTMLElement, rt: Rt, sett: (neste: StickRuntime) =>
   const lyttere: [string, EventListener][] = [
     ["pointerdown", pa as EventListener], ["pointermove", flytt as EventListener], ["pointerup", av],
     ["pointercancel", av], ["touchstart", pa as EventListener], ["touchmove", flytt as EventListener],
-    ["touchend", loft], ["touchcancel", loft], ["wheel", hjul as EventListener], ["scroll", rull], ["scrollend", ferdig],
+    ["touchend", loft], ["touchcancel", loft], ["wheel", hjul as EventListener],
+    ["scroll", rull], ["scrollend", ferdig],
   ];
   for (const [navn, f] of lyttere) el.addEventListener(navn, f, { passive: true });
   return () => {
