@@ -1,8 +1,15 @@
 {
   "name": "@nettsmed/chat-widget",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": false,
   "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nettsmed/chat-widget.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "files": [
     "src",

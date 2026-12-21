@@ -249,7 +249,43 @@ the system Chrome).
 
 ## Distribution
 
-Public GitHub git-tag dependency (`github:Nettsmed/chat-widget#v0.8.0`).
-Bump `version` in `package.json` and create tag `vX.Y.Z` **after merge**
-(consumers pin tags). Customers adopt by bumping `#vX.Y.Z` independently
-(no forced fleet rollout). Do not tag from an unmerged PR.
+From 0.13.0 the package is on npm. New consumers install with a caret range:
+
+```sh
+npm i @nettsmed/chat-widget@^0.13.0
+```
+
+Existing apps that pin a git tag (`github:Nettsmed/chat-widget#v0.12.0`) keep working: CI still creates
+the tag `vX.Y.Z` for every release. Customers adopt new versions independently (no forced fleet rollout).
+
+To get bump PRs in an app, add the `npm` ecosystem to its `.github/dependabot.yml`:
+
+```yaml
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+```
+
+## Releasing
+
+Raise `version` in `package.json` (and `package-lock.json`), move the CHANGELOG entries under a
+`## [X.Y.Z] - date` heading, and merge the PR. CI (`publish` job in `.github/workflows/ci.yml`) then:
+
+1. runs `scripts/release-check.sh <name> <version>`; a version already on npm prints "already published"
+   and is never published again;
+2. otherwise runs `npm publish --provenance --access public` using npm trusted publishing (OIDC, no token);
+3. creates and pushes the tag `vX.Y.Z` if it does not exist. Pull requests run `npm publish --dry-run`.
+
+One-time setup on npmjs.com (npm cannot configure a trusted publisher for a package that does not exist yet):
+
+1. Publish the first version by hand from a clean checkout of `main` (`npm publish --access public`, 2FA on).
+2. Package settings, Trusted Publisher, GitHub Actions: organization `Nettsmed`, repository `chat-widget`,
+   workflow filename `ci.yml`, environment `npm-publish`.
+3. In the GitHub repo settings, create the environment `npm-publish` with a deployment-branch rule that allows
+   only `main` (done by hand). npm matches repo and workflow file, not the branch, so this rule is what stops
+   other branches from publishing.
+4. Trusted publishing needs npm CLI 11.5.1+ and Node 22.14+; the workflow installs a matching npm.
+   See https://docs.npmjs.com/trusted-publishers.
