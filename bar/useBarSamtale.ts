@@ -1,8 +1,8 @@
 // The thread and the stream behind it: sends, stops and retries turns. The thread may be controlled by the app.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { avgrensStrom, erSlutt } from "./strom";
 import {
-  feilet, medHendelse, medTur, nyTur, stoppet, tilHistorikk, TOM_TRAAD, type BarTraad, type BarTur,
+  erAktiv, feilet, medHendelse, medTur, nyTur, stoppet, tilHistorikk, TOM_TRAAD, type BarTraad, type BarTur,
 } from "./traad";
 import type { Send } from "./types";
 
@@ -32,17 +32,32 @@ const nyId = () => `tur-${Date.now().toString(36)}-${(teller++).toString(36)}`;
 const erAbortError = (e: unknown) =>
   typeof e === "object" && e !== null && (e as { name?: unknown }).name === "AbortError";
 
+type Aktiv = { turId: string; ctrl: AbortController };
+
+/**
+ * A thread taken from outside (a stored one after reload) can hold turns left in `venter` or `strommer` with no
+ * stream behind them. Those become `stoppet`; the turn that is streaming now (`aktivId`) is left alone.
+ */
+function settStaende(traad: BarTraad, aktivId: string | undefined): BarTraad {
+  const staende = traad.turer.some((t) => erAktiv(t) && t.id !== aktivId);
+  return staende ? { ...traad, turer: traad.turer.map((t) => (t.id === aktivId ? t : stoppet(t))) } : traad;
+}
+
 /** Thread state that is the app's when `traad` is given, else the hook's own. Reads are always current. */
-function useTraadTilstand(traad: BarTraad | undefined, onEndret: ((t: BarTraad) => void) | undefined) {
+function useTraadTilstand(
+  traad: BarTraad | undefined, onEndret: ((t: BarTraad) => void) | undefined, aktiv: RefObject<Aktiv | null>,
+) {
   const [egen, settEgen] = useState<BarTraad>(TOM_TRAAD);
   const styrt = traad !== undefined;
   const kilde = traad ?? egen;
   const naa = useRef<BarTraad>(kilde);
-  const sistKilde = useRef(kilde);
+  const sistKilde = useRef<BarTraad | null>(null);
+  const meld = useRef(false);
   // Take the source only when it changes: a render between an update and the app storing it keeps the newer thread.
   if (kilde !== sistKilde.current) {
     sistKilde.current = kilde;
-    naa.current = kilde;
+    naa.current = settStaende(kilde, aktiv.current?.turId);
+    meld.current = naa.current !== kilde;
   }
   const endreRef = useRef(onEndret);
   endreRef.current = onEndret;
@@ -52,6 +67,13 @@ function useTraadTilstand(traad: BarTraad | undefined, onEndret: ((t: BarTraad) 
     if (styrt) endreRef.current?.(neste);
     else settEgen(neste);
   }, [styrt]);
+  // A settled thread is reported after render. The app's copy then has no stale turns, so it does not loop.
+  useEffect(() => {
+    if (!meld.current) return;
+    meld.current = false;
+    if (styrt) endreRef.current?.(naa.current);
+    else settEgen(naa.current);
+  });
   return { traad: naa.current, naa, oppdater };
 }
 
@@ -83,9 +105,9 @@ async function lesStrom<K>({ send, kontekst, feilUtenSlutt, turId, tekst, signal
 }
 
 export function useBarSamtale<K>(valg: Valg<K>): BarSamtale {
-  const { traad, naa, oppdater } = useTraadTilstand(valg.traad, valg.onTraadEndret);
+  const aktiv = useRef<Aktiv | null>(null);
+  const { traad, naa, oppdater } = useTraadTilstand(valg.traad, valg.onTraadEndret, aktiv);
   const [strommer, settStrommer] = useState(false);
-  const aktiv = useRef<{ turId: string; ctrl: AbortController } | null>(null);
   const siste = useRef(valg);
   siste.current = valg;
 

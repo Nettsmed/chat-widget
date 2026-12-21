@@ -51,8 +51,12 @@ function useFelt<K>({ tolkKommando, kontekst, samtale, tekster }: Felt<K>) {
   const [utfall, settUtfall] = useState<Utfall | null>(null);
   const [venter, settVenter] = useState(false);
   const lesning: Tolking = tolkKommando(tekst, kontekst);
+  // The field's current text for code that runs after an await, and whether a command is running.
+  const tekstNaa = useRef(tekst);
+  tekstNaa.current = tekst;
+  const kjorer = useRef(false);
 
-  const endreTekst = (ny: string) => { settTekst(ny); settUtfall(null); settVenter(false); };
+  const endreTekst = (ny: string) => { tekstNaa.current = ny; settTekst(ny); settUtfall(null); settVenter(false); };
   const sporr = (q: string, nesten: boolean): boolean => {
     if (samtale.strommer) {
       settVenter(true);
@@ -62,10 +66,13 @@ function useFelt<K>({ tolkKommando, kontekst, samtale, tekster }: Felt<K>) {
     endreTekst("");
     return true;
   };
-  const kjor = async (l: Extract<Tolking, { slag: "grep" }>) => {
-    const u = await l.kjor().catch(() => ({ ok: false as const, feil: tekster.kommandoFeilet }));
+  /** Runs one command at a time. The field is cleared only if it still holds the text that ran. */
+  const kjor = async (l: Extract<Tolking, { slag: "grep" }>, kjort: string) => {
+    kjorer.current = true;
+    const u = await l.kjor().catch(() => ({ ok: false as const, feil: tekster.kommandoFeilet }))
+      .finally(() => { kjorer.current = false; });
     if (!u.ok) return settUtfall({ ok: false, feil: u.feil });
-    endreTekst("");
+    if (tekstNaa.current === kjort) endreTekst("");
     settUtfall({ ok: true, melding: u.melding ?? tekster.kjort, angre: u.angre });
   };
   /** Enter: run the reading. `tvunget` (⌘⏎): send whatever the reading says. True when a question went out. */
@@ -73,7 +80,7 @@ function useFelt<K>({ tolkKommando, kontekst, samtale, tekster }: Felt<K>) {
     const l = tolkKommando(tekst, kontekst);
     const q = l.slag === "ai" ? l.tekst : tekst.trim();
     if (tvunget) return q ? sporr(q, false) : false;
-    if (l.slag === "grep") void kjor(l);
+    if (l.slag === "grep" && !kjorer.current) void kjor(l, tekst);
     return l.slag === "ai" ? sporr(l.tekst, l.nestenKommando ?? false) : false;
   };
   const angre = async () => {

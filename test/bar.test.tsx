@@ -220,3 +220,48 @@ describe("AiBar: keys, texts and a controlled thread", () => {
     expect(vert.querySelector(".cw-bar-svar")?.textContent).toContain("Hei");
   });
 });
+
+describe("AiBar: a running command and stale turns", () => {
+  /** A `kjor` that stays pending until `slipp` is called. */
+  function ventendeKjor(kjor: ReturnType<typeof oppsett>["kjor"]) {
+    let slipp: () => void = () => {};
+    kjor.mockImplementation(() => new Promise((ferdig) => {
+      slipp = () => ferdig({ ok: true as const, melding: "Venter på · review fre" });
+    }));
+    return () => slipp();
+  }
+
+  it("two Enters while a command runs call kjor once", async () => {
+    const { kjor } = oppsett(svar);
+    const slipp = ventendeKjor(kjor);
+    skriv("w fre");
+    await enter();
+    await enter();
+    expect(kjor).toHaveBeenCalledTimes(1);
+    await act(async () => slipp());
+  });
+
+  it("text typed while a command runs stays in the field", async () => {
+    const { kjor } = oppsett(svar);
+    const slipp = ventendeKjor(kjor);
+    skriv("w fre");
+    await enter();
+    skriv("neste spørsmål");
+    await act(async () => slipp());
+    expect(felt().value).toBe("neste spørsmål");
+  });
+
+  it("a stored thread with a streaming turn comes back stopped, and a new question sends", async () => {
+    let lagret: BarTraad = {
+      turer: [{ id: "t1", sporsmal: "gammel", statuser: [], tekst: "Halv", data: [], tilstand: "strommer" }],
+    };
+    const onTraadEndret = vi.fn((t: BarTraad) => { lagret = t; });
+    const { send } = oppsett(svar, { traad: lagret, onTraadEndret });
+    expect(vert.querySelector(".cw-bar-stopped")?.textContent).toBe("Stoppet");
+    expect(vert.querySelector(".cw-bar-caret")).toBeNull();
+    expect(lagret.turer[0]?.tilstand).toBe("stoppet");
+    skriv("ny");
+    await enter();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+});
