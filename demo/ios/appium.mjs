@@ -78,20 +78,25 @@ export async function startSafari({ enhet, ios, wda }) {
       if (!felt) throw new Error("no text field has the keyboard");
       await native("POST", `/element/${felt}/value`, { text: tekst });
     },
-    /** The middle of the software keyboard's own send key. */
-    sendTast: async () => {
-      const tast = await tastatur();
-      const send = await finn('type == "XCUIElementTypeButton" AND name ==[c] "send"');
-      const r = tast && (await Promise.all(send.map(ramme))).find((k) => k && k.y >= tast.y);
-      if (!r) throw new Error("the keyboard has no send key");
+    /** The middle of a key on the software keyboard, by its name in any case. */
+    tast: async (navn) => {
+      const over = (await tastatur())?.y ?? Infinity;
+      const knapper = await finn(`type IN {"XCUIElementTypeButton", "XCUIElementTypeKey"} AND name ==[c] "${navn}"`);
+      const r = (await Promise.all(knapper.map(ramme))).find((k) => k && k.y >= over);
+      if (!r) throw new Error(`the keyboard has no «${navn}» key`);
       return [r.x + r.width / 2, r.y + r.height / 2];
     },
-    /** Closes the tip Safari shows on its first start: it covers the page. */
-    lukkTips: async () => {
-      const knapper = await finn('type == "XCUIElementTypeButton" AND label IN[c] {"close", "dismiss", "close tip"}');
-      for (const el of knapper) await native("POST", `/element/${el}/click`, {});
-      return knapper.length;
+    /** Where the element with this accessibility label is on the screen, or null. */
+    ramme: async (navn) => {
+      const [el] = await finn(`label == "${navn}"`);
+      return el ? ramme(el) : null;
     },
+    /** Closes the tip iOS 26 Safari shows some seconds after its first page: it covers the pill. */
+    lukkTips: () => til(async () => {
+      const [el] = await finn('type == "XCUIElementTypeButton" AND label == "Close"');
+      if (el) await native("POST", `/element/${el}/click`, {});
+      return Boolean(el);
+    }, 12_000),
     /** The screen as XCUITest sees it, to find out why a step got stuck. */
     kilde: () => native("GET", "/source"),
     /** What the device's screen shows: Safari's own bars and the keyboard included. */
