@@ -84,6 +84,9 @@ Helpers, none of them importing `ai`:
   `reset-step` (ai 7) → `erstatt` with the text before the step, `error` → `feil` (`errorText`), `finish` → `ferdig`
   (with the `messageId` of `start`), `abort` → quiet end. Other chunks are skipped. A source that ends or throws
   without `finish` gives one `feil` with `kanProvesIgjen: true`, unless `signal` is aborted.
+  - A thrown error's own message never reaches the user: the `feil` text is generic («Svaret stoppet før det var
+    ferdig.») unless the app passes `feilTekst(e)` and chooses what to show. The text of an `error` chunk is what
+    the app's own `toUIMessageStream({ onError })` wrote, so the app controls it there too.
 - `tilNdjson(hendelser)` → `ReadableStream<Uint8Array>` and `fraNdjson(strom)` → `AsyncIterable<BarHendelse>`: one JSON
   object per line, UTF-8. Both apply the stream rules; a line that is not JSON is skipped like an unknown event.
 
@@ -155,8 +158,9 @@ without `feil` within `abortFrist` ms (default 2000).
 - `BarMelding` was named but not defined in the draft: `{ rolle: "bruker" | "assistent"; tekst: string; id?: string }`.
 - The `send` message type got a name, `BarUtsending`; the function types got names, `TolkKommando<K>` and `Send<K>`.
 - Abort: rejecting with an `AbortError` counts as a quiet stop, besides returning.
-- `fraUiMeldingsDeler` takes a second argument `{ verktoyStatus?, signal? }`, maps `reset-step` to `erstatt`, and
-  ends a source without `finish` in one retryable `feil`.
+- `fraUiMeldingsDeler` takes a second argument `{ verktoyStatus?, signal?, feilTekst? }`, maps `reset-step` to
+  `erstatt`, and ends a source without `finish` in one retryable `feil`. A thrown error shows a generic text, never
+  its own message (security review); `feilTekst` lets the app choose.
 - New exports: `avgrensStrom` and `erBarHendelse` (the stream rules, for the bar and for apps), `BAR_TOKENS`.
 - `barKontrakt` takes `kontekst` (a factory, since `send` and `tolkKommando` need one), `eksempler` split into `tolk`
   and `send`, and optional `bivirkninger` and `abortFrist`.

@@ -6,7 +6,7 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ### Added
 - The dashboard bar contract, `docs/bar-contract.md` [TSK-22690]: the two functions an app supplies (`tolkKommando`, `send`), the `BarHendelse` stream and its rules, and the token list. No bar UI yet.
-- `@nettsmed/chat-widget/bar`: the contract types and the helpers `fraUiMeldingsDeler` (AI SDK UI message chunks → `BarHendelse`, by shape, for `ai` 6 and 7), `tilNdjson`, `fraNdjson`, `avgrensStrom`, `erBarHendelse`, and `BAR_TOKENS`. Imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/`.
+- `@nettsmed/chat-widget/bar`: the contract types and the helpers `fraUiMeldingsDeler` (AI SDK UI message chunks → `BarHendelse`, by shape, for `ai` 6 and 7; a thrown error shows a generic text unless the app passes `feilTekst`), `tilNdjson`, `fraNdjson`, `avgrensStrom`, `erBarHendelse`, and `BAR_TOKENS`. Imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/`.
 - `@nettsmed/chat-widget/bar/kontrakt-test`: `barKontrakt` and `barTokens` register the contract as vitest tests in the app's own run.
 - `@nettsmed/chat-widget/bar.css`: reads only the listed tokens and defines none.
 

@@ -8,6 +8,11 @@ export type UiDelerValg = {
   verktoyStatus?: (verktoy: string) => string;
   /** The same signal the app passed to its model call. Aborted: the stream returns without `feil`. */
   signal?: AbortSignal;
+  /**
+   * Text for the `feil` event when the source throws. Default: a generic text; the thrown message is never shown,
+   * since it can carry provider or internal detail.
+   */
+  feilTekst?: (e: unknown) => string;
 };
 
 type Tilstand = { id?: string; tekst: string; stegStart: number };
@@ -47,12 +52,11 @@ function steg(del: Record<string, unknown>, t: Tilstand, valg: UiDelerValg): Sva
   return { hendelser: [] };
 }
 
-const feilmelding = (e: unknown) => (e instanceof Error && e.message ? e.message : STOPPET_UTEN_SLUTT);
-
 /**
  * Maps parsed UI message chunks (`text-delta`, `error`, `finish`, `data-*`, tool steps, `reset-step`, `abort`) to bar
  * events. Ends with exactly one `ferdig` or `feil`, except on abort (`abort` chunk or `signal`), which ends silently.
- * A source that ends or throws without a finish gives `feil` with `kanProvesIgjen: true`.
+ * A source that ends or throws without a finish gives `feil` with `kanProvesIgjen: true`; on a throw the text comes
+ * from `feilTekst` (default generic, never the error's own message).
  */
 export async function* fraUiMeldingsDeler(deler: Kilde<unknown>, valg: UiDelerValg = {}): AsyncGenerator<BarHendelse> {
   const t: Tilstand = { tekst: "", stegStart: 0 };
@@ -66,7 +70,7 @@ export async function* fraUiMeldingsDeler(deler: Kilde<unknown>, valg: UiDelerVa
     }
   } catch (e) {
     if (valg.signal?.aborted) return;
-    yield { type: "feil", melding: feilmelding(e), kanProvesIgjen: true };
+    yield { type: "feil", melding: valg.feilTekst?.(e) ?? STOPPET_UTEN_SLUTT, kanProvesIgjen: true };
     return;
   }
   if (valg.signal?.aborted) return;

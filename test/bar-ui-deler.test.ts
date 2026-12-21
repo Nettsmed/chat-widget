@@ -141,4 +141,20 @@ describe("fraUiMeldingsDeler on chunks from real ai@6 and ai@7", () => {
       { type: "feil", melding: "Svaret stoppet før det var ferdig.", kanProvesIgjen: true },
     ]);
   });
+
+  it("a thrown error never reaches the feil text by default; feilTekst chooses what to show", async () => {
+    async function* kaster() {
+      yield { type: "text-delta", delta: "Hei" };
+      throw new Error("secret: sk-ant-api03 at provider.internal:443");
+    }
+    const standard: BarHendelse[] = [];
+    for await (const h of fraUiMeldingsDeler(kaster())) standard.push(h);
+    const generisk = "Svaret stoppet før det var ferdig.";
+    expect(standard.at(-1)).toEqual({ type: "feil", melding: generisk, kanProvesIgjen: true });
+    expect(JSON.stringify(standard)).not.toContain("secret");
+
+    const egen: BarHendelse[] = [];
+    for await (const h of fraUiMeldingsDeler(kaster(), { feilTekst: () => "Modellen svarte ikke." })) egen.push(h);
+    expect(egen.at(-1)).toEqual({ type: "feil", melding: "Modellen svarte ikke.", kanProvesIgjen: true });
+  });
 });
