@@ -66,15 +66,20 @@ export function maal() {
   };
 }
 
-/** Runs in the page: from now on `window.finger` holds the last touch, as [type, ms, y] per event. */
-export function lyttEtterFinger() {
-  const noter = (e) => {
-    if (e.type === "touchstart") window.finger = [];
-    window.finger.push([e.type.slice(5), Math.round(e.timeStamp), Math.round(e.changedTouches[0].clientY)]);
+/** Runs in the page: notes what reaches it, so a red check can be told from a touch or key that never came. */
+export function noterHendelser() {
+  const logg = (window.logg = { finger: [], taster: [], hoyder: [] });
+  const finger = (e) => {
+    if (e.type === "touchstart") logg.finger = [];
+    logg.finger.push([e.type.slice(5), Math.round(e.timeStamp), Math.round(e.changedTouches[0].clientY)]);
   };
   for (const navn of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
-    addEventListener(navn, noter, { capture: true, passive: true });
+    addEventListener(navn, finger, { capture: true, passive: true });
   }
+  addEventListener("keydown", (e) => { logg.taster = [e.key, e.keyCode, e.isComposing]; }, true);
+  const vv = window.visualViewport;
+  const hoyde = () => { logg.hoyder = [...logg.hoyder.slice(-7), [Math.round(vv.height), Math.round(vv.offsetTop)]]; };
+  for (const navn of ["resize", "scroll"]) vv.addEventListener(navn, hoyde);
 }
 
 /** Collects the checks. A failed one never stops the run, so one run gives the whole list. */

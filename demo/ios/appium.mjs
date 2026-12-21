@@ -50,10 +50,27 @@ export async function startSafari({ enhet, ios, wda }) {
   const finn = async (vilkar) => (await native("POST", "/elements", { using: "-ios predicate string", value: vilkar }))
     .map((el) => Object.values(el)[0]);
   const ramme = (el) => native("GET", `/element/${el}/rect`).catch(() => null);
-  /** The keyboard's frame on the screen, or null when it is down. */
+  /**
+   * The keyboard's frame on the screen once it stands still, or null when it is down. `dekker` is the top of what
+   * covers the page: Safari's bars float over it, above the keys.
+   */
   const tastatur = async () => {
     const [el] = await finn('type == "XCUIElementTypeKeyboard"');
-    return el ? ramme(el) : null;
+    const r = el && await ramme(el);
+    await vent(300);
+    const igjen = el && await ramme(el);
+    if (!r || r.y !== igjen?.y) return null;
+    const barer = await finn('type == "XCUIElementTypeToolbar" OR name BEGINSWITH "CapsuleNavigationBar"');
+    const topper = (await Promise.all(barer.map(ramme))).filter((b) => b?.height > 0).map((b) => b.y);
+    return { ...r, dekker: Math.min(r.y, ...topper) };
+  };
+  /** The middle of a key on the software keyboard, by its name in any case. */
+  const tast = async (navn) => {
+    const over = (await til(tastatur))?.y ?? Infinity;
+    const knapper = await finn(`type IN {"XCUIElementTypeButton", "XCUIElementTypeKey"} AND name ==[c] "${navn}"`);
+    const r = (await Promise.all(knapper.map(ramme))).find((k) => k && k.y >= over);
+    if (!r) throw new Error(`the keyboard has no «${navn}» key`);
+    return [r.x + r.width / 2, r.y + r.height / 2];
   };
   /** One finger along `punkter`: [x, y, ms since the point before]. The first is where it lands. */
   const finger = (punkter) => native("POST", "/actions", { actions: [{
@@ -72,20 +89,18 @@ export async function startSafari({ enhet, ios, wda }) {
     },
     apne: async (url) => { await bytt(false); await kall("POST", `${okt}/url`, { url }); },
     tastatur,
-    /** Types into the field that has the keyboard. */
-    skriv: async (tekst) => {
+    /** Puts a whole text in the focused field at once. iOS takes the keyboard down and up again around it. */
+    settInn: async (tekst) => {
       const [felt] = await finn('type == "XCUIElementTypeTextView"');
       if (!felt) throw new Error("no text field has the keyboard");
       await native("POST", `/element/${felt}/value`, { text: tekst });
     },
-    /** The middle of a key on the software keyboard, by its name in any case. */
-    tast: async (navn) => {
-      const over = (await tastatur())?.y ?? Infinity;
-      const knapper = await finn(`type IN {"XCUIElementTypeButton", "XCUIElementTypeKey"} AND name ==[c] "${navn}"`);
-      const r = (await Promise.all(knapper.map(ramme))).find((k) => k && k.y >= over);
-      if (!r) throw new Error(`the keyboard has no «${navn}» key`);
-      return [r.x + r.width / 2, r.y + r.height / 2];
-    },
+    /** XCTest's own flick, `fart` points per second. A quick chain of moves would reach the page in one instant. */
+    rykk: ([fromX, fromY], [toX, toY], fart) => native("POST", "/execute/sync", {
+      script: "mobile: dragFromToWithVelocity",
+      args: [{ fromX, fromY, toX, toY, velocity: fart, pressDuration: 0, holdDuration: 0 }],
+    }),
+    tast,
     /** Where the element with this accessibility label is on the screen, or null. */
     ramme: async (navn) => {
       const [el] = await finn(`label == "${navn}"`);

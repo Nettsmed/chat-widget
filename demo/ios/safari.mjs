@@ -6,7 +6,7 @@ import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { setTimeout as vent } from "node:timers/promises";
 import sharp from "sharp";
 import { DriverFeil, startSafari, til } from "./appium.mjs";
-import { lagRapport, lyttEtterFinger, maal, serverDemo } from "./side.mjs";
+import { lagRapport, noterHendelser, maal, serverDemo } from "./side.mjs";
 
 const UT = process.env.UT ?? "ios-safari";
 const RULL = 700;
@@ -59,6 +59,11 @@ const trykkPaa = async (hva) => {
   const { r } = await festet(hva);
   await s.trykk(r.x + r.width / 2, r.y + r.height / 2);
 };
+const knapp = async (navn) => {
+  const r = await s.ramme(navn);
+  if (!r) throw new Error(`Safari shows no «${navn}»`);
+  return [r.x + r.width / 2, r.y + r.height / 2];
+};
 const bilde = async (navn) => {
   const fil = `${UT}/${String(++nr).padStart(2, "0")}-${navn}.png`;
   await s.bilde(fil);
@@ -95,7 +100,9 @@ async function sjekkTastatur(naar) {
   const tast = await til(() => s.tastatur());
   const m = await iRo();
   const fil = await bilde(naar.replaceAll(" ", "-"));
-  sjekk(`${naar}: the software keyboard is up`, tast !== null && tast.height > 150, rund({ tast, fokus: m.fokus }));
+  const logg = await s.side(() => window.logg);
+  sjekk(`${naar}: the software keyboard is up`, tast !== null && tast.height > 150,
+    rund({ tast, fokus: m.fokus, ...(tast ? {} : { finger: logg.finger }) }));
   sjekk(`${naar}: page scale is 1`, Math.abs(m.vv.scale - 1) < 0.01, rund({ scale: m.vv.scale, skrift: m.skrift }));
   if (!tast) return;
   if (!NYTT_ARK) return rapport.hopp(`${naar}: the sheet stands in what the keyboard leaves`, GAMMELT);
@@ -106,12 +113,13 @@ async function sjekkTastatur(naar) {
   const synlig = hode.top >= start.fast && hode.bottom < tast.y && lukk.x >= 0 && lukk.x + lukk.width <= tast.width;
   sjekk(`${naar}: head and ✕ are in view`, synlig, rund({ hode, lukk }));
   const bunn = felt && felt.y + felt.height;
-  sjekk(`${naar}: the field is above the keyboard`, bunn !== null && felt.y > hode.bottom && bunn <= tast.y,
-    rund({ felt, tastatur: tast.y }));
+  sjekk(`${naar}: the field is above the keyboard and Safari's bars`,
+    bunn !== null && felt.y > hode.bottom && bunn <= tast.dekker,
+    rund({ felt, dekker: tast.dekker, vv: [m.vv.height, m.vv.top], hoyder: logg.hoyder }));
   sjekkSted(naar, sted(feste));
   if (m.melding) {
-    sjekk(`${naar}: the last message ends above the field`, m.melding.bottom <= m.fot.top + 1 && y(m.fot.top) < tast.y,
-      rund({ melding: y(m.melding.bottom), fot: y(m.fot.top), tastatur: tast.y }));
+    sjekk(`${naar}: the last message ends above the field`, m.melding.bottom <= m.fot.top + 1 && y(m.fot.top) < tast.dekker,
+      rund({ melding: y(m.melding.bottom), fot: y(m.fot.top), dekker: tast.dekker }));
   }
   const { tvers, kant } = await sideMellom(fil, bunn, tast.y, tast.width);
   sjekk(`${naar}: no page between the field and the keyboard`, tvers === null, { rader: tvers });
@@ -139,19 +147,29 @@ async function dra(fraTopp, dy, { steg, ms, hvil = 0 }) {
   await s.finger(hvil ? [...vei, [x, y + dy, hvil]] : vei);
 }
 
-async function sporr(tekst) {
-  const for_ = (await les()).ferdige;
-  for (const [i, bokstav] of (for_ === 0 ? ["h", "e", "i"] : []).entries()) {
-    await s.trykk(...await s.tast(bokstav));
-    await sjekkTastatur(`after key ${i + 1}`);
-  }
-  await s.skriv(tekst);
-  if (for_ === 0) await sjekkTastatur("while typing");
-  await s.trykk(...await s.tast("send"));
-  if (!await til(async () => (await les()).ferdige > for_, 60_000)) throw new Error(`no answer to «${tekst}»`);
+/** A flick down from a point in the thread. It counts only if the page saw it as one: long enough, and quick. */
+async function rykk(fraTopp, dy) {
+  const { m, y } = await festet("lukk");
+  const fra = [(m.traad.left + m.traad.right) / 2, y(m.traad.top + fraTopp)];
+  await s.rykk(fra, [fra[0], fra[1] + dy], 1500);
+  const { finger } = await s.side(() => window.logg);
+  const [forste, siste] = [finger[0], finger.at(-1)];
+  console.log(`     the flick as the page saw it: ${JSON.stringify(finger)}`);
+  if (siste[1] - forste[1] < 20) throw new Error(`the flick took ${siste[1] - forste[1]} ms: not a finger`);
 }
 
-const RYKK = { steg: 5, ms: 16 };
+/** Taps the question in on the software keyboard, key by key, and sends it with the keyboard's own send key. */
+async function sporr(tekst, etterHver = async () => {}) {
+  const for_ = (await les()).ferdige;
+  for (const [i, bokstav] of [...tekst].entries()) {
+    await s.trykk(...await s.tast(bokstav));
+    await etterHver(i + 1);
+  }
+  await s.trykk(...await s.tast("send"));
+  if (await til(async () => (await les()).ferdige > for_, 60_000)) return;
+  throw new Error(`no answer to «${tekst}», last keydown ${JSON.stringify(await s.side(() => window.logg.taster))}`);
+}
+
 const SAKTE = { steg: 30, ms: 50, hvil: 300 };
 
 /** Scrolls the thread with the finger until it stands at its top. */
@@ -184,9 +202,19 @@ const STEG = [
     await sjekkTastatur("after a tap in the field");
   }],
   ["two long answers", async () => {
-    await sporr("Hva er neste steg");
-    await sporr("Hva gjenstaar etter det");
+    await sporr("hva", (n) => sjekkTastatur(`after key ${n}`));
+    await sporr("mer");
     await sjekkTastatur("after the answers");
+  }],
+  ["the keyboard goes down and up again", async () => {
+    await s.trykk(...await knapp("Done"));
+    await til(async () => !(await s.tastatur()));
+    await trykkPaa("felt");
+    await sjekkTastatur("keyboard up again");
+    await s.trykk(...await s.tast("h"));
+    await sjekkTastatur("keyboard up again, one key");
+    await s.settInn("ei igjen");
+    await sjekkTastatur("after text put in at once");
   }],
   ["scrolling the thread", async () => {
     if (!NYTT_ARK) return rapport.hopp("the thread scrolls under the finger", GAMMELT);
@@ -204,13 +232,14 @@ const STEG = [
     await trykkPaa("pille");
     await sjekkTastatur("after the second pill tap");
     await tilToppen();
-    await dra(30, 80, RYKK); // shorter than the 96 px a slow drag needs
-    console.log(`     the finger as the page saw it: ${JSON.stringify(await s.side(() => window.finger))}`);
+    await rykk(30, 80); // shorter than the 96 px a slow drag needs
     await sjekkLukket("after a flick");
   }],
   ["✕, after the app changed the address", async () => {
     if (!NYTT_ARK) return rapport.hopp("✕ closes the sheet", GAMMELT);
-    if (!(await les()).ark) await trykkPaa("pille");
+    if ((await les()).ark) await trykkPaa("lukk");
+    await til(async () => (await les()).pille);
+    await trykkPaa("pille");
     await til(() => s.tastatur());
     await s.side(() => history.pushState({}, "", "?scenario=lang&side=2"));
     await sjekkTastatur("after pushState");
@@ -234,7 +263,8 @@ async function aapneSide(sporring) {
   await s.apne(`${demo.url}?${sporring}`);
   if (!await til(async () => (await les()).pille)) throw new Error("the demo never showed the pill");
   await s.side((y) => { scrollTo(0, y); document.querySelector(".demo-view").scrollTop = y; }, RULL);
-  await s.side(lyttEtterFinger);
+  await s.side(noterHendelser);
+  await vent(2000); // Safari's own bars settle after a load, and a tap before that can be lost
   start = sted(await festet("pille"));
 }
 
