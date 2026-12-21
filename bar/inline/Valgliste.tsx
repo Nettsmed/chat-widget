@@ -38,7 +38,7 @@ export function Valgliste({ handlinger, friInstruks, merke, tekster, feltRef, st
     const instruks = tekst.trim();
     if (instruks) start({ handling: FRI_HANDLING, instruks });
   };
-  // Focus moves with the level, since the button that had it is gone: to «Tilbake», and back to the action it came from.
+  // Focus moves with the level, since its button is gone: to «Tilbake», and back to the action it came from.
   const valgRef = useRef<HTMLDivElement>(null);
   const forrige = useRef<InlineHandling | null>(null);
   useLayoutEffect(() => {

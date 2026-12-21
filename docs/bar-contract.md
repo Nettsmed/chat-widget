@@ -183,7 +183,8 @@ Rules for the app:
 - When the document changes, call `ref.lukk()` and `ref.fjernAngre()`: the range and the undo no longer fit. Both are
   safe during the app's own write and undo; the undo line still comes, and «Angret» still stands.
 - ⌘J is taken in the capture phase, only on marked text, and never inside `.cw-bar`. `snarveier={false}` binds no
-  `document` key; `visPille={false}` leaves out the pill, for an app that calls `ref.apne()` from its toolbar.
+  `document` key. With several cards on a page, the key goes to the one whose parent element holds the focus.
+  `visPille={false}` leaves out the pill, for an app that calls `ref.apne()` from its toolbar.
 
 What the user gets: Enter accepts (or closes an explanation), a held Enter does not; Esc stops, then closes; Prøv
 igjen sends the same again. The undo line stands for 8 seconds. The comparison is of plain text, word by word; a

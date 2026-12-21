@@ -46,12 +46,13 @@ function Skriver<M>({ okt, styring, renTekst, tekster }: Props<M>) {
   );
 }
 
-function Endring({ gammel, ny }: { gammel: string; ny: string }) {
+function Endring({ gammel, ny, navn }: { gammel: string; ny: string; navn: string }) {
   // Same words, other formatting: nothing to strike out, so the new text shows as added.
   const deler = useMemo(() => (gammel === ny ? ordDiff("", ny) : ordDiff(gammel, ny)), [gammel, ny]);
   const blokk = deler.length === 2 && deler.every((d) => d.slag !== "lik");
   return (
-    <div className="cw-inline-tekst cw-inline-diff" data-visning={blokk ? "blokk" : "ord"} tabIndex={-1}>
+    <div className="cw-inline-tekst cw-inline-diff" data-visning={blokk ? "blokk" : "ord"}
+      role="group" aria-label={navn} tabIndex={0}>
       {deler.map((d, i) => {
         if (d.slag === "fjernet") return <del key={i}>{d.tekst}</del>;
         return d.slag === "lagt" ? <ins key={i}>{d.tekst}</ins> : <span key={i}>{d.tekst}</span>;
@@ -62,7 +63,9 @@ function Endring({ gammel, ny }: { gammel: string; ny: string }) {
 
 /** The app's own buttons. One with `felt` asks for a line of text first. */
 function Ekstra<M>({ okt, styring, ekstra, tekster }: Pick<Props<M>, "okt" | "styring" | "ekstra" | "tekster">) {
-  const [apen, settApen] = useState<InlineEkstra<M> | null>(null);
+  // The id, not the action: the app may give a new `kjor` while the user types.
+  const [apenId, settApenId] = useState<string | null>(null);
+  const apen = ekstra.find((e) => e.id === apenId);
   const [tekst, settTekst] = useState("");
   const knappRef = useRef<HTMLButtonElement>(null);
   const kjor = () => { if (apen && tekst.trim()) styring.ekstra(apen, tekst.trim()); };
@@ -74,7 +77,7 @@ function Ekstra<M>({ okt, styring, ekstra, tekster }: Pick<Props<M>, "okt" | "st
           onClick={() => {
             if (!e.felt) return styring.ekstra(e, "");
             settTekst("");
-            settApen(apen?.id === e.id ? null : e);
+            settApenId(apenId === e.id ? null : e.id);
           }}>{e.navn}</button>
       ))}
       {apen?.felt ? (
@@ -88,7 +91,7 @@ function Ekstra<M>({ okt, styring, ekstra, tekster }: Pick<Props<M>, "okt" | "st
               if (e.key === "Enter") return void (e.repeat || kjor());
               e.stopPropagation();
               knappRef.current?.focus();
-              settApen(null);
+              settApenId(null);
             }} />
           <button type="button" className="cw-inline-knapp" disabled={!tekst.trim()}
             onClick={kjor}>{tekster.send}</button>
@@ -103,8 +106,10 @@ function Ferdig<M>(p: Props<M>) {
   const forklaring = okt.slag === "forklaring";
   const kan = kanGodtas(okt);
   const ekstra = p.ekstra.filter((e) => e.gjelder === "alle" || (e.gjelder ?? "endring") === okt.slag);
-  const tegnet = kan ? <Endring gammel={renTekst(okt.markering.tekst)} ny={renTekst(okt.tekst)} />
-    : <div className="cw-inline-tekst">{renTekst(okt.tekst)}</div>;
+  // The text can be reached with Tab: it scrolls inside, and must be readable to the end before Godta.
+  const tegnet = kan
+    ? <Endring gammel={renTekst(okt.markering.tekst)} ny={renTekst(okt.tekst)} navn={tekster.forslag} />
+    : <div className="cw-inline-tekst" role="group" aria-label={tekster.forslag} tabIndex={0}>{renTekst(okt.tekst)}</div>;
   return (
     <>
       {tegnet}

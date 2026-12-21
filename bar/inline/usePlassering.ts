@@ -29,7 +29,8 @@ export const plasserPille = (mobil: boolean): Plasser => (el, rekt, rot) => {
   const over = rekt.top - hoyde - 6;
   const under = rekt.bottom + (mobil ? 12 : 6);
   let topp = mobil || over < KANT ? under : over;
-  if (topp + hoyde > window.innerHeight - KANT) topp = Math.max(KANT, Math.min(over, window.innerHeight - hoyde - KANT));
+  const nederst = window.innerHeight - KANT - hoyde;
+  if (topp > nederst) topp = Math.max(KANT, Math.min(over, nederst));
   el.style.left = `${venstre(rekt, rot, el.offsetWidth)}px`;
   el.style.top = `${topp - rot.top}px`;
 };
@@ -40,7 +41,7 @@ export const plasserPille = (mobil: boolean): Plasser => (el, rekt, rot) => {
  */
 export function usePlassering(
   rotRef: RefObject<HTMLElement | null>, elRef: RefObject<HTMLElement | null>,
-  anker: (() => InlineRekt | null) | null, plasser: Plasser, naar: string,
+  anker: (() => InlineRekt | null) | null, plasser: Plasser, naar: unknown,
 ) {
   const siste = useRef({ anker, plasser });
   siste.current = { anker, plasser };
@@ -50,8 +51,8 @@ export function usePlassering(
       siste.current.plasser(elRef.current, rekt, rotRef.current.getBoundingClientRect());
     }
   }, [elRef, rotRef]);
-  useLayoutEffect(oppdater, [oppdater, naar]);
   const aktiv = anker !== null;
+  useLayoutEffect(oppdater, [oppdater, aktiv, naar]);
   useEffect(() => {
     if (!aktiv) return;
     let ramme = 0;
@@ -61,9 +62,10 @@ export function usePlassering(
     };
     document.addEventListener("scroll", senere, { capture: true, passive: true });
     window.addEventListener("resize", senere);
-    // The container can change width without the window doing so (a side panel that opens).
+    // The container can change without the window doing so: its width (a side panel), its height (text or images above).
     const vakt = typeof ResizeObserver === "function" ? new ResizeObserver(senere) : undefined;
     if (rotRef.current) vakt?.observe(rotRef.current);
+    if (rotRef.current?.offsetParent) vakt?.observe(rotRef.current.offsetParent);
     return () => {
       vakt?.disconnect();
       cancelAnimationFrame(ramme);

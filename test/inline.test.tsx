@@ -574,3 +574,119 @@ describe("AiInline: the app's extra actions and handle", () => {
     annet.remove();
   });
 });
+
+describe("AiInline: edges", () => {
+  it("the view follows the card only while the card is in view", async () => {
+    let gi: (h: BarHendelse) => void = () => {};
+    const rull = vi.fn();
+    Element.prototype.scrollIntoView = rull;
+    let bunn = 300;
+    const rekt = vi.spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(() => new DOMRect(0, bunn - 100, 100, 100));
+    oppsett(async function* () {
+      for (;;) {
+        const h = await new Promise<BarHendelse>((ok) => { gi = ok; });
+        yield h;
+        if (h.type === "ferdig") return;
+      }
+    });
+    await apneOg("Skriv bedre");
+    const send = (h: BarHendelse) => act(async () => { gi(h); await vi.advanceTimersByTimeAsync(0); });
+    rull.mockClear();
+    await send({ type: "tekst", delta: "Vi " });
+    expect(rull).toHaveBeenCalled();
+    bunn = -300; // the user scrolled past it
+    act(() => { document.dispatchEvent(new Event("scroll")); });
+    rull.mockClear();
+    await send({ type: "tekst", delta: "kan" });
+    await send({ type: "ferdig" });
+    expect(fase()).toBe("ferdig");
+    expect(rull).not.toHaveBeenCalled();
+    rekt.mockRestore();
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
+  it("an error in the source's cleanup does not take a finished suggestion away", async () => {
+    oppsett(async function* () {
+      try {
+        yield* strom({ type: "tekst", delta: NY }, { type: "ferdig" });
+      } finally {
+        throw new Error("cleanup"); // eslint-disable-line no-unsafe-finally
+      }
+    });
+    await apneOg("Skriv bedre");
+    expect(fase()).toBe("ferdig");
+    expect(knapp("Godta")).toBeDefined();
+  });
+
+  it("the pill moves when the same words are marked another place", () => {
+    const { tegn } = oppsett();
+    const topp = () => $(".cw-inline-pille")?.style.top;
+    const forst = topp();
+    tegn({ markering: { ...merk(), anker: () => ({ left: 40, top: 500, bottom: 520 }) } });
+    expect(topp()).not.toBe(forst);
+  });
+
+  it("with two editors on the page, ⌘J opens only the one the user is in", async () => {
+    const send = svar(NY);
+    const en = (id: string) => (
+      <div id={id}>
+        <textarea />
+        <AiInline<D> markering={merk()} handlinger={HANDLINGER} send={send} godta={() => ({ ok: true })} />
+      </div>
+    );
+    act(() => rot.render(<>{en("a")}{en("b")}</>));
+    $<HTMLTextAreaElement>("#b textarea")?.focus();
+    await tast("j", { metaKey: true });
+    expect($("#a .cw-inline-kort")).toBeNull();
+    expect($("#b .cw-inline-kort")).not.toBeNull();
+  });
+
+  it("an extra action that answers after unmount starts no new round", async () => {
+    let ferdig: (u: { igjen: { handling: string } }) => void = () => {};
+    const { send } = oppsett(undefined, {
+      ekstra: [{ id: "x", navn: "Ny runde", kjor: () => new Promise((ok) => { ferdig = ok; }) }],
+    });
+    await apneOg("Skriv bedre");
+    await trykk("Ny runde");
+    act(() => rot.render(null));
+    await act(async () => ferdig({ igjen: { handling: "bedre" } }));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("an open field runs the app's latest action, and goes away with it", async () => {
+    const [gammel, ny] = [vi.fn(() => ({ ok: true as const })), vi.fn(() => ({ ok: true as const }))];
+    const be = (kjor: typeof ny) => [{ id: "be", navn: "Be om endring", felt: { plassholder: "Hva?" }, kjor }];
+    const { tegn } = oppsett(undefined, { ekstra: be(gammel) });
+    await apneOg("Skriv bedre");
+    await trykk("Be om endring");
+    skriv("kortere");
+    tegn({ ekstra: [] });
+    expect($(".cw-inline-ekstrafelt")).toBeNull();
+    tegn({ ekstra: be(ny) });
+    await tast("Enter", {});
+    if (!ny.mock.calls.length) await trykk("Send");
+    expect(gammel).not.toHaveBeenCalled();
+    expect(ny).toHaveBeenCalledTimes(1);
+  });
+
+  it("the answer can be reached with Tab, so a long one can be scrolled and read before Godta", async () => {
+    oppsett();
+    await apneOg("Skriv bedre");
+    expect($<HTMLElement>(".cw-inline-diff")?.tabIndex).toBe(0);
+    expect($(".cw-inline-diff")?.getAttribute("aria-label")).toBe("Forslag");
+  });
+
+  it("⌘J in the editor waits for a running godta, so a refused write keeps the suggestion", async () => {
+    const { godta } = oppsett();
+    let ferdig: (u: InlineUtfall) => void = () => {};
+    godta.mockReturnValue(new Promise((ok) => { ferdig = ok; }));
+    await apneOg("Skriv bedre");
+    await trykk("Godta");
+    (document.activeElement as HTMLElement).blur();
+    expect((await tast("j", { metaKey: true })).defaultPrevented).toBe(true);
+    await act(async () => ferdig({ ok: false, feil: "Ikke lagret." }));
+    expect(fase()).toBe("ferdig");
+    expect($("[role=alert]")?.textContent).toBe("Ikke lagret.");
+  });
+});

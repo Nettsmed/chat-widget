@@ -18,6 +18,8 @@ export type InlineTekster = {
   stopp: string;
   stoppet: string;
   provIgjen: string;
+  /** Accessible name of the answer. */
+  forslag: string;
   godta: string;
   /** Godta when nothing was marked. */
   settInn: string;
@@ -50,6 +52,7 @@ export const STANDARD_INLINE_TEKSTER: InlineTekster = {
   stopp: "Stopp",
   stoppet: "Stoppet",
   provIgjen: "Prøv igjen",
+  forslag: "Forslag",
   godta: "Godta",
   settInn: "Sett inn",
   forkast: "Forkast",

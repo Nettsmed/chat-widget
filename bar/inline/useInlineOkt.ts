@@ -77,7 +77,14 @@ export function useInlineOkt<M>(valg: Valg<M>) {
     strom.current?.abort();
     strom.current = null;
   }, []);
-  useEffect(() => avbryt, [avbryt]);
+  const borte = useRef(false);
+  useEffect(() => {
+    borte.current = false;
+    return () => {
+      borte.current = true;
+      avbryt();
+    };
+  }, [avbryt]);
 
   const kjor = useCallback(async (bestilling: InlineBestilling<M>) => {
     avbryt();
@@ -87,16 +94,18 @@ export function useInlineOkt<M>(valg: Valg<M>) {
     const slag = handlinger.find((h) => h.id === bestilling.handling)?.slag ?? "endring";
     endre((o) => ({ ...o, ...tomOkt, fase: "skriver", bestilling, slag }));
     const gjelder = () => strom.current === ctrl;
+    /** Only a running answer: an error in the source's cleanup must not take a finished one away. */
+    const avslutt = (hvordan: Partial<InlineOkt<M>>) =>
+      endre((o) => (o.fase === "skriver" ? { ...o, ...hvordan } : o));
     try {
       for await (const h of avgrensStrom(send(bestilling, ctrl.signal))) {
         if (!gjelder()) return;
         endre((o) => medHendelse(o, h, tekster.tomtSvar));
       }
-      if (gjelder()) endre((o) => (o.fase === "skriver" ? { ...o, fase: "feil", feil: tekster.feilUtenSlutt } : o));
+      if (gjelder()) avslutt({ fase: "feil", feil: tekster.feilUtenSlutt });
     } catch (e) {
       // The thrown message never reaches the user: it can carry provider or internal detail.
-      if (gjelder()) endre((o) => (erAbortError(e) ? { ...o, fase: "stoppet" }
-        : { ...o, fase: "feil", feil: tekster.feilUtenSlutt }));
+      if (gjelder()) avslutt(erAbortError(e) ? { fase: "stoppet" } : { fase: "feil", feil: tekster.feilUtenSlutt });
     } finally {
       if (gjelder()) strom.current = null;
     }
@@ -150,6 +159,7 @@ export function useInlineOkt<M>(valg: Valg<M>) {
     } catch {
       u = { ok: false, feil: tekster.brukFeilet };
     }
+    if (borte.current) return;
     const samme = naa.current?.nr === o.nr;
     if ("igjen" in u) {
       if (samme) void kjor({ ...u.igjen, forslag: o.tekst, markering: o.markering });

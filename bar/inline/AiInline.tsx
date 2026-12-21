@@ -68,6 +68,8 @@ function useFokus<M>(
   const mobilRef = useRef(mobil);
   mobilRef.current = mobil;
   const startet = okt?.bestilling;
+  // Whether the whole card was in view after the last scroll. Scrolled away from it, the user is never pulled back.
+  const synlig = useRef(true);
   useLayoutEffect(() => {
     const kort = kortRef.current;
     if (!fase || !kort) return;
@@ -76,17 +78,16 @@ function useFokus<M>(
     if (fase === "liste" && !mobilRef.current) {
       (feltRef.current ?? kort.querySelector<HTMLElement>("[data-valg]"))?.focus({ preventScroll: true });
     } else if (fase === "liste" || fase === "skriver" || ledig) kort.focus({ preventScroll: true });
-    kort.scrollIntoView?.({ block: "nearest" });
+    if (fase === "liste" || fase === "skriver") synlig.current = true;
+    if (synlig.current) kort.scrollIntoView?.({ block: "nearest" });
   }, [okt?.nr, fase, startet, kortRef, feltRef]);
 
-  // A growing answer stays in view while the card's lower edge was in view before it grew.
-  const synlig = useRef(true);
+  // A growing answer stays in view while the card was in view before it grew.
   useEffect(() => {
     if (!fase) return;
-    synlig.current = true;
     const les = () => {
       const r = kortRef.current?.getBoundingClientRect();
-      if (r) synlig.current = r.bottom <= window.innerHeight + 1;
+      if (r) synlig.current = r.top >= 0 && r.bottom <= window.innerHeight + 1;
     };
     document.addEventListener("scroll", les, { capture: true, passive: true });
     return () => document.removeEventListener("scroll", les, { capture: true });
@@ -94,6 +95,12 @@ function useFokus<M>(
   useLayoutEffect(() => {
     if (fase === "skriver" && synlig.current) kortRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [fase, okt?.tekst, okt?.statuser, kortRef]);
+}
+
+/** With several cards on the page, the key belongs to the one whose container holds the focus. */
+function erAnnenEditor(rot: HTMLElement | null, mal: Element): boolean {
+  if (rot?.parentElement?.contains(mal)) return false;
+  return [...document.querySelectorAll(".cw-inline")].some((r) => r !== rot && r.parentElement?.contains(mal));
 }
 
 /** ⌘J / Ctrl+J opens the card on marked text, before the editor or the bar sees the key. Pressed again it closes. */
@@ -106,10 +113,10 @@ function useSnarvei(aktiv: boolean, trykk: () => boolean, rotRef: RefObject<HTML
       if (e.isComposing || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "j") return;
       const mal = e.target instanceof Element ? e.target : null;
       // The card answers its own keys, and in the bar's field ⌘J is the bar's.
-      if (mal && (rotRef.current?.contains(mal) || mal.closest(".cw-bar"))) return;
+      if (mal && (rotRef.current?.contains(mal) || mal.closest(".cw-bar") || erAnnenEditor(rotRef.current, mal))) return;
       if (!e.repeat && !siste.current()) return;
       e.preventDefault();
-      e.stopPropagation();
+      e.stopImmediatePropagation(); // another card listens on `document` too
     };
     document.addEventListener("keydown", tast, true);
     return () => document.removeEventListener("keydown", tast, true);
@@ -185,8 +192,8 @@ export function AiInline<M>(p: AiInlineProps<M>) {
   const markert = p.markering?.tekst.trim() ? p.markering : null;
   const visPille = useRo(markert && !okt && p.visPille !== false ? markert.tekst : null);
   usePlassering(rotRef, kortRef, okt?.markering.anker ?? null, plasserKort, `${okt?.nr}`);
-  usePlassering(rotRef, pilleRef, visPille && markert ? markert.anker : null, plasserPille(mobil),
-    `${visPille} ${mobil} ${markert?.tekst}`);
+  // A new `markering` places the pill again: the same words can be marked another place.
+  usePlassering(rotRef, pilleRef, visPille && markert ? markert.anker : null, plasserPille(mobil), markert);
   useFokus(okt, mobil, kortRef, feltRef);
   useTrykkUtenfor(okt?.fase === "liste", rotRef, () => {
     trykketUtenfor.current = true;
@@ -196,8 +203,8 @@ export function AiInline<M>(p: AiInlineProps<M>) {
   const snarveier = p.snarveier !== false;
   useSnarvei(snarveier, () => {
     if (!markert) return false;
-    if (okt) lukk();
-    else apne(markert);
+    if (!okt) apne(markert);
+    else if (!okt.opptatt) lukk();
     return true;
   }, rotRef);
 
