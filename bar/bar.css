@@ -425,6 +425,13 @@
   box-shadow: var(--shadow-raised);
 }
 
+/* pille="innebygd": the pill sits in the app's layout (e.g. its bottom bar) instead of floating over it. */
+.cw-bar-pill--innebygd {
+  position: static;
+  z-index: auto;
+  width: 100%;
+}
+
 .cw-bar-pill svg {
   color: var(--primary);
 }

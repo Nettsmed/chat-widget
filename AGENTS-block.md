@@ -15,6 +15,8 @@ The dashboard AI bar is `AiBar` from `@nettsmed/chat-widget/bar` (`github:Nettsm
 7. **The app owns its data.** Context, storage of threads (`traad` + `onTraadEndret`) and access stay in the app.
 8. **Drive the field through `ref`.** `ref.current.settTekst(tekst)` and `ref.current.fokuser()` (`AiBarHandle`);
    never write to the textarea. An app that owns ⌘J and Esc passes `snarveier={false}` and calls `fokuser()` itself.
+9. **Listen, don't poll.** Read open state from `onApenEndret` and the field's text from `onTekstEndret`. An app with
+   its own bottom bar passes `pille="innebygd"` and places the bar there.
 
 Wire the contract test once (paths relative to the repo root):
 
