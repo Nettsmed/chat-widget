@@ -279,13 +279,19 @@ Raise `version` in `package.json` (and `package-lock.json`), move the CHANGELOG 
 2. otherwise runs `npm publish --provenance --access public` using npm trusted publishing (OIDC, no token);
 3. creates and pushes the tag `vX.Y.Z` if it does not exist. Pull requests run `npm publish --dry-run`.
 
-One-time setup on npmjs.com (npm cannot configure a trusted publisher for a package that does not exist yet):
+npm trusted publishing is configured (done once; the first version was published by hand because npm cannot
+configure a trusted publisher for a package that does not exist yet). What it relies on:
 
-1. Publish the first version by hand from a clean checkout of `main` (`npm publish --access public`, 2FA on).
-2. Package settings, Trusted Publisher, GitHub Actions: organization `Nettsmed`, repository `chat-widget`,
-   workflow filename `ci.yml`, environment `npm-publish`.
-3. In the GitHub repo settings, create the environment `npm-publish` with a deployment-branch rule that allows
-   only `main` (done by hand). npm matches repo and workflow file, not the branch, so this rule is what stops
-   other branches from publishing.
-4. Trusted publishing needs npm CLI 11.5.1+ and Node 22.14+; the workflow installs a matching npm.
-   See https://docs.npmjs.com/trusted-publishers.
+- npmjs.com, package settings, Trusted Publisher (GitHub Actions): organization `Nettsmed`, repository
+  `chat-widget`, workflow filename `ci.yml`, environment `npm-publish`. The environment name in
+  `ci.yml` (`environment: npm-publish`) must match the one on npm exactly (the 0.14.0 to 0.16.0 releases published through it).
+- GitHub repo settings: environment `npm-publish` with a deployment-branch rule that allows only `main`. npm
+  matches repo and workflow file, not the branch, so this rule is what stops other branches from publishing.
+- Only the `publish` job has `id-token: write`; the `check` job runs with `contents: read`.
+- Provenance shows: `npm view @nettsmed/chat-widget --json` lists `dist.attestations.provenance`
+  (`https://slsa.dev/provenance/v1`) for every version CI published (0.13.0 was published by hand, 0.14.0 and
+  later by CI).
+- Trusted publishing needs npm CLI 11.5.1+ and Node 22.14+. The Node 24 runner in `publish` bundles npm 11.21.3
+  (seen in the CI log of the 0.16.0 release), so the workflow has no npm upgrade step. It prints the npm
+  version and fails before publishing if it is older than 11.5.1; in that case add `npm install -g npm@^11.5.1` back.
+  See https://docs.npmjs.com/trusted-publishers.
