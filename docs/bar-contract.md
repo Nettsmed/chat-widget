@@ -19,7 +19,15 @@ The app can drive the field and keep the keys for itself:
 - `ref` (`AiBarHandle`): `settTekst(tekst)` puts text in the field as typing would (the hint is read again, the last
   outcome is cleared); `fokuser()` does what ⌘J does (shows the thread or opens the mobile sheet, focuses the field).
 - `snarveier={false}`: the bar binds no `document` keys, neither ⌘J/Ctrl+J nor Esc. Default `true`. Enter and ⌘⏎ in
-  the field are unchanged.
+  the field are unchanged. The ⌘J hint in the field shows only when `snarveier` is true (and never on mobile).
+- `pille="innebygd"`: the mobile pill sits in normal flow at its container's full width, so the app can place it in
+  its own bottom bar. Default `"fast"`: fixed over the page bottom. The sheet is the same either way.
+- `onApenEndret(apen)`: called when the thread (desktop) or the sheet (mobile) opens or closes. Not on mount, and not
+  for the close the mobile layout does right after mount.
+- `onTekstEndret(tekst)`: called whenever the field's text changes: typing, `settTekst`, and the clear after a command
+  runs or a question is sent.
+
+The bar holds the latest callbacks, so the app need not memoize them.
 
 `./bar` imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/` (`test/bar-framework-free.test.ts`), so an app
 on `ai` 6 and an app on `ai` 7 can both import it. The widget (`.`) and `./server` stay on `ai ^6`; this contract does

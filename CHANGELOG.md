@@ -4,6 +4,16 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-21
+
+### Added
+- `pille?: "fast" | "innebygd"` on `AiBar`, default `"fast"` [TSK-22690]: `"innebygd"` renders the mobile pill in normal flow at its container's full width (class `cw-bar-pill--innebygd`), so an app can place it in its own bottom bar. The sheet is unchanged.
+- `onApenEndret?: (apen: boolean) => void` on `AiBar` [TSK-22690]: called when the thread (desktop) or sheet (mobile) opens or closes. Not on mount, and not for the close the mobile layout does right after mount.
+- `onTekstEndret?: (tekst: string) => void` on `AiBar` [TSK-22690]: called whenever the field's text changes (typing, `settTekst`, the clear after a command or a send). The bar holds the latest callback, so the app need not memoize it.
+
+### Changed
+- The ⌘J hint in the field shows only when `snarveier` is true [TSK-22690]. With `snarveier={false}` the bar binds no ⌘J, so it no longer shows the key. Apps that pass none of the new props see no change.
+
 ## [0.14.0] - 2026-12-21
 
 ### Added

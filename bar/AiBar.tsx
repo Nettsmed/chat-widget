@@ -40,6 +40,12 @@ export type AiBarProps<K> = {
   className?: string;
   /** False: the bar binds no document keys (neither ⌘J/Ctrl+J nor Esc), so the app can own them. Default true. */
   snarveier?: boolean;
+  /** Mobile pill: `"fast"` floats over the page bottom (default); `"innebygd"` sits in normal flow, full width. */
+  pille?: "fast" | "innebygd";
+  /** Called when the thread (desktop) or the sheet (mobile) opens or closes. Not on mount. */
+  onApenEndret?: (apen: boolean) => void;
+  /** Called whenever the field's text changes: typing, `settTekst`, and the clear after a run or send. */
+  onTekstEndret?: (tekst: string) => void;
   /** React 19 ref-as-prop: `settTekst` and `fokuser`. */
   ref?: Ref<AiBarHandle>;
 };
@@ -58,20 +64,41 @@ export function useErMobil(bredde: number): boolean {
   return mobil;
 }
 
-type Felt<K> = Pick<AiBarProps<K>, "tolkKommando" | "kontekst"> & { samtale: BarSamtale; tekster: BarTekster };
+type Felt<K> = Pick<AiBarProps<K>, "tolkKommando" | "kontekst"> & {
+  samtale: BarSamtale;
+  tekster: BarTekster;
+  onTekstEndret: ((tekst: string) => void) | undefined;
+};
+
+/**
+ * The field's text, its current value for code that runs after an await, and a setter that tells the app
+ * (`onTekstEndret`) when the text changes. The latest callback is held in a ref, so the app need not memoize it.
+ */
+function useTekst(onTekstEndret: ((tekst: string) => void) | undefined) {
+  const [tekst, settTekst] = useState("");
+  const tekstNaa = useRef(tekst);
+  tekstNaa.current = tekst;
+  const varsle = useRef(onTekstEndret);
+  varsle.current = onTekstEndret;
+  const sett = (ny: string) => {
+    const endret = ny !== tekstNaa.current;
+    tekstNaa.current = ny;
+    settTekst(ny);
+    if (endret) varsle.current?.(ny);
+  };
+  return { tekst, tekstNaa, sett };
+}
 
 /** The field's text, the hint state, and what Enter and ⌘⏎ do. A command never runs before Enter. */
-function useFelt<K>({ tolkKommando, kontekst, samtale, tekster }: Felt<K>) {
-  const [tekst, settTekst] = useState("");
+function useFelt<K>({ tolkKommando, kontekst, samtale, tekster, onTekstEndret }: Felt<K>) {
+  const { tekst, tekstNaa, sett } = useTekst(onTekstEndret);
   const [utfall, settUtfall] = useState<Utfall | null>(null);
   const [venter, settVenter] = useState(false);
   const lesning: Tolking = tolkKommando(tekst, kontekst);
-  // The field's current text for code that runs after an await, and whether a command is running.
-  const tekstNaa = useRef(tekst);
-  tekstNaa.current = tekst;
+  // Whether a command is running.
   const kjorer = useRef(false);
 
-  const endreTekst = (ny: string) => { tekstNaa.current = ny; settTekst(ny); settUtfall(null); settVenter(false); };
+  const endreTekst = (ny: string) => { sett(ny); settUtfall(null); settVenter(false); };
   const sporr = (q: string, nesten: boolean): boolean => {
     if (samtale.strommer) {
       settVenter(true);
@@ -117,8 +144,12 @@ function useFelt<K>({ tolkKommando, kontekst, samtale, tekster }: Felt<K>) {
  * Whether the thread (desktop) or the sheet (mobile) shows, and `fokuser` for ⌘J and the pill. The sheet's field
  * exists only after it opens, so focus waits for that render.
  */
-function useApen(mobil: boolean, feltRef: RefObject<HTMLTextAreaElement | null>, snarveier: boolean) {
+function useApen(
+  mobil: boolean, feltRef: RefObject<HTMLTextAreaElement | null>, snarveier: boolean,
+  onApenEndret: ((apen: boolean) => void) | undefined,
+) {
   const [apen, settApen] = useState(true);
+  useApenVarsel(apen, mobil, onApenEndret);
   const skalFokusere = useRef(false);
   const fokuser = useCallback(() => {
     skalFokusere.current = true;
@@ -132,6 +163,24 @@ function useApen(mobil: boolean, feltRef: RefObject<HTMLTextAreaElement | null>,
     skalFokusere.current = false;
   }, [apen, mobil, feltRef]);
   return { apen, settApen, fokuser };
+}
+
+/**
+ * Tells the app (`onApenEndret`) when `apen` changes, never on mount. The mobile switch closes the bar right after
+ * mount; that close is not reported while the app has heard nothing yet. The latest callback is held in a ref.
+ */
+function useApenVarsel(apen: boolean, mobil: boolean, onApenEndret: ((apen: boolean) => void) | undefined) {
+  const varsle = useRef(onApenEndret);
+  varsle.current = onApenEndret;
+  const sist = useRef(apen);
+  const varslet = useRef(false);
+  useEffect(() => {
+    if (sist.current === apen) return;
+    sist.current = apen;
+    if (!varslet.current && !apen && mobil) return;
+    varslet.current = true;
+    varsle.current?.(apen);
+  }, [apen, mobil]);
 }
 
 /** ⌘J / Ctrl+J focuses the bar; Esc hides the thread (or closes the sheet). `aktiv` false binds nothing. */
@@ -158,10 +207,13 @@ export function AiBar<K>(props: AiBarProps<K>) {
     send: props.send, kontekst: props.kontekst, traad: props.traad, onTraadEndret: props.onTraadEndret,
     feilUtenSlutt: tekster.feilUtenSlutt,
   });
-  const felt = useFelt({ tolkKommando: props.tolkKommando, kontekst: props.kontekst, samtale, tekster });
+  const felt = useFelt({
+    tolkKommando: props.tolkKommando, kontekst: props.kontekst, samtale, tekster, onTekstEndret: props.onTekstEndret,
+  });
   const mobil = useErMobil(props.mobilBredde ?? 760);
   const feltRef = useRef<HTMLTextAreaElement>(null);
-  const { apen, settApen, fokuser } = useApen(mobil, feltRef, props.snarveier ?? true);
+  const snarveier = props.snarveier ?? true;
+  const { apen, settApen, fokuser } = useApen(mobil, feltRef, snarveier, props.onApenEndret);
   useImperativeHandle(props.ref, () => ({ settTekst: felt.endreTekst, fokuser }), [felt.endreTekst, fokuser]);
   const harTurer = samtale.traad.turer.length > 0;
 
@@ -175,19 +227,20 @@ export function AiBar<K>(props: AiBarProps<K>) {
   const komponist = (
     <Komponist feltRef={feltRef} tekst={felt.tekst} onTekst={felt.endreTekst} onTast={onTast}
       onSend={() => { if (felt.utfor(false)) settApen(true); }} onStopp={stoppOgFokuser} strommer={samtale.strommer}
-      kontekstChip={props.kontekstChip} visSnarvei={!mobil} tekster={tekster} hint={felt.hint} />
+      kontekstChip={props.kontekstChip} visSnarvei={snarveier && !mobil} tekster={tekster} hint={felt.hint} />
   );
   const traad = harTurer ? (
     <Traad traad={samtale.traad} tekster={tekster} renderData={props.renderData} provIgjen={samtale.provIgjen} />
   ) : null;
   const klasse = ["cw-bar", props.className].filter(Boolean).join(" ");
+  const pilleKlasse = props.pille === "innebygd" ? "cw-bar-pill cw-bar-pill--innebygd" : "cw-bar-pill";
   if (!mobil) {
     return <div className={klasse} data-flate="desktop">{apen ? traad : null}{komponist}</div>;
   }
   return (
     <div className={klasse} data-flate="mobil">
       {apen ? <Ark tekster={tekster} lukk={() => settApen(false)} traad={traad} komponist={komponist} /> : (
-        <button type="button" className="cw-bar-pill" aria-haspopup="dialog" onClick={fokuser}>
+        <button type="button" className={pilleKlasse} aria-haspopup="dialog" onClick={fokuser}>
           <GnistIkon /><span>{tekster.mobilPille}</span>
         </button>
       )}
