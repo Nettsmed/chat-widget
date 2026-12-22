@@ -140,7 +140,8 @@ function flettTur(t: BarTur, l: BarTur | undefined, paaSkjerm: boolean, lest: bo
     if ((t.start ?? 0) <= (l.start ?? 0)) return l;
     const ny = avgjorTur("ingen", innAv(t), paaSkjerm, lest, false);
     const nesten = l.nestenKommando === true || t.nestenKommando === true;
-    return { ...arvet(t, l), ...(ny.merke ? { ferdigUtenSyn: true as const } : {}), ...(nesten ? { nestenKommando: true } : {}) };
+    const merke = ny.merke ? { ferdigUtenSyn: true as const } : {};
+    return { ...arvet(t, l), ...merke, ...(nesten ? { nestenKommando: true } : {}) };
   }
   const a = avgjorTur(foerAv(l), innAv(t), paaSkjerm, lest, likeData(t.data, l?.data ?? []));
   let tur: BarTur = t;
