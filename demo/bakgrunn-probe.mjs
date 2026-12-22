@@ -122,6 +122,39 @@ for (const [width, height] of [[390, 844], [320, 568]]) {
   await ctx.close();
 }
 
+// Focus after a press: the pressed pill and «Åpne» go away, so the focus must go to the conversation, not to the page.
+const ender = () => {
+  const s = window.demoLager.les().samtaler.find((x) => x.id === "jobb-1");
+  const t = s.traad.turer[0];
+  window.demoLager.leggInn([{ id: "jobb-1", start: s.start, traad: { id: "jobb-1", turer: [{ ...t, tilstand: "ferdig", tekst: "Svar" }] } }]);
+};
+const fokusEtter = () => document.activeElement?.closest(".cw-bar-sheet") ? "ark"
+  : document.activeElement?.classList.contains("cw-bar-field") ? "felt" : (document.activeElement?.tagName ?? "ingen");
+{
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.goto(`${base}?jobber=2`, { waitUntil: "networkidle" });
+  await page.locator(".cw-bar-statuspill").first().focus();
+  await page.keyboard.press("Enter");
+  krev("desktop: after Enter on a pill the focus is in the field", (await page.evaluate(fokusEtter)) === "felt", await page.evaluate(fokusEtter));
+  await page.evaluate(() => window.demoLager.ny());
+  await page.evaluate(ender);
+  await page.locator(".cw-bar-varsel-boks .cw-bar-link").focus();
+  await page.keyboard.press("Enter");
+  krev("desktop: after Enter on «Åpne» the focus is in the field", (await page.evaluate(fokusEtter)) === "felt", await page.evaluate(fokusEtter));
+  await page.close();
+}
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.goto(`${base}?jobber=2`, { waitUntil: "networkidle" });
+  await page.evaluate(ender);
+  await page.locator(".cw-bar-varsel-boks .cw-bar-link").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(400);
+  krev("phone: after Enter on «Åpne» the focus is in the sheet", (await page.evaluate(fokusEtter)) === "ark", await page.evaluate(fokusEtter));
+  await ctx.close();
+}
+
 // Reduced motion: the dot does not pulse.
 {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
