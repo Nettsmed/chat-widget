@@ -4,6 +4,7 @@
 // «Nytt svar».
 import { useEffect, useRef, type ReactNode } from "react";
 import { MessageText } from "../src/MessageText";
+import { SendteBrikker } from "./KontekstBrikker";
 import { PilNedIkon } from "./ikoner";
 import type { BarTekster } from "./tekster";
 import { erAktiv, type BarDataDel, type BarTraad, type BarTur } from "./traad";
@@ -72,7 +73,12 @@ export function Traad({ traad, tekster, renderData, provIgjen }: Props) {
       <div ref={ref} className="cw-bar-thread" role="log" aria-label={tekster.arkTittel} aria-live="polite">
         {traad.turer.map((tur) => (
           <div key={tur.id} className="cw-bar-turn">
-            <div className="cw-bar-message" data-rolle="bruker">{tur.sporsmal}</div>
+            {tur.kontekst?.length ? (
+              <div className="cw-bar-sent">
+                <SendteBrikker liste={tur.kontekst} tekster={tekster} />
+                <div className="cw-bar-message" data-rolle="bruker">{tur.sporsmal}</div>
+              </div>
+            ) : <div className="cw-bar-message" data-rolle="bruker">{tur.sporsmal}</div>}
             <Svar tur={tur} tekster={tekster} renderData={renderData} provIgjen={provIgjen} />
           </div>
         ))}

@@ -19,7 +19,8 @@ The dashboard AI bar is `AiBar` from `@nettsmed/chat-widget/bar` (`github:Nettsm
 9. **Listen, don't poll.** Read open state from `onApenEndret` and the field's text from `onTekstEndret`. An app with
    its own bottom bar passes `pille="innebygd"` and places the bar there.
 10. **Fill the slots, never patch the CSS.** Mic in `feltVerktoy`, own buttons in `arkVenstre` and `arkHoyre`, start
-    chips in `startforslag`. Several conversations: give every thread an `id` and never remount the bar to switch.
+    chips in `startforslag`, context items in `kontekstListe` (+ `onFjernKontekst`; the app owns the list, the bar
+    never changes it, and a command gets it as `tolkKommando`'s third argument). Several conversations: give every thread an `id` and never remount the bar to switch.
 
 Wire the contract test once (paths relative to the repo root):
 

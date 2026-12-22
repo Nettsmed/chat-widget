@@ -15,7 +15,8 @@ import type { BarTraad } from "./traad";
 import { useApen, type BarRefs } from "./useApen";
 import { useBarSamtale, type BarSamtale } from "./useBarSamtale";
 import { mobilSporring, useErHydrert, useErMobil } from "./useErMobil";
-import type { Send, TolkKommando, Tolking } from "./types";
+import { kopierKontekst } from "./kontekst";
+import type { KontekstElement, Send, TolkKommando, Tolking } from "./types";
 
 /** What the app can do to the bar through `ref`. */
 export type AiBarHandle = {
@@ -40,6 +41,15 @@ export type AiBarProps<K> = {
   kontekst: K;
   /** The app's context chip, drawn inside the field. */
   kontekstChip?: ReactNode;
+  /**
+   * The app's context chips (a row, a task): one chip per item, each with ✕. The app owns the list: the bar never
+   * adds or drops an item. The full list goes to `tolkKommando` (third argument) and to `send` (`kontekstListe`), and the
+   * thread shows it above the question. More than fit fold into «+N». Backspace in an empty field asks for the last
+   * one to go.
+   */
+  kontekstListe?: readonly KontekstElement[];
+  /** ✕ or Backspace: the app takes the item out of `kontekstListe` (or keeps it). Without it: no ✕. */
+  onFjernKontekst?: (id: string) => void;
   /** Draws `data` parts. Without it they are not shown. */
   renderData?: RenderData;
   /** The app's own control in the field row, before Send: the mic. Class `cw-bar-icon` gives the bar's button look. */
@@ -78,6 +88,7 @@ export type AiBarProps<K> = {
 };
 
 type Felt<K> = Pick<AiBarProps<K>, "tolkKommando" | "kontekst"> & {
+  kontekstListe: readonly KontekstElement[] | undefined;
   samtale: BarSamtale;
   tekster: BarTekster;
   onTekstEndret: ((tekst: string) => void) | undefined;
@@ -112,11 +123,12 @@ function useVenter(id: string | undefined) {
 }
 
 /** The field's text, the hint state, and what Enter and ⌘⏎ do. A command never runs before Enter. */
-function useFelt<K>({ tolkKommando, kontekst, samtale, tekster, onTekstEndret }: Felt<K>) {
+function useFelt<K>({ tolkKommando, kontekst, kontekstListe, samtale, tekster, onTekstEndret }: Felt<K>) {
   const { tekst, tekstNaa, sett } = useTekst(onTekstEndret);
   const [utfall, settUtfall] = useState<Utfall | null>(null);
   const [venter, settVenter] = useVenter(samtale.traad.id);
-  const lesning: Tolking = tolkKommando(tekst, kontekst);
+  const les = (t: string) => (kontekstListe ? tolkKommando(t, kontekst, kontekstListe) : tolkKommando(t, kontekst));
+  const lesning: Tolking = les(tekst);
   // Whether a command is running.
   const kjorer = useRef(false);
 
@@ -126,7 +138,7 @@ function useFelt<K>({ tolkKommando, kontekst, samtale, tekster, onTekstEndret }:
       settVenter(true);
       return false;
     }
-    samtale.sporr(q, nesten);
+    samtale.sporr(q, nesten, kontekstListe && kopierKontekst(kontekstListe));
     endreTekst("");
     return true;
   };
@@ -147,7 +159,7 @@ function useFelt<K>({ tolkKommando, kontekst, samtale, tekster, onTekstEndret }:
   };
   /** Enter: run the reading. `tvunget` (⌘⏎): send whatever the reading says. True when a question went out. */
   const utfor = (tvunget: boolean): boolean => {
-    const l = tolkKommando(tekst, kontekst);
+    const l = les(tekst);
     const q = l.slag === "ai" ? l.tekst : tekst.trim();
     if (tvunget) return q ? sporr(q, false) : false;
     if (l.slag === "grep" && !kjorer.current) void kjor(l, tekst);
@@ -228,14 +240,29 @@ function knapper(refs: BarRefs, mobil: boolean, utfor: () => boolean, apne: () =
   };
 }
 
+/** Backspace in an empty field asks the app to drop the last chip. Not a held key, a composition or a modifier. */
+function fjernSiste(
+  e: KeyboardEvent<HTMLTextAreaElement>, tekst: string, liste: readonly KontekstElement[] | undefined,
+  onFjern: ((id: string) => void) | undefined,
+): boolean {
+  const sist = liste?.at(-1);
+  if (e.key !== "Backspace" || !sist || !onFjern || tekst !== "" || e.repeat || e.nativeEvent.isComposing) return false;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return false;
+  e.preventDefault();
+  onFjern(sist.id);
+  return true;
+}
+
 export function AiBar<K>(props: AiBarProps<K>) {
   const tekster = { ...STANDARD_TEKSTER, ...props.tekster };
   const samtale = useBarSamtale({
     send: props.send, kontekst: props.kontekst, traad: props.traad, onTraadEndret: props.onTraadEndret,
-    feilUtenSlutt: tekster.feilUtenSlutt,
+    kontekstGitt: props.kontekstListe !== undefined, feilUtenSlutt: tekster.feilUtenSlutt,
   });
+  const kontekstListe = props.kontekstListe;
   const felt = useFelt({
-    tolkKommando: props.tolkKommando, kontekst: props.kontekst, samtale, tekster, onTekstEndret: props.onTekstEndret,
+    tolkKommando: props.tolkKommando, kontekst: props.kontekst, kontekstListe, samtale, tekster,
+    onTekstEndret: props.onTekstEndret,
   });
   const bredde = props.mobilBredde ?? 760;
   const smal = useErMobil(bredde);
@@ -250,6 +277,7 @@ export function AiBar<K>(props: AiBarProps<K>) {
 
   const { send, stoppOgFokuser } = knapper(refs, mobil, () => felt.utfor(false), apne, stopp);
   const onTast = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (fjernSiste(e, felt.tekst, kontekstListe, props.onFjernKontekst)) return;
     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
     e.preventDefault();
     if (felt.utfor(e.metaKey || e.ctrlKey)) apne();
@@ -257,7 +285,8 @@ export function AiBar<K>(props: AiBarProps<K>) {
   const komponist = (
     <Komponist feltRef={refs.felt} tekst={felt.tekst} onTekst={felt.endreTekst} onTast={onTast}
       onSend={send} onStopp={stoppOgFokuser} strommer={samtale.strommer}
-      kontekstChip={props.kontekstChip} verktoy={props.feltVerktoy} visSnarvei={snarveier && !mobil}
+      kontekstChip={props.kontekstChip} kontekstListe={props.kontekstListe} onFjernKontekst={props.onFjernKontekst}
+      verktoy={props.feltVerktoy} visSnarvei={snarveier && !mobil}
       tekster={tekster} hint={felt.hint} />
   );
   const traad = turer.length > 0 ? (

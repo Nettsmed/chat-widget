@@ -6,7 +6,7 @@ import { avgrensStrom, erSlutt } from "./strom";
 import {
   feilet, medHendelse, medTur, nyTur, ryddTraad, stoppet, tilHistorikk, TOM_TRAAD, type BarTraad, type BarTur,
 } from "./traad";
-import type { Send } from "./types";
+import type { KontekstElement, Send } from "./types";
 
 type Valg<K> = {
   send: Send<K>;
@@ -14,6 +14,8 @@ type Valg<K> = {
   /** Controlled thread. With it, every change goes through `onTraadEndret` and the app owns storage. */
   traad?: BarTraad | undefined;
   onTraadEndret?: ((traad: BarTraad) => void) | undefined;
+  /** The app gives context chips: `send` then always gets `kontekstListe`, also for a question that had none. */
+  kontekstGitt?: boolean;
   /** The text for a stream that ended or threw without an end event. */
   feilUtenSlutt: string;
 };
@@ -26,7 +28,8 @@ export type BarSamtale = {
   jobber: readonly BarJobb[];
   /** Forget the ended answer of one conversation: the user has it in front of them. */
   sett: (samtaleId: string | undefined) => void;
-  sporr: (tekst: string, nestenKommando?: boolean) => void;
+  /** `kontekst`: the chips the question goes out with. The turn keeps them, and a retry sends the same. */
+  sporr: (tekst: string, nestenKommando?: boolean, kontekst?: readonly KontekstElement[]) => void;
   /** Stops the answer of `samtaleId`, or of the conversation shown. An ended one leaves the capsule. */
   stopp: (samtaleId?: string) => void;
   provIgjen: (turId: string) => void;
@@ -96,18 +99,22 @@ type Tilstand = ReturnType<typeof useTraadTilstand>;
 type Lesing<K> = Valg<K> & {
   turId: string;
   tekst: string;
+  kontekstListe: readonly KontekstElement[] | undefined;
   signal: AbortSignal;
   naa: BarTraad;
   oppdater: (f: Endring) => void;
 };
 
 /** Runs `send` for one turn and folds its events into the thread. Never throws; abort is a quiet stop. */
-async function lesStrom<K>({ send, kontekst, feilUtenSlutt, turId, tekst, signal, naa, oppdater }: Lesing<K>) {
+async function lesStrom<K>(
+  { send, kontekst, feilUtenSlutt, turId, tekst, kontekstListe, signal, naa, oppdater }: Lesing<K>,
+) {
   const endre = (f: (t: BarTur) => BarTur) => oppdater((t) => medTur(t, turId, f));
   let slutt = false;
   try {
     const historikk = tilHistorikk(naa, turId);
-    for await (const h of avgrensStrom(send({ tekst, historikk }, kontekst, signal))) {
+    const melding = { tekst, historikk, ...(kontekstListe ? { kontekstListe } : {}) };
+    for await (const h of avgrensStrom(send(melding, kontekst, signal))) {
       if (signal.aborted) break;
       endre((t) => medHendelse(t, h));
       slutt = erSlutt(h);
@@ -147,7 +154,7 @@ function useKjoring<K>(
   const siste = useRef(valg);
   siste.current = valg;
 
-  const kjor = useCallback(async (turId: string, tekst: string) => {
+  const kjor = useCallback(async (turId: string, tekst: string, kontekstListe?: readonly KontekstElement[]) => {
     const ctrl = new AbortController();
     const id = naa.current.id;
     const aktiv: Aktiv = { turId, ctrl, traad: naa.current };
@@ -155,7 +162,7 @@ function useKjoring<K>(
     start(id, turId, tekst);
     try {
       await lesStrom({
-        ...siste.current, turId, tekst, signal: ctrl.signal, naa: naa.current,
+        ...siste.current, turId, tekst, kontekstListe, signal: ctrl.signal, naa: naa.current,
         // Once stopped, the run has nothing more to say: the app may have deleted the conversation.
         oppdater: (f) => { if (aktive.current.get(id) === aktiv) oppdater(id, f); },
       });
@@ -186,22 +193,22 @@ export function useBarSamtale<K>(valg: Valg<K>): BarSamtale {
   const { jobber, start, slutt, sett } = useJobber();
   const { kjor, stoppI } = useKjoring(valg, aktive, { naa, oppdater }, { start, slutt, sett });
 
-  const sporr = useCallback((tekst: string, nestenKommando = false) => {
+  const sporr = useCallback((tekst: string, nestenKommando = false, kontekst?: readonly KontekstElement[]) => {
     const id = naa.current.id;
     if (aktive.current.has(id)) return;
-    const tur = nyTur(nyId(), tekst, nestenKommando);
+    const tur = nyTur(nyId(), tekst, nestenKommando, kontekst);
     oppdater(id, (t) => ({ ...t, turer: [...t.turer, tur] }));
-    void kjor(tur.id, tekst);
+    void kjor(tur.id, tekst, kontekst);
   }, [kjor, naa, oppdater]);
 
   const provIgjen = useCallback((turId: string) => {
     const id = naa.current.id;
     const gammel = naa.current.turer.find((t) => t.id === turId);
     if (!gammel || aktive.current.has(id)) return;
-    const tur = nyTur(turId, gammel.sporsmal, gammel.nestenKommando ?? false);
+    const tur = nyTur(turId, gammel.sporsmal, gammel.nestenKommando ?? false, gammel.kontekst);
     oppdater(id, (t) => medTur(t, turId, () => tur));
-    void kjor(turId, gammel.sporsmal);
-  }, [kjor, naa, oppdater]);
+    void kjor(turId, gammel.sporsmal, gammel.kontekst ?? (valg.kontekstGitt ? [] : undefined));
+  }, [kjor, naa, oppdater, valg.kontekstGitt]);
 
   const stopp = useCallback((samtaleId?: string) => stoppI(samtaleId ?? naa.current.id), [naa, stoppI]);
   const stoppNaa = useRef(stoppI);

@@ -1,9 +1,11 @@
 // Demo page: a fake app with the bar at the bottom. `npm run demo` serves it; `?scenario=` picks the next answer.
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { AiBar, useErMobil, type AiBarHandle, type RenderData } from "../bar";
+import {
+  AiBar, KontekstTast, useErMobil, useKontekstRad, type AiBarHandle, type KontekstElement, type RenderData,
+} from "../bar";
 import "../bar/bar.css";
-import { lagSend, SCENARIOER, tolkKommando, type DemoKontekst, type Oppgave, type Scenario } from "./data";
+import { lagSend, RADER, SCENARIOER, tolkKommando, type DemoKontekst, type Oppgave, type Scenario } from "./data";
 import { Dikter, MenyKnapp, NyKnapp, Nylige, useSamtaler } from "./Mobil";
 import "./tokens.css";
 
@@ -41,6 +43,61 @@ const OppgaveVisning = ({ oppgave }: { oppgave: DemoKontekst["oppgave"] }) => (
   </section>
 );
 
+/** `?chips=3` starts with the first three rows as chips; `?chips=TSK-108,TSK-103` names them. */
+const FORSTE_VALGTE = ((chips: string) => (/^\d+$/.test(chips)
+  ? RADER.slice(0, Number(chips)).map((r) => r.id)
+  : chips.split(",").filter((id) => RADER.some((r) => r.id === id))))(
+  new URLSearchParams(location.search).get("chips") ?? "",
+);
+
+const tilChip = (r: Oppgave): KontekstElement => ({ id: r.id, label: `${r.id} ${r.navn}` });
+
+type RaderProps = {
+  rader: readonly Oppgave[];
+  valgte: readonly KontekstElement[];
+  veksle: (id: string) => void;
+};
+
+/** The app's rows. The package gives the mark, the key hint and the flash; the app binds ⌘E and owns which rows. */
+function Rader({ rader, valgte, veksle }: RaderProps) {
+  const merke = useKontekstRad(valgte);
+  const over = useRef<string | null>(null);
+  useEffect(() => {
+    const tast = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "e") return;
+      const id = over.current ?? (document.activeElement as HTMLElement | null)?.dataset.rad;
+      if (!id) return;
+      e.preventDefault();
+      veksle(id);
+    };
+    document.addEventListener("keydown", tast);
+    return () => document.removeEventListener("keydown", tast);
+  }, [veksle]);
+  return (
+    <section className="demo-view demo-rader">
+      <h2>I dag</h2>
+      <p>Hold over en rad og trykk <kbd>⌘E</kbd> for å legge den til som kontekst, eller trykk på raden.</p>
+      <div role="group" aria-label="Rader">
+        {rader.map((r) => {
+          const valgt = valgte.some((v) => v.id === r.id);
+          return (
+            <div key={r.id} className="demo-rad" role="checkbox" aria-checked={valgt} tabIndex={0} data-rad={r.id}
+              aria-keyshortcuts="Meta+E Control+E" {...merke(r.id)}
+              onPointerEnter={() => { over.current = r.id; }} onPointerLeave={() => { over.current = null; }}
+              onClick={() => veksle(r.id)}
+              onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); veksle(r.id); } }}>
+              <span className="demo-boks" aria-hidden="true">{valgt ? "✓" : ""}</span>
+              <span className="demo-rad-navn"><small>{r.id}</small>{r.navn}</span>
+              <span className="demo-rad-meta">{r.status === "Next action" ? "" : r.status}</span>
+              <KontekstTast valgt={valgt} />
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function Demo() {
   const [oppgave, settOppgave] = useState(START);
   const [scenario, settScenario] = useState(forsteScenario);
@@ -53,7 +110,16 @@ function Demo() {
   const [nylige, settNylige] = useState(false);
   const { alle, status } = samtaler;
   const venter = alle.filter((t) => status(t) === "Ferdig, ikke lest").length;
-  const kontekst: DemoKontekst = { oppgave, endre: (f) => settOppgave(f) };
+  const [rader, settRader] = useState(RADER);
+  const [valgteIder, settValgteIder] = useState<readonly string[]>(FORSTE_VALGTE);
+  const valgte = valgteIder.flatMap((id) => rader.filter((r) => r.id === id).map(tilChip));
+  const veksle = (id: string) =>
+    settValgteIder((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
+  const kontekst: DemoKontekst = {
+    oppgave, endre: (f) => settOppgave(f), rader,
+    endreRader: (ider, f) => settRader((r) => r.map((x) => (ider.includes(x.id) ? f(x) : x))),
+    gjenopprettRader: (r) => settRader([...r]),
+  };
   return (
     <div className="demo-app">
       <nav className="demo-nav" aria-label="Demo">
@@ -66,13 +132,18 @@ function Demo() {
         </select>
       </nav>
       <main className="demo-main">
-        <OppgaveVisning oppgave={oppgave} />
+        <div className="demo-scroll">
+          <OppgaveVisning oppgave={oppgave} />
+          <Rader rader={rader} valgte={valgte} veksle={veksle} />
+        </div>
         <AiBar
           mobilBredde={MOBIL_BREDDE}
           tolkKommando={tolkKommando}
           send={send}
           kontekst={kontekst}
-          kontekstChip={<span className="cw-bar-chip">{oppgave.id}</span>}
+          kontekstChip={valgte.length ? undefined : <span className="cw-bar-chip">{oppgave.id}</span>}
+          kontekstListe={valgte}
+          onFjernKontekst={(id) => settValgteIder((v) => v.filter((x) => x !== id))}
           renderData={renderData}
           ref={bar}
           traad={samtaler.traad}

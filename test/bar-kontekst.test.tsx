@@ -59,7 +59,9 @@ const brikker = () => [...vert.querySelectorAll<HTMLElement>(".cw-bar-ctx-chip")
 const synlige = () => brikker().filter((b) => !b.hidden);
 const navn = (liste: HTMLElement[]) => liste.map((b) => b.querySelector(".cw-bar-ctx-label")?.textContent);
 const fjernKnapp = (label: string) => vert.querySelector<HTMLButtonElement>(`button[aria-label="Fjern ${label}"]`);
-const mer = () => vert.querySelector<HTMLButtonElement>(".cw-bar-ctx-more");
+const merKnapp = () => vert.querySelector<HTMLButtonElement>(".cw-bar-ctx-more");
+/** The «+N» button, or null while its row is hidden (nothing is folded). */
+const mer = () => { const m = merKnapp(); return m && !m.closest("[hidden]") ? m : null; };
 const melding = () => vert.querySelector(".cw-bar-sr")?.textContent ?? "";
 
 function skriv(tekst: string) {
@@ -205,7 +207,7 @@ describe("context chips: more than fit", () => {
   const fem = ["a", "b", "c", "d", "e"].map((id) => ({ id, label: `Rad ${id.toUpperCase()}` }));
 
   it("folds the rest into «+N», which opens them", () => {
-    medBredde(250, 100);
+    medBredde(260, 100);
     tegn({ kontekstListe: fem, onFjernKontekst: vi.fn() });
     expect(navn(synlige())).toEqual(["Rad A", "Rad B"]);
     expect(mer()?.textContent).toBe("+3");
@@ -231,22 +233,23 @@ describe("context chips: more than fit", () => {
   });
 
   it("a folded chip is out of the tab order and the reading order", () => {
-    medBredde(250, 100);
+    medBredde(260, 100);
     tegn({ kontekstListe: fem, onFjernKontekst: vi.fn() });
     expect(brikker()[4]?.hidden).toBe(true);
   });
 
   it("the «+N» flashes when the chip that was added is folded", () => {
     vi.useFakeTimers();
-    medBredde(250, 100);
+    medBredde(260, 100);
     const { tegnPaNytt } = tegn({ kontekstListe: fem.slice(0, 2), onFjernKontekst: vi.fn() });
     tegnPaNytt({ kontekstListe: fem, onFjernKontekst: vi.fn() });
-    expect(mer()?.hasAttribute("data-ny")).toBe(true);
+    expect(merKnapp()?.hasAttribute("data-ny")).toBe(true);
   });
 
   it("velgSynlige: first chip always, room kept for «+N» only when something is folded", () => {
     expect(velgSynlige([100, 100, 100], 400, 40, 6)).toBe(3);
-    expect(velgSynlige([100, 100, 100], 250, 40, 6)).toBe(2);
+    expect(velgSynlige([100, 100, 100], 260, 40, 6)).toBe(2);
+    expect(velgSynlige([100, 100, 100], 250, 40, 6)).toBe(1);
     expect(velgSynlige([100, 100, 100], 100, 40, 6)).toBe(1);
     expect(velgSynlige([100], 10, 40, 6)).toBe(1);
     expect(velgSynlige([], 300, 40, 6)).toBe(0);
@@ -281,6 +284,18 @@ describe("context chips: focus after a removal", () => {
     act(() => x?.click());
     expect(document.activeElement).not.toBe(felt());
     expect(document.activeElement).toBe(vert.querySelector(".cw-bar-composer"));
+  });
+
+  it("a field that has the focus keeps it, so a keyboard stays up while a chip goes", () => {
+    act(() => rot.render(<Styrt start={[A, B]} />));
+    act(() => felt().focus());
+    const x = fjernKnapp("Rad A");
+    const ned = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    act(() => { x?.dispatchEvent(ned); });
+    expect(ned.defaultPrevented).toBe(true);
+    act(() => x?.click());
+    expect(navn(brikker())).toEqual(["Rad B"]);
+    expect(document.activeElement).toBe(felt());
   });
 
   it("Backspace keeps the focus in the field", () => {
@@ -348,11 +363,21 @@ describe("context chips: command and question", () => {
 
   it("a question without chips has no list on the turn and an empty one to send", async () => {
     const lagret: BarTraad[] = [];
-    const { send } = tegn({ onTraadEndret: (t) => lagret.push(t), traad: { turer: [] } });
+    const { send } = tegn({ kontekstListe: [], onTraadEndret: (t) => lagret.push(t), traad: { turer: [] } });
     skriv("hva haster?");
     await enter();
-    expect(send.mock.calls[0]?.[0].kontekstListe).toEqual([]);
+    expect(send.mock.calls[0]?.[0]).toEqual({ tekst: "hva haster?", historikk: [], kontekstListe: [] });
     expect(lagret.at(-1)?.turer[0]).not.toHaveProperty("kontekst");
+  });
+
+  it("an app that gives no list sees the calls it saw before: two arguments, and no field on the message", async () => {
+    const { tolk, send } = tegn();
+    skriv("hva haster?");
+    await enter();
+    expect(tolk).toHaveBeenLastCalledWith("", KONTEKST);
+    expect(tolk.mock.calls.every((c) => (c as unknown[]).length === 2)).toBe(true);
+    expect(send.mock.calls[0]?.[0]).toEqual({ tekst: "hva haster?", historikk: [] });
+    expect(send.mock.calls[0]?.[0]).not.toHaveProperty("kontekstListe");
   });
 
   it("the thread shows the chips the question had, also after the chips change", async () => {

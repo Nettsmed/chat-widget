@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { erBarHendelse, erSlutt } from "../strom";
 import { BAR_TOKENS } from "../tokens";
-import type { BarHendelse, BarUtsending, Send, TolkKommando, Tolking } from "../types";
+import type { BarHendelse, BarUtsending, KontekstElement, Send, TolkKommando, Tolking } from "../types";
 import { definerteTokens } from "./css";
 
 export { cssBrudd, definerteTokens } from "./css";
@@ -22,7 +22,7 @@ export type BarKontraktOppsett<K> = {
   kontekst: () => K;
   eksempler: {
     /** Texts and the reading each must give. Cover all four `slag` the app uses. */
-    tolk: { tekst: string; slag: Tolking["slag"] }[];
+    tolk: { tekst: string; slag: Tolking["slag"]; kontekstListe?: readonly KontekstElement[] }[];
     /** Messages for `send`. Each must stream to exactly one end event. */
     send: BarUtsending[];
   };
@@ -51,10 +51,10 @@ const slutter = (ut: unknown[]) => ut.filter((h) => erBarHendelse(h) && erSlutt(
 function tolkTester<K>(o: BarKontraktOppsett<K>): void {
   it("tolkKommando gives the expected reading, the same twice, and writes nothing", () => {
     expect(o.eksempler.tolk.length, "give at least one tolk example").toBeGreaterThan(0);
-    for (const { tekst, slag } of o.eksempler.tolk) {
+    for (const { tekst, slag, kontekstListe = [] } of o.eksempler.tolk) {
       const for1 = o.bivirkninger?.();
-      const a = o.tolkKommando(tekst, o.kontekst());
-      const b = o.tolkKommando(tekst, o.kontekst());
+      const a = o.tolkKommando(tekst, o.kontekst(), kontekstListe);
+      const b = o.tolkKommando(tekst, o.kontekst(), kontekstListe);
       expect(SLAG, `«${tekst}»: unknown slag`).toContain(a.slag);
       expect(a.slag, `«${tekst}»`).toBe(slag);
       expect(form(b), `«${tekst}»: not pure`).toEqual(form(a));

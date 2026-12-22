@@ -12,6 +12,12 @@ export type Tolking =
   | { slag: "feil"; feil: string }
   | { slag: "ai"; tekst: string; nestenKommando?: boolean };
 
+/**
+ * One context item the app has chosen (a row, a task): `id` is the app's own key, `label` what the chip says. The bar
+ * draws one chip per item and never adds or drops one by itself.
+ */
+export type KontekstElement = { id: string; label: string };
+
 /** One message in the thread, as the bar passes it back to `send`. */
 export type BarMelding = { rolle: "bruker" | "assistent"; tekst: string; id?: string };
 
@@ -29,11 +35,23 @@ export type BarHendelseType = BarHendelse["type"];
 /** The end events: after one of these the stream is over. */
 export type BarSlutt = Extract<BarHendelse, { type: "ferdig" | "feil" }>;
 
-/** Supplied by the app. Synchronous and pure: never runs `kjor`, never writes. K is the app's own context. */
-export type TolkKommando<K> = (tekst: string, kontekst: K) => Tolking;
+/**
+ * Supplied by the app. Synchronous and pure: never runs `kjor`, never writes. K is the app's own context.
+ * `kontekstListe` is the full list of chips now, a command that applies to rows applies to these. The bar passes it
+ * only when the app gave `kontekstListe` to `AiBar`; otherwise the call has two arguments, as before.
+ */
+export type TolkKommando<K> = (tekst: string, kontekst: K, kontekstListe?: readonly KontekstElement[]) => Tolking;
 
-/** What the bar sends to the app's `send`. */
-export type BarUtsending = { tekst: string; historikk: readonly BarMelding[] };
+/**
+ * What the bar sends to the app's `send`. `kontekstListe` is the chips the question was sent with, a copy of the list
+ * as it stood at Enter (a retry sends the same). Set whenever the app gave `kontekstListe` to `AiBar` (empty without
+ * chips), left out otherwise, so an app that has no chips sees the same message as before.
+ */
+export type BarUtsending = {
+  tekst: string;
+  historikk: readonly BarMelding[];
+  kontekstListe?: readonly KontekstElement[];
+};
 
 /** Supplied by the app. Must pass `signal` on so the model call stops; on abort it returns without `feil`. */
 export type Send<K> = (melding: BarUtsending, kontekst: K, signal: AbortSignal) => AsyncIterable<BarHendelse>;

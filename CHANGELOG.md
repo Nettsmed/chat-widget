@@ -4,6 +4,20 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-22
+
+All new props are optional [TSK-22702]: an app that gives none sees the same calls and the same bar as in 0.19.0. See docs/bar-contract.md § Context chips.
+
+### Added
+- Context chips: `kontekstListe` (`KontekstElement[]`: `{ id, label }`) and `onFjernKontekst(id)`. One chip per item, each with ✕ and the accessible name «Fjern {label}»; a new chip flashes once (a still mark with `prefers-reduced-motion`); chips that do not fit fold into «+N», which opens the rest; Backspace in an empty field asks for the last one to go. The app owns the list: the bar never adds or drops an item, so the chips always name what a command or a question is about. `kontekstChip` works as before.
+- The full list goes to the app: `tolkKommando(tekst, kontekst, kontekstListe)` and `send({ tekst, historikk, kontekstListe })`, both only when the app gave `kontekstListe`. The turn keeps the list (`BarTur.kontekst`), the thread shows it above the question, and a retry sends the same list.
+- For the app's own rows: `useKontekstRad(liste)` (the marks `data-cw-rad`, `data-valgt`, `data-blink`) and `KontekstTast` (the key hint, «⌘E» and «fjern» for a chosen row), both drawn by bar.css. Type `KontekstElement`, `RadMerke`.
+- `BarTekster`: `kontekstTittel`, `kontekstFjern`, `kontekstFlere`, `kontekstFaerre`, `kontekstLagtTil`, `kontekstFjernet`, `kontekstFlereLagtTil`, `kontekstFlereFjernet`, `kontekstTastFjern`.
+- `barKontrakt`: a `tolk` example can carry `kontekstListe`.
+
+### Changed
+- The field has a minimum width of 9rem: chips and tools no longer squeeze it below that.
+
 ## [0.19.0] - 2026-12-22
 
 All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile sheet and § Several conversations.

@@ -236,6 +236,7 @@ Props beyond the contract:
 | Prop | What |
 |---|---|
 | `kontekstChip?: ReactNode` | Drawn inside the field. Class `cw-bar-chip` gives the bar's chip look. |
+| `kontekstListe?: KontekstElement[]`, `onFjernKontekst?: (id) => void` | Context chips (`{ id, label }`): ✕, «+N», Backspace, flash. The app owns the list; `tolkKommando` and `send` get it whole. Rows: `useKontekstRad`, `KontekstTast`. docs/bar-contract.md § Context chips. |
 | `renderData?: (del, { tur, nestenKommando }) => ReactNode` | Draws `data` parts; without it they are not shown. With `nestenKommando` true, show the part but hold any action until the user confirms. |
 | `traad?: BarTraad`, `onTraadEndret?: (t) => void` | Controlled thread: the app owns it and its storage. `BarTraad` is plain JSON (`{ turer: BarTur[], id? }`). Without them the bar keeps its own. |
 | `tekster?: Partial<BarTekster>` | Every text the bar shows; Norwegian defaults in `STANDARD_TEKSTER`. |
@@ -246,6 +247,7 @@ Props beyond the contract:
 stopped and failed turns are left out. Helpers: `medHendelse`, `tilHistorikk`, `TOM_TRAAD`.
 
 Demo: `npm run demo` serves `demo/` (a fake app with the prototype's scenarios: `?scenario=normal|treg|feil|brudd|lang`).
+`?chips=3` (or `?chips=TSK-108,TSK-103`) starts with rows as context chips; hold over a row and press ⌘E.
 `npm run screenshots` writes light screenshots at 1440 and 390 px to `docs/screenshots/` (Playwright's Chromium, or
 the system Chrome).
 

@@ -78,6 +78,58 @@ not change what they claim.
     above the keys until the field loses the focus or the keyboard goes.
   - A window made wider with the sheet open keeps the sheet until it closes, on a computer too.
 
+## Context chips
+
+`kontekstChip` is one slot for one node. For several items (rows the user marked) the app gives a list, and the bar
+draws it:
+
+```ts
+type KontekstElement = { id: string; label: string };
+// AiBar props, both optional
+kontekstListe?: readonly KontekstElement[];
+onFjernKontekst?: (id: string) => void;
+```
+
+- **The app owns the list.** To set, add or remove chips from outside, change `kontekstListe`. The bar never adds or
+  drops an item by itself: ✕ and Backspace in an empty field only call `onFjernKontekst(id)` (the last item for
+  Backspace; not for a held key, a composition or a modifier). A chip stays until the app takes it out. Without
+  `onFjernKontekst` the chips have no ✕ and Backspace does nothing.
+- **A command and a question get the whole list.** `tolkKommando(tekst, kontekst, kontekstListe)` is called with the
+  list as its third argument, so a command that applies to rows applies to the chips, through the app's own bulk path
+  and undo. `send` gets `melding.kontekstListe`: a copy of the list as it stood at Enter. Both only when the app gave
+  `kontekstListe`; otherwise `tolkKommando` has two arguments and the message has no such field, as before 0.20.
+- **The thread shows what a question had.** The turn keeps the copy (`BarTur.kontekst`, absent without chips) and the
+  thread draws it above the question (six, then «+N» with the rest in its title). A retry sends the same list. A
+  question being answered keeps its chips whatever the app does to the list meanwhile, and a new conversation
+  (`BarTraad.id`) keeps the list: it is the app's.
+- **Layout.** The chips share the field's row on a computer (at most half of it) and have a row of their own in the
+  sheet. The field keeps at least 9rem. One row of chips shows as many as fit, in order, and at least the first (it
+  shrinks to what is left, its label ends in an ellipsis and the `title` holds the whole text); the rest fold into
+  «+N», which opens all of them wrapped above the field (a scroll after about four rows, a row and a half over a
+  keyboard) and closes again with the same button. A chip added while folded flashes the «+N».
+- **Focus and touch.** After a ✕ the focus goes to the next chip's ✕, else the one before, else the «+N», else the
+  field. If the field has the focus (a keyboard is up) it keeps it: a tap on ✕ moves nothing. After a touch with the
+  field not focused the composer takes the focus, so no keyboard comes up. The ✕ is 30px tall in the field and 36px or
+  more in the sheet; «+N» 44px.
+- **Screen readers.** The list is `role="list"` named `kontekstTittel`; each ✕ is named `kontekstFjern` with `{label}`;
+  «+N» is a button with `aria-expanded` and `aria-controls`, named `kontekstFlere` with `{n}` or `kontekstFaerre`. A
+  polite status line says what changed in the list, from the app too: «Lagt til …», «Fjernet …», «3 lagt til».
+  Nothing is said on the first render.
+- **Motion.** A new chip fades from `--primary-soft` over 1.2 s. With `prefers-reduced-motion` nothing moves: the
+  chip keeps the still mark for the same time.
+- **Rows.** The app marks its own row elements, and bar.css draws the rest, so the app adds no CSS for it:
+
+```tsx
+const rad = useKontekstRad(kontekstListe);          // from `@nettsmed/chat-widget/bar`
+<div {...rad(id)} aria-keyshortcuts="Meta+E Control+E">   {/* data-cw-rad, data-valgt, data-blink */}
+  …<KontekstTast valgt={valgt} />                   {/* «⌘E», «⌘E fjern»: on hover and focus, never on touch */}
+</div>
+```
+
+  `data-blink` is on the row for 1.2 s after it became a chip. The key is the app's: `KontekstTast` only draws text
+  (`tast` changes it) and the app binds the keydown, picks the row (the one under the pointer, else the focused one)
+  and adds or removes it in `kontekstListe`.
+
 ## Several conversations
 
 Give each thread an `id` (`BarTraad.id`) from its first render and never change it. One answer can run per
@@ -99,7 +151,7 @@ Without `id` the bar has one conversation, as before 0.17.
 
 | Export | What |
 |---|---|
-| `@nettsmed/chat-widget/bar` | Types (`Tolking`, `GrepUtfall`, `BarMelding`, `BarUtsending`, `BarHendelse`, `TolkKommando<K>`, `Send<K>`), helpers `fraUiMeldingsDeler`, `tilNdjson`, `fraNdjson`, `avgrensStrom`, `erBarHendelse`, and `BAR_TOKENS` |
+| `@nettsmed/chat-widget/bar` | Types (`Tolking`, `GrepUtfall`, `BarMelding`, `BarUtsending`, `BarHendelse`, `KontekstElement`, `TolkKommando<K>`, `Send<K>`), `useKontekstRad`, `KontekstTast`, helpers `fraUiMeldingsDeler`, `tilNdjson`, `fraNdjson`, `avgrensStrom`, `erBarHendelse`, and `BAR_TOKENS` |
 | `@nettsmed/chat-widget/bar/kontrakt-test` | `barKontrakt` and `barTokens` for the app's own vitest run (needs `vitest`) |
 | `@nettsmed/chat-widget/bar.css` | The bar's stylesheet; reads the tokens below |
 
@@ -115,9 +167,9 @@ type Tolking =
 
 type GrepUtfall = { ok: true; melding?: string; angre?: () => Promise<void> } | { ok: false; feil: string };
 type BarMelding = { rolle: "bruker" | "assistent"; tekst: string; id?: string };
-type BarUtsending = { tekst: string; historikk: readonly BarMelding[] };
+type BarUtsending = { tekst: string; historikk: readonly BarMelding[]; kontekstListe?: readonly KontekstElement[] };
 
-type TolkKommando<K> = (tekst: string, kontekst: K) => Tolking;
+type TolkKommando<K> = (tekst: string, kontekst: K, kontekstListe?: readonly KontekstElement[]) => Tolking;
 type Send<K> = (melding: BarUtsending, kontekst: K, signal: AbortSignal) => AsyncIterable<BarHendelse>;
 ```
 

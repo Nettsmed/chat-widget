@@ -1,6 +1,6 @@
 // A fake app for the demo: a small command reader (like Utsikt's Superskriv) and a `send` that plays the prototype's
 // scenarios. Nothing here is part of the package.
-import type { BarHendelse, GrepUtfall, Send, TolkKommando, Tolking } from "../bar";
+import type { BarHendelse, GrepUtfall, KontekstElement, Send, TolkKommando, Tolking } from "../bar";
 
 export type Scenario = "normal" | "treg" | "feil" | "brudd" | "lang";
 export const SCENARIOER: [Scenario, string][] = [
@@ -9,7 +9,23 @@ export const SCENARIOER: [Scenario, string][] = [
 ];
 
 export type Oppgave = { id: string; navn: string; status: string; review: string; pri: string };
-export type DemoKontekst = { oppgave: Oppgave; endre: (f: (o: Oppgave) => Oppgave) => void };
+export type DemoKontekst = {
+  oppgave: Oppgave;
+  endre: (f: (o: Oppgave) => Oppgave) => void;
+  /** The rows of the list, and what a command may do to the ones chosen as chips. */
+  rader: readonly Oppgave[];
+  endreRader: (ider: readonly string[], f: (o: Oppgave) => Oppgave) => void;
+  gjenopprettRader: (rader: readonly Oppgave[]) => void;
+};
+
+/** Made-up rows for the list. Some titles are long on purpose: the chips must cope with them. */
+export const RADER: Oppgave[] = [
+  ["TSK-101", "Oppdater prislisten"], ["TSK-102", "Ring leverandøren om leveransen"],
+  ["TSK-103", "Skriv oppsummering av kvartalsmøtet for hele avdelingen"],
+  ["TSK-104", "Book rom"], ["TSK-105", "Gå gjennom innkomne henvendelser fra uke 51"],
+  ["TSK-106", "Send tilbud"], ["TSK-107", "Rydd i delt mappe"],
+  ["TSK-108", "Planlegg årsmøtet, inkludert innkalling, saksliste, lokale og servering for alle som kommer"],
+].map(([id, navn]) => ({ id: id!, navn: navn!, status: "Next action", review: "–", pri: "Middels" }));
 
 const IDAG = new Date(2026, 11, 21);
 const DAGER = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"];
@@ -48,7 +64,8 @@ function grammatikk(ord: string[]): Grep | { feil: string } | null {
   return { deler, endre: (o) => ({ ...o, ...(status ? { status } : {}), ...(review ? { review } : {}) }) };
 }
 
-export const tolkKommando: TolkKommando<DemoKontekst> = (tekst, k): Tolking => {
+/** A command applies to the rows chosen as chips when there are any, else to the open task. */
+export const tolkKommando: TolkKommando<DemoKontekst> = (tekst, k, valgt): Tolking => {
   const t = tekst.trim();
   if (!t) return { slag: "tom" };
   if (/^(\?|\/|ai\s)/i.test(t)) return { slag: "ai", tekst: t.replace(/^(\?|\/|ai\s)\s*/i, "") };
@@ -56,6 +73,8 @@ export const tolkKommando: TolkKommando<DemoKontekst> = (tekst, k): Tolking => {
   const g = grammatikk(ord);
   if (g && "feil" in g) return { slag: "feil", feil: g.feil };
   if (!g) return { slag: "ai", tekst: t, nestenKommando: ord.length > 1 && grammatikk(ord.slice(1)) !== null };
+  const rader = valgt && valgt.length > 0 ? valgt : null;
+  if (rader) return radKommando(g, k, rader);
   return {
     slag: "grep",
     beskrivelse: `${g.deler.join(" · ")} · ${k.oppgave.id}`,
@@ -66,6 +85,21 @@ export const tolkKommando: TolkKommando<DemoKontekst> = (tekst, k): Tolking => {
     },
   };
 };
+
+/** One run over every chosen row, undone as one. */
+function radKommando(g: Grep, k: DemoKontekst, rader: readonly KontekstElement[]): Tolking {
+  const ider = rader.map((r) => r.id);
+  const n = `${ider.length} valgt`;
+  return {
+    slag: "grep",
+    beskrivelse: `${g.deler.join(" · ")} · ${n}`,
+    kjor: async (): Promise<GrepUtfall> => {
+      const for_ = k.rader;
+      k.endreRader(ider, g.endre);
+      return { ok: true, melding: `${n}: ${g.deler.join(", ")}`, angre: async () => k.gjenopprettRader(for_) };
+    },
+  };
+}
 
 const SVAR = "Neste steg er å godkjenne prototypen. Etter det gjenstår bygging i Utsikt og beslutningen om felles "
   + "kode eller felles spec. Oppgaven har **review fredag**, så det rekker du før helgen.";
@@ -101,7 +135,8 @@ export function lagSend(scenario: () => Scenario): Send<DemoKontekst> {
     forsok.set(melding.tekst, n);
     const sc = n > 1 ? "normal" : scenario();
     await vent(400, signal);
-    yield { type: "status", tekst: `Leser ${k.oppgave.id}` };
+    const rader = melding.kontekstListe?.length;
+    yield { type: "status", tekst: rader ? `Leser ${rader} rader` : `Leser ${k.oppgave.id}` };
     await vent(sc === "treg" ? 1400 : 500, signal);
     if (sc === "treg") {
       yield { type: "status", tekst: "Søker i tidligere samtaler" };

@@ -1,5 +1,5 @@
 // The thread as data: one turn per question, folded from `BarHendelse`. Pure, no React, so the app can store it.
-import type { BarHendelse, BarMelding } from "./types";
+import type { BarHendelse, BarMelding, KontekstElement } from "./types";
 
 /** Where a turn stands. `venter` until the first event, `strommer` until the end event. */
 export type BarTurTilstand = "venter" | "strommer" | "ferdig" | "stoppet" | "feil";
@@ -25,6 +25,8 @@ export type BarTur = {
   nestenKommando?: boolean;
   /** The `id` of the `ferdig` event, passed back in `historikk`. */
   svarId?: string;
+  /** The chips the question was sent with (absent without chips). The thread shows them above the question. */
+  kontekst?: readonly KontekstElement[];
 };
 
 export type BarTraad = {
@@ -39,9 +41,13 @@ export type BarTraad = {
 export const TOM_TRAAD: BarTraad = { turer: [] };
 
 /** A turn that runs until the stream says otherwise. */
-export function nyTur(id: string, sporsmal: string, nestenKommando = false): BarTur {
+export function nyTur(
+  id: string, sporsmal: string, nestenKommando = false, kontekst: readonly KontekstElement[] = [],
+): BarTur {
   const tur: BarTur = { id, sporsmal, statuser: [], tekst: "", data: [], tilstand: "venter" };
-  return nestenKommando ? { ...tur, nestenKommando } : tur;
+  return {
+    ...tur, ...(nestenKommando ? { nestenKommando } : {}), ...(kontekst.length > 0 ? { kontekst } : {}),
+  };
 }
 
 export const erAktiv = (t: BarTur) => t.tilstand === "venter" || t.tilstand === "strommer";
