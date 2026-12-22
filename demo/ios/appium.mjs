@@ -26,7 +26,8 @@ async function kall(metode, sti, kropp) {
   return value;
 }
 
-export async function startSafari({ enhet, ios, wda }) {
+/** Opens the session. `native` speaks to the device and `web` to the page in Safari. */
+async function kobleTil({ enhet, ios, wda }) {
   const { sessionId, capabilities } = await kall("POST", "/session", { capabilities: { alwaysMatch: {
     platformName: "iOS", browserName: "Safari", "appium:automationName": "XCUITest",
     "appium:deviceName": enhet, "appium:platformVersion": ios, "appium:newCommandTimeout": 600,
@@ -46,6 +47,12 @@ export async function startSafari({ enhet, ios, wda }) {
     kontekst = navn;
   };
   const native = async (metode, sti, kropp) => { await bytt(true); return kall(metode, okt + sti, kropp); };
+  const web = async (metode, sti, kropp) => { await bytt(false); return kall(metode, okt + sti, kropp); };
+  return { native, web, capabilities, slutt: () => kall("DELETE", okt) };
+}
+
+/** What XCUITest sees on the screen: elements, their frames and the keyboard. */
+function lagSkjerm(native) {
   /** Ids of the elements on the screen that match an NSPredicate. */
   const finn = async (vilkar) => (await native("POST", "/elements", { using: "-ios predicate string", value: vilkar }))
     .map((el) => Object.values(el)[0]);
@@ -72,6 +79,24 @@ export async function startSafari({ enhet, ios, wda }) {
     if (!r) throw new Error(`the keyboard has no «${navn}» key`);
     return [r.x + r.width / 2, r.y + r.height / 2];
   };
+  /** Closes the tip iOS 26 Safari shows some seconds after its first page: it covers the pill. */
+  const lukkTips = async () => {
+    const kryss = async () => (await finn('type == "XCUIElementTypeButton" AND label == "Close"'))[0];
+    if (!await til(kryss, 12_000)) return "none";
+    const borte = await til(async () => {
+      const el = await kryss();
+      if (el) await native("POST", `/element/${el}/click`, {});
+      return !el;
+    }, 60_000);
+    if (!borte) throw new DriverFeil("Safari's first-run tip did not close");
+    return "closed";
+  };
+  return { finn, ramme, tastatur, tast, lukkTips };
+}
+
+export async function startSafari(valg) {
+  const { native, web, capabilities, slutt } = await kobleTil(valg);
+  const { finn, ramme, tastatur, tast, lukkTips } = lagSkjerm(native);
   /** One finger along `punkter`: [x, y, ms since the point before]. The first is where it lands. */
   const finger = (punkter) => native("POST", "/actions", { actions: [{
     type: "pointer", id: "finger", parameters: { pointerType: "touch" }, actions: punkter.flatMap(([x, y, ms], i) => {
@@ -83,12 +108,11 @@ export async function startSafari({ enhet, ios, wda }) {
     versjon: `${capabilities.deviceName}, iOS ${capabilities.platformVersion}`,
     finger,
     trykk: (x, y) => finger([[x, y, 0], [x, y, 60]]),
-    side: async (f, ...args) => {
-      await bytt(false);
-      return kall("POST", `${okt}/execute/sync`, { script: `return (${f}).apply(null, arguments)`, args });
-    },
-    apne: async (url) => { await bytt(false); await kall("POST", `${okt}/url`, { url }); },
+    side: (f, ...args) => web("POST", "/execute/sync", { script: `return (${f}).apply(null, arguments)`, args }),
+    apne: (url) => web("POST", "/url", { url }),
     tastatur,
+    tast,
+    lukkTips,
     /** Puts a whole text in the focused field at once. iOS takes the keyboard down and up again around it. */
     settInn: async (tekst) => {
       const [felt] = await finn('type == "XCUIElementTypeTextView"');
@@ -100,29 +124,16 @@ export async function startSafari({ enhet, ios, wda }) {
       script: "mobile: dragFromToWithVelocity",
       args: [{ fromX, fromY, toX, toY, velocity: fart, pressDuration: 0, holdDuration: 0 }],
     }),
-    tast,
     /** Where the element with this accessibility label is on the screen, or null. */
     ramme: async (navn) => {
       const [el] = await finn(`label == "${navn}"`);
       return el ? ramme(el) : null;
     },
-    /** Closes the tip iOS 26 Safari shows some seconds after its first page: it covers the pill. */
-    lukkTips: async () => {
-      const kryss = async () => (await finn('type == "XCUIElementTypeButton" AND label == "Close"'))[0];
-      if (!await til(kryss, 12_000)) return "none";
-      const borte = await til(async () => {
-        const el = await kryss();
-        if (el) await native("POST", `/element/${el}/click`, {});
-        return !el;
-      }, 60_000);
-      if (!borte) throw new DriverFeil("Safari's first-run tip did not close");
-      return "closed";
-    },
     /** The screen as XCUITest sees it, to find out why a step got stuck. */
     kilde: () => native("GET", "/source"),
     /** What the device's screen shows: Safari's own bars and the keyboard included. */
     bilde: (fil) => kjor("xcrun", ["simctl", "io", capabilities.udid, "screenshot", fil]),
-    slutt: () => kall("DELETE", okt),
+    slutt,
   };
 }
 
