@@ -23,6 +23,19 @@ export function synligFra(layoutHoyde: number, vv: SynligFlate): Synlig | null {
   return { left: vv.offsetLeft, top: vv.offsetTop, width: vv.width, height: vv.height, tastatur };
 }
 
+/**
+ * iOS 27 sometimes leaves Safari's own bar above the keys out of the count, some time after the right height, and the
+ * field would follow it down behind that bar. So while someone types, a sheet that has made room for the keyboard only
+ * gives it back when the keyboard goes (`ny` is null) or the width changes. If the growth was real, the price is a
+ * strip of empty sheet above the keys.
+ */
+export function holdPlass(forrige: Synlig | null, ny: Synlig | null, skriver: boolean): Synlig | null {
+  const vokste = forrige?.tastatur && ny?.tastatur && ny.width === forrige.width && ny.height > forrige.height;
+  return skriver && vokste ? { ...ny, height: forrige.height } : ny;
+}
+
+const SKRIVEFELT = ".cw-bar-sheet :is(textarea, input)";
+
 const lik = (a: Synlig | null, b: Synlig | null) => a === b || (a !== null && b !== null
   && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height && a.tastatur === b.tastatur);
 
@@ -34,14 +47,22 @@ export function useSynlig(): Synlig | null {
     if (!vv) return;
     const les = () => {
       const ny = synligFra(Math.max(window.innerHeight, document.documentElement.clientHeight), vv);
-      settSynlig((forrige) => (lik(forrige, ny) ? forrige : ny));
+      const skriver = document.activeElement?.matches(SKRIVEFELT) ?? false;
+      settSynlig((forrige) => {
+        const neste = holdPlass(forrige, ny, skriver);
+        return lik(forrige, neste) ? forrige : neste;
+      });
     };
+    // The next field, if any, has the focus only after this event.
+    const sluttet = () => { setTimeout(les); };
     les();
     vv.addEventListener("resize", les);
     vv.addEventListener("scroll", les);
+    document.addEventListener("focusout", sluttet);
     return () => {
       vv.removeEventListener("resize", les);
       vv.removeEventListener("scroll", les);
+      document.removeEventListener("focusout", sluttet);
     };
   }, []);
   return synlig;
