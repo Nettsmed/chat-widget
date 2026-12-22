@@ -195,8 +195,10 @@ Rules for the app:
   `visPille={false}` leaves out the pill, for an app that calls `ref.apne()` from its toolbar.
 - An app with its own bar at the foot of the window passes `bunnOpptatt`: the px of the window's foot that the bar
   covers, measured by the app. The pill then stays above them, over the text with the phone's menu room when under it
-  would land on the bar. It never moves onto the marked text or the phone's Copy and Paste menu to get clear of the bar:
-  with no room for all three, it stands where it would without the bar, on the bar. Default 0: nothing changes.
+  would land on the bar. With the keyboard up, the limit is the higher of the keyboard's top and the bar's top: the bar
+  lies under the keys and takes no room from them. The pill is placed again when the value changes. It never moves onto
+  the marked text or the phone's Copy and Paste menu to get clear of the bar: with no room for all three, or none above
+  the bar at all (a bar as tall as the window), it stands where it would without the bar. Default 0: nothing changes.
 
 What the user gets: Enter accepts (or closes an explanation), a held Enter does not; Esc stops, then closes; Prøv
 igjen sends the same again. The undo line stands for 8 seconds. The card's own keys (Esc, Enter,

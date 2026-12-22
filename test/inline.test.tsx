@@ -108,6 +108,19 @@ describe("AiInline: the pill and the list", () => {
     expect($(".cw-inline-pille")).toBeNull();
   });
 
+  it("places the pill again when bunnOpptatt changes with the same marked text", () => {
+    vi.stubGlobal("innerHeight", 768);
+    const m: InlineMarkering<D> = { ...merk(), anker: () => ({ left: 40, top: 740, bottom: 760 }) };
+    const { tegn } = oppsett(undefined, { markering: m, bunnOpptatt: 0 });
+    const topp = () => Number.parseFloat($<HTMLElement>(".cw-inline-pille")?.style.top ?? "NaN");
+    const uten = topp();
+    tegn({ markering: m, bunnOpptatt: 80 });
+    expect(topp()).toBeLessThan(uten);
+    tegn({ markering: m, bunnOpptatt: 0 });
+    expect(topp()).toBe(uten);
+    vi.unstubAllGlobals();
+  });
+
   it("a press on the pill keeps the editor's selection (mousedown and touchend are cancelled)", () => {
     oppsett();
     for (const type of ["mousedown", "touchend"]) {

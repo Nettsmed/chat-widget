@@ -2,7 +2,9 @@
 // AI on marked text, for any editor: a pill, a card with the app's actions, the answer as removed and added text, and
 // an undo line. The app gives the marked text and where it stands, the stream, and the function that writes to the
 // document. The card never writes itself (docs/bar-contract.md § The inline card).
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref, type RefObject } from "react";
+import {
+  useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type RefObject,
+} from "react";
 import { useErMobil } from "../AiBar";
 import { Kort } from "./Kort";
 import { STANDARD_INLINE_TEKSTER, type InlineTekster } from "./tekster";
@@ -357,8 +359,10 @@ export function AiInline<M>(p: AiInlineProps<M>) {
   const markert = p.markering?.tekst.trim() ? p.markering : null;
   const visPille = useRo(markert && !okt && p.visPille !== false ? markert.tekst : null);
   usePlassering(rotRef, kortRef, okt?.markering.anker ?? null, plasserKort, `${okt?.nr}`);
-  // A new `markering` places the pill again: the same words can be marked another place.
-  usePlassering(rotRef, pilleRef, visPille && markert ? markert.anker : null, plasserPille(mobil || erTouch(), p.bunnOpptatt), markert);
+  // A new `markering` or a new `bunnOpptatt` places the pill again: the same words can be marked another place.
+  const pilleNaar = useMemo(() => ({}), [markert, p.bunnOpptatt]);
+  const pilleAnker = visPille && markert ? markert.anker : null;
+  usePlassering(rotRef, pilleRef, pilleAnker, plasserPille(mobil || erTouch(), p.bunnOpptatt), pilleNaar);
   useFokus(okt, mobil, kortRef, feltRef);
   useTrykkUtenfor(okt?.fase === "liste", rotRef, () => {
     trykketUtenfor.current = true;

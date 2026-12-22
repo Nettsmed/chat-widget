@@ -87,6 +87,31 @@ describe("plasserPille with an app bar at the foot (bunnOpptatt)", () => {
     expect(y).toBeGreaterThanOrEqual(rekt.bottom + 62);
   });
 
+  it("with the keyboard up, the bar (under the keys) takes no room: the limit is the higher of keys and bar", () => {
+    vi.stubGlobal("innerHeight", 714);
+    vi.stubGlobal("visualViewport", { height: 404, scale: 1 });
+    const rekt = { top: 230, bottom: 250 };
+    expect(topp(rekt, true, BAR)).toBe(topp(rekt, true, 0));
+    expect(topp(rekt, true, BAR)).toBeGreaterThan(250 + 62); // under the text and its menu, not the 118 of over it
+  });
+
+  it("with the keyboard up and the page panned, a bar under the keys still counts nothing", () => {
+    vi.stubGlobal("innerHeight", 714);
+    vi.stubGlobal("visualViewport", { height: 404, scale: 1, offsetTop: 40, pageTop: 40 });
+    const rekt = { top: 270, bottom: 290 };
+    expect(topp(rekt, true, 200)).toBe(topp(rekt, true, 0));
+  });
+
+  it("a bar as tall as the window, or taller, leaves the pill where it would be without it", () => {
+    vi.stubGlobal("innerHeight", 390);
+    for (const bar of [390, 400, 900]) {
+      for (const rekt of [{ top: 150, bottom: 170 }, { top: 300, bottom: 320 }]) {
+        expect(topp(rekt, true, bar)).toBe(topp(rekt, true, 0));
+        expect(topp(rekt, false, bar)).toBe(topp(rekt, false, 0));
+      }
+    }
+  });
+
   it("an omitted or zero bunnOpptatt leaves every placement as it was", () => {
     vi.stubGlobal("innerHeight", 714);
     vi.stubGlobal("visualViewport", { height: 404, scale: 1 });
