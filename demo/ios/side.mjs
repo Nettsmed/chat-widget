@@ -16,7 +16,7 @@ const TESTSIDE = `
   .demo-props { height: 3000px; background: repeating-linear-gradient(#f0f 0 100px, #d0d 100px 200px); }
   .demo-view { padding: 0; }
   html:not([data-indre]) .demo-app { height: auto; }
-  html:not([data-indre]) .demo-view { flex: none; overflow: visible; }
+  html:not([data-indre]) .demo-scroll { flex: none; overflow: visible; }
   .fast { position: fixed; top: 0; left: 0; right: 0; height: 24px; background: #0cf; }
 `;
 const FAST = "document.documentElement.toggleAttribute('data-indre', location.search.includes('indre'));"
@@ -49,7 +49,7 @@ export function maal() {
     vv: { left: vv.offsetLeft, top: vv.offsetTop, width: vv.width, height: vv.height, scale: vv.scale },
     layout: { width: document.documentElement.clientWidth, height: innerHeight },
     // Only one of the two can scroll. The inner one is missing until the demo has rendered.
-    scrollY: scrollY + (document.querySelector(".demo-view")?.scrollTop ?? 0),
+    scrollY: scrollY + (document.querySelector(".demo-scroll")?.scrollTop ?? 0),
     side: boks(".demo-props"),
     fast: boks(".fast"),
     pille: boks(".cw-bar-pill"),
@@ -82,7 +82,7 @@ export function noterHendelser() {
   const vv = window.visualViewport;
   const hoyde = () => { logg.hoyder = [...logg.hoyder.slice(-7), [Math.round(vv.height), Math.round(vv.offsetTop)]]; };
   for (const navn of ["resize", "scroll"]) vv.addEventListener(navn, hoyde);
-  const indre = document.querySelector(".demo-view");
+  const indre = document.querySelector(".demo-scroll");
   const rulle = () => {
     const y = Math.round(window.scrollY + indre.scrollTop);
     if (logg.rullet.at(-1) !== y) logg.rullet.push(y);
