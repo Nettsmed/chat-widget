@@ -171,6 +171,39 @@ for (const [width, height] of [[390, 844], [320, 568]]) {
   await ctx.close();
 }
 
+// Desktop: the toast covers nothing the user acts on: not the open thread (a proposal last in it with its card), not
+// the field, not the pills.
+for (const [width, height] of [[1280, 800], [1920, 1080]]) {
+  const ctx = await browser.newContext({ viewport: { width, height } });
+  const page = await ctx.newPage();
+  await page.goto(`${base}?jobber=2`, { waitUntil: "networkidle" });
+  await page.evaluate(() => {
+    const s = window.demoLager.les().samtaler.find((x) => x.id === "jobb-0");
+    const t = s.traad.turer[0];
+    window.demoLager.leggInn([{ id: "jobb-0", start: s.start, traad: { id: "jobb-0", turer: [{ ...t, tilstand: "ferdig",
+      tekst: "Her er forslaget.", data: [{ navn: "oppgaver", verdi: ["TSK-1", "TSK-2"] }] }] } }]);
+    window.demoLager.apne("jobb-0");
+  });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    const s = window.demoLager.les().samtaler.find((x) => x.id === "jobb-1");
+    window.demoLager.leggInn([{ id: "jobb-1", start: s.start, traad: { id: "jobb-1", turer: [{ ...s.traad.turer[0], tilstand: "ferdig", tekst: "Svar" }] } }]);
+  });
+  await page.locator(".cw-bar-varsel-boks").waitFor();
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    const boks = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+    const rammer = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    const toast = boks(document.querySelector(".cw-bar-varsel-boks"));
+    const mal = [".cw-bar-thread-wrap", ".demo-card", ".cw-bar-composer", ".cw-bar-statuspill"].flatMap((v) =>
+      [...document.querySelectorAll(v)].map((el) => [v, boks(el)]));
+    return { toast, dekker: mal.filter(([, b]) => rammer(toast, b)).map(([v]) => v), inne: toast[1] >= 0 };
+  });
+  krev(`${width}x${height} the desktop toast covers neither thread, proposal, field nor pills`, r.dekker.length === 0 && r.inne, r);
+  if (mappe) await page.screenshot({ path: `${mappe}/bakgrunn-toast-desktop-${width}x${height}.png` });
+  await ctx.close();
+}
+
 // Focus after a press: the pressed pill and «Åpne» go away, so the focus must go to the conversation, not to the page.
 const ender = () => {
   const s = window.demoLager.les().samtaler.find((x) => x.id === "jobb-1");
