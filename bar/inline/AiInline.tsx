@@ -139,8 +139,9 @@ function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synl
     let full = forrige;
     let ramme = 0;
     let tastatur = false;
+    const knepet = () => Math.abs(vv.scale - 1) >= 0.01;
     const endret = () => {
-      if (Math.abs(vv.scale - 1) >= 0.01) return; // a pinch
+      if (knepet()) return;
       if (vv.width !== bredde) { // turned, or a window dragged: no keyboard
         bredde = vv.width;
         full = forrige = vv.height;
@@ -154,7 +155,7 @@ function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synl
     };
     // Safari on iOS 27 can move the page while the user types, and «Send» then lies in the strip its bar takes.
     const skrevet = (e: Event) => {
-      if (full - vv.height <= 100 || !kortRef.current?.contains(e.target as Node)) return;
+      if (knepet() || full - vv.height <= 100 || !kortRef.current?.contains(e.target as Node)) return;
       tastatur = true;
       senere();
     };

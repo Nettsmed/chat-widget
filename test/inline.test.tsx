@@ -1008,6 +1008,11 @@ describe("AiInline: on a phone", () => {
     rull.mockClear();
     skriv();
     expect(rull.mock.contexts).toContain($(".cw-inline-ekstrafelt"));
+    vv.scale = 2; // a pinch shrinks what shows too, and the user placed it
+    rull.mockClear();
+    skriv();
+    expect(rull).not.toHaveBeenCalled();
+    vv.scale = 1;
     vv.height = 714; // no keyboard on the screen: nothing covers it
     act(() => { vv.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(50); });
     rull.mockClear();
