@@ -63,10 +63,16 @@ const mal = (apen = false) => {
 };
 
 const FALSK_TASTATUR = () => {
-  const vv = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1 });
+  // Read live: at the time this runs a phone's layout viewport has not got its width yet.
+  const vv = new EventTarget();
+  let hoyde = null;
+  Object.defineProperties(vv, {
+    offsetLeft: { value: 0 }, offsetTop: { value: 0 }, scale: { value: 1 },
+    width: { get: () => innerWidth }, height: { get: () => hoyde ?? innerHeight },
+  });
   Object.defineProperty(window, "visualViewport", { value: vv });
   window.tastatur = (h) => {
-    vv.height = innerHeight - h;
+    hoyde = innerHeight - h;
     vv.dispatchEvent(new Event("resize"));
   };
 };

@@ -40,7 +40,12 @@ function usePlass(rad: RefObject<HTMLUListElement | null>, noekkel: string, anta
       if (komponist.clientWidth !== sist) { sist = komponist.clientWidth; settBredde(sist); }
     });
     ro.observe(komponist);
-    return () => ro.disconnect();
+    // The sheet's layout (a phone on its side, a keyboard) changes the room of the chips without changing the
+    // composer's width: measure again when it says so.
+    const ark = komponist.closest(".cw-bar-sheet");
+    const mo = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => settBredde((b) => b + 1));
+    if (ark) mo?.observe(ark, { attributes: true, attributeFilter: ["data-lav", "data-tastatur"] });
+    return () => { ro.disconnect(); mo?.disconnect(); };
   }, [rad, antall > 0]);
   return synlige;
 }
