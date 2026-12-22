@@ -89,6 +89,19 @@ async function spor(tekst = "Hva er neste steg?") {
   await tast(felt()!, { key: "Enter" });
 }
 
+/**
+ * Animation frames the test runs itself. The thread pins itself to the bottom for a few frames after its content
+ * changes, and writes `scrollTop` while it does. A test that then gives the thread a height must let the pin end
+ * first, or the pin follows the new height and the thread is no longer at the top. Call before `oppsett`.
+ */
+function ramme() {
+  const ko: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => ko.push(f));
+  return async (antall = 4) => {
+    for (let i = 0; i < antall; i++) await act(async () => { for (const f of ko.splice(0)) f(0); });
+  };
+}
+
 /** One finger from y=100 through `punkter` ([y, ms]), then up at `slippMs`. */
 async function dra(mal: Element, punkter: [number, number][], slippMs: number, slutt = "touchend") {
   const hendelse = (type: string, y: number | null, t: number) => {
@@ -151,8 +164,10 @@ describe("drag to hide", () => {
   });
 
   it("takes a slow pull at the top before the browser does, and drops one the browser has", async () => {
+    const festFerdig = ramme();
     oppsett();
     await spor();
+    await festFerdig();
     const e = await dra(en(".cw-bar-thread")!, [[104, 50]], 60);
     expect(e!.defaultPrevented).toBe(true);
     en(".cw-bar-thread")!.style.overflowY = "auto";
@@ -174,8 +189,10 @@ describe("drag to hide", () => {
   });
 
   it("a touch taken on its first pixel that turns upwards scrolls the thread, and never the sheet", async () => {
+    const festFerdig = ramme();
     oppsett();
     await spor();
+    await festFerdig();
     const t = en(".cw-bar-thread")!;
     t.style.overflowY = "auto";
     Object.defineProperty(t, "scrollHeight", { value: 1000 });
@@ -190,8 +207,10 @@ describe("drag to hide", () => {
   });
 
   it("such a scroll goes on in the thread when an area inside it has no more", async () => {
+    const festFerdig = ramme();
     oppsett();
     await spor();
+    await festFerdig();
     const t = en(".cw-bar-thread")!;
     const indre = t.appendChild(document.createElement("div"));
     for (const [el, maks] of [[t, 900], [indre, 10]] as const) {
@@ -206,8 +225,10 @@ describe("drag to hide", () => {
   });
 
   it("leaves a tap that shakes a pixel on a button or a link in a long thread alone", async () => {
+    const festFerdig = ramme();
     oppsett();
     await spor();
+    await festFerdig();
     const t = en(".cw-bar-thread")!;
     t.style.overflowY = "auto";
     Object.defineProperty(t, "scrollHeight", { value: 1000 });
