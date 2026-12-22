@@ -279,6 +279,76 @@ describe("the keyboard", () => {
     expect([felt()!.value, signaler[0]!.aborted, send.mock.calls.length]).toEqual(["mer", false, 1]);
   });
 
+  // Measured on iOS 27.2 with the keyboard up: 411, then 511, with the last 58 px behind Safari's own bar.
+  it("does not follow a height that grows while someone types", async () => {
+    const sett = synligFlate();
+    oppsett();
+    await trykk(pille());
+    const hoyde = () => ark()!.style.height;
+    felt()!.focus();
+    await sett(411);
+    await sett(511);
+    expect(hoyde()).toContain("401px");
+    await sett(380); // taller keys: at once
+    expect(hoyde()).toContain("370px");
+    await sett(411);
+    await sett(511); // a real growth, then the false one: still no nearer the bar
+    expect(hoyde()).toContain("370px");
+    await act(async () => { felt()!.blur(); await new Promise((f) => setTimeout(f)); });
+    expect(hoyde()).toContain("501px"); // nobody types: as the browser says
+    felt()!.focus();
+    await sett(411);
+    await sett(800);
+    expect(hoyde()).toBe(""); // the keyboard is gone
+  });
+
+  // Measured on iOS 27.2 when the phone turns back to portrait: 240, then 411.
+  it("does not hold on to the passing height of a phone that turns", async () => {
+    const sett = synligFlate();
+    oppsett();
+    await trykk(pille());
+    felt()!.focus();
+    await sett(240);
+    await sett(411);
+    expect(ark()!.style.height).toContain("401px");
+  });
+
+  it("lets go when a turn comes in steps, each no larger than Safari's bar", async () => {
+    const sett = synligFlate();
+    oppsett();
+    await trykk(pille());
+    felt()!.focus();
+    await sett(240);
+    await sett(330);
+    expect(ark()!.style.height).toContain("230px");
+    await sett(411);
+    expect(ark()!.style.height).toContain("401px");
+  });
+
+  it("follows a new width while someone types", async () => {
+    const sett = synligFlate();
+    oppsett();
+    await trykk(pille());
+    felt()!.focus();
+    await sett(300);
+    Object.assign(window.visualViewport!, { width: 844 });
+    await sett(411);
+    expect(ark()!.style.height).toContain("401px");
+  });
+
+  it("the head gives way only when the keyboard leaves no room for it", async () => {
+    const sett = synligFlate();
+    oppsett();
+    await trykk(pille());
+    const lav = () => ark()!.dataset.lav;
+    await sett(411);
+    expect(lav()).toBeUndefined();
+    await sett(142); // measured on iOS 26.5, on its side
+    expect(lav()).toBe("true");
+    await sett(800);
+    expect(lav()).toBeUndefined();
+  });
+
   /** A thread 1000 px long in a window the test sizes; `endre` is the browser reporting the new size. */
   function maalbarTraad() {
     let endre: () => void = () => {};
@@ -349,6 +419,54 @@ describe("the keyboard", () => {
     await sett(200);
     expect(t.scrollTop).toBe(300);
     expect(en(".cw-bar-jump")?.textContent).toBe("Nytt svar");
+  });
+});
+
+describe("a phone that turns", () => {
+  /** A window the test makes wide or narrow. */
+  function bredde() {
+    const lyttere = new Set<() => void>();
+    let smal = true;
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      get matches() { return query.includes("reduced-motion") || smal; }, media: query,
+      addEventListener: (_: string, f: () => void) => lyttere.add(f),
+      removeEventListener: (_: string, f: () => void) => lyttere.delete(f),
+    }));
+    return (ny: "smal" | "bred") => act(async () => { smal = ny === "smal"; lyttere.forEach((f) => f()); });
+  }
+  const form = () => en(".cw-bar")!.dataset.flate;
+
+  it("keeps the open sheet, its field, the focus and the text, and tells the app nothing", async () => {
+    const snu = bredde();
+    const onApenEndret = vi.fn();
+    const { slutt } = oppsett({ onApenEndret });
+    await spor();
+    skriv("mer");
+    const for_ = felt();
+    for (const vei of ["bred", "smal"] as const) {
+      await snu(vei);
+      expect([ark() !== null, felt() === for_, document.activeElement === for_, felt()!.value, form()])
+        .toEqual([true, true, true, "mer", "mobil"]);
+    }
+    await slutt[0]!({ type: "ferdig" });
+    expect(onApenEndret.mock.calls).toEqual([[true]]);
+    await trykk(en(".cw-bar-sheet-head [aria-label='Lukk']"));
+    expect([ark(), document.activeElement === pille(), form()]).toEqual([null, true, "mobil"]);
+  });
+
+  it("takes the desktop form when the sheet closes on its side, without raising the keyboard", async () => {
+    const snu = bredde();
+    const onApenEndret = vi.fn();
+    oppsett({ onApenEndret });
+    await spor();
+    skriv("mer");
+    await snu("bred");
+    await trykk(en(".cw-bar-sheet-head [aria-label='Lukk']"));
+    expect([ark(), pille(), form(), felt()!.value]).toEqual([null, null, "desktop", "mer"]);
+    expect(document.activeElement).toBe(en(".cw-bar"));
+    expect(onApenEndret.mock.calls).toEqual([[true], [false]]);
+    await snu("smal");
+    expect([ark(), pille() !== null, form()]).toEqual([null, true, "mobil"]);
   });
 });
 

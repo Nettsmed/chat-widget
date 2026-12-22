@@ -237,12 +237,12 @@ export function AiBar<K>(props: AiBarProps<K>) {
     tolkKommando: props.tolkKommando, kontekst: props.kontekst, samtale, tekster, onTekstEndret: props.onTekstEndret,
   });
   const bredde = props.mobilBredde ?? 760;
-  const mobil = useErMobil(bredde);
+  const smal = useErMobil(bredde);
   const hydrert = useErHydrert();
   const refs = useRefs();
   const snarveier = props.snarveier ?? true;
-  const flate = useApen({ mobil, refs, snarveier, onApenEndret: props.onApenEndret });
-  const { apen, apne } = flate;
+  const flate = useApen({ smal, refs, snarveier, onApenEndret: props.onApenEndret });
+  const { mobil, apen, apne } = flate;
   const { sett, stopp, jobber, traad: { id, turer } } = samtale;
   useHandtak(props.ref, felt, flate, stopp);
   useLayoutEffect(() => { if (apen) sett(id); }, [apen, id, jobber, sett]);

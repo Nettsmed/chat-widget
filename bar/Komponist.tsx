@@ -66,10 +66,16 @@ const MAKS_HOYDE = 140;
 
 export function Komponist(p: Props) {
   useLayoutEffect(() => {
-    const el = p.feltRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(MAKS_HOYDE, el.scrollHeight)}px`;
+    const tilpass = () => {
+      const el = p.feltRef.current;
+      if (!el) return;
+      el.style.height = "auto";
+      el.style.height = `${Math.min(MAKS_HOYDE, el.scrollHeight)}px`;
+    };
+    tilpass();
+    // A new width breaks the text's lines anew.
+    window.addEventListener("resize", tilpass);
+    return () => window.removeEventListener("resize", tilpass);
   }, [p.tekst, p.feltRef]);
   const tom = !p.tekst.trim();
   return (
