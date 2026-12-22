@@ -25,12 +25,28 @@ jobs:
         if: github.event_name == 'pull_request'
         run: npm publish --dry-run
 
+  probes:
+    # The bar in a real browser. The tests in `check` run in jsdom, which has no layout: a scrollbar, a jump or a
+    # button outside the screen passes there.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run probes
+
   publish:
     # Merging a version bump to main publishes it to npm (trusted publishing, OIDC,
     # no token) and creates the matching tag. A tag pushed with GITHUB_TOKEN does not
     # trigger workflows, so this tag does not re-run CI, tag-guard or publish.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: check
+    needs: [check, probes]
     runs-on: ubuntu-latest
     environment: npm-publish
     permissions:

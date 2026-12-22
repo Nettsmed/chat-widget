@@ -23,7 +23,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "demo": "vite demo --host 127.0.0.1 --port 5181",
-    "screenshots": "node demo/screenshots.mjs"
+    "screenshots": "node demo/screenshots.mjs",
+    "probes": "node demo/probes.mjs"
   },
   "exports": {
     ".": {
