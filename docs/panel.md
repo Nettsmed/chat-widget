@@ -30,7 +30,8 @@ export const Assistent = () => (
 ```
 
 The route is `createChatHandler` ([README](../README.md)). A public route needs its caps: set `maxOutputTokens`,
-`visitorCap` and `spendCap` (README § Caps on use and cost).
+`visitorCap` and `spendCap` (README § Caps on use and cost). A visitor who meets one sees the panel's own `feil`, in the
+site's language: the handler's `errorMessage` is never shown here.
 
 | Prop | What |
 |---|---|
@@ -38,11 +39,11 @@ The route is `createChatHandler` ([README](../README.md)). A public route needs 
 | `tekster` | Every text, all required. `PANEL_NORSK` and `PANEL_ENGELSK` hold the ones that are the same on every site; a new language writes them all, and TypeScript says what is missing |
 | `sprak` | The language of the texts (BCP 47), set as `lang` so a screen reader says them right |
 | `startforslag` | Questions to start with. A press asks at once |
-| `lagring` | The key the conversation is kept under in this tab, one per language. `false`: kept nowhere |
-| `mobilBredde` | Below this width (px, 640) it is a sheet. A phone on its side always gets the sheet |
-| `maksTegn` | The most characters in a question (2,000; never over the server's 4,000) |
+| `lagring` | The key the conversation is kept under in this tab, one per language, and one per panel if a page has two. A new key is a new conversation. `false`: kept nowhere |
+| `mobilBredde` | Below this width (px, 640) it opens as a sheet, and so it does on a phone on its side. What is open stays what it is when the window changes |
+| `maksTegn` | The most characters in a question (2,000; never over `kobling.grenser`, or the server's 4,000) |
 | `renderTekst`, `renderData` | Draw an answer or its `data` parts with the site's own components |
-| `onHendelse` | `apnet`, `spurt`, `svart`, `feilet`, for the site's statistics. Never what was written |
+| `onHendelse` | `apnet`, `spurt` (also a question asked again), `svart`, `feilet`, for the site's statistics. Never what was written |
 
 ## Tokens
 
@@ -52,13 +53,16 @@ the button: check that the pair has a contrast of at least 4.5.
 
 ## What it promises
 
-- **What is kept, and where.** The conversation is in `sessionStorage`: it follows the visitor from page to page in the
-  tab and is gone when the tab closes. The site sends the page's address without its query and hash. Whatever the server
-  logs is the site's to tell its visitors.
+- **What is kept, and where.** The 20 newest questions and their answers are in `sessionStorage`: they follow the visitor
+  from page to page in the tab and go when it closes (a browser can bring them back with a tab it reopens or copies).
+  A visitor who asks nothing leaves nothing.
+- **What is sent.** The conversation, a random id for it, and the page's address and title. Never the address's query or
+  hash, which can hold a booking code, not even as the referrer. What the server logs is the site's to tell its visitors.
 - **Closing is not stopping.** An answer goes on when the panel closes, and the button says when it is ready. Only Stopp,
   «new conversation» and a new page end it. An answer the new page cut off keeps its text and can be asked again.
 - **A cut answer never looks whole.** A lost connection, an error and the model's length limit each say so.
 - **Focus.** On a computer the field takes it when the panel opens; on a phone the sheet does, so no keyboard covers the
-  greeting. Esc and ✕ give it back to the button. On a computer the page beside the panel can still be used.
-- **Links.** To the site itself they stay in the tab; others open a new one. An image in an answer is shown as a link and
-  never loads on its own.
+  greeting. Esc and ✕ give it back to the button. On a computer the page beside the panel can still be used,
+  and Esc in the site's own field or dialog is the site's.
+- **Links.** To the site itself they stay in the tab; others open a new one. A phone number (`tel:`) and an e-mail address
+  can be pressed. An image in an answer is shown as a link and never loads on its own.

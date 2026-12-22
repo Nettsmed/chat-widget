@@ -19,7 +19,16 @@ on `./bar`.
 
 ### Changed
 - The guard that brings a lost focus back into the bar is a shared part (`klosser/useFokusvakt.ts`).
+- `sendFraRute` tells every error in the format's words. A spent cap, an error halfway and an answer cut before its first
+  word showed the server's `errorMessage`, in the server's one language, and a spent cap looked like a finished answer. It
+  also no longer sends the page's query as the referrer.
+- What the status region said of one conversation is gone when another is shown, or when the thread was hidden.
 - `@libsql/client` 0.18 is accepted beside 0.17: npm refused to install the package in an app that had moved on.
+
+### Fixed
+- `MessageText`: a phone number (`tel:`) can be pressed and stays in the tab. The address was dropped, and the link opened
+  the page again. A link whose address is not allowed is now only its text.
+- `MessageText` has `imageLabel` for the word «Bilde», which stood in Norwegian on every site.
 
 ## [0.26.0] - 2026-12-23
 

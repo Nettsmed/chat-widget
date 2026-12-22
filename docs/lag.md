@@ -48,7 +48,10 @@ const send = sendFraRute({
 
 - An answer is whole only when the server says so. A lost connection, an error, the model's length limit, a filter and a
   model that still had tools to run all end in `feil` with the text so far kept. So does an answer without a word.
-- Nothing the server writes on a failed request is shown, and a tool's own name never is: give `verktoyStatus` a text.
+- Nothing the server writes about an error is shown: not on a failed request, not halfway, and not `errorMessage`, which
+  the handler sends as an answer when a cap is spent. The texts are the format's, so they are in the right language. A
+  tool's own name is never shown either: give `verktoyStatus` a text.
+- The page's query is not sent as the referrer.
 - A long conversation is trimmed to what the server takes (`STANDARD_GRENSER`: 30 messages, 4,000 characters each,
   16,000 in all).
 

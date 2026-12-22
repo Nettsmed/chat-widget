@@ -25,7 +25,9 @@ the contract changed first.
 - Styles use only the tokens in `BAR_TOKENS`: no literal colours, fonts or radii, no fallback in `var()`, no token
   defined in `bar.css` or `panel.css` (`test/bar-design.test.ts`, `test/panel-design.test.ts`).
 - The panel is for visitors: it tells the site what happened and never what was written, keeps a conversation in the tab
-  only, and never sends the page's query or hash (`test/panel.test.tsx`).
+  only, leaves nothing for a visitor who asked nothing, and never sends the page's query or hash, not as a referrer
+  either (`test/panel.test.tsx`, `test/send-fra-rute.test.ts`).
+- `sendFraRute` shows no text of the server's about an error: the format's are in the visitor's language.
 - The thread is not a live region (the answer would be read again on every chunk); the status region says the status
   and the finished answer once.
 - Behind the bar's open sheet the inline card takes no focus, moves no page and does not open on ⌘J. One page lock
