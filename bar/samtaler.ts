@@ -1,10 +1,10 @@
 // Conversations that run in the background (docs/bar-contract.md § Background conversations): a store above the bar, so
 // hiding or unmounting the bar never stops a job. Pure, no React.
 import { kortTittel } from "./jobber";
-import { avgjorTur, type Foer, type Inn } from "./holdmerke";
+import { avgjorTur, likeData, type Foer, type Inn } from "./holdmerke";
 import { lagAvbrudd, lesStrom, type Utsendingsid } from "./kjor";
 import { STANDARD_TEKSTER } from "./tekster";
-import { erAktiv, medTur, nyTur, stoppet, type BarTraad, type BarTur } from "./traad";
+import { erAktiv, medTur, nyTur, stoppet, type BarDataDel, type BarTraad, type BarTur } from "./traad";
 import type { KontekstElement, Send } from "./types";
 
 export type SamtaleStatus = "kjorer" | "ferdig" | "feil" | "stoppet";
@@ -88,18 +88,22 @@ const foerAv = (l: BarTur | undefined): Foer => {
   if (!l) return "ingen";
   if (erAktiv(l)) return "aktiv";
   if (l.tilstand === "stoppet") return "stoppet";
-  return l.ferdigUtenSyn ? "ferdigMedMerke" : "ferdigUtenMerke";
+  if (l.ferdigUtenSyn) return "ferdigMedMerke";
+  return l.tilstand === "feil" ? "feil" : "ferdigUtenMerke";
 };
-const innAv = (t: BarTur): Inn => (erAktiv(t) ? "aktiv" : t.tilstand === "stoppet" ? "stoppet" : "ferdig");
+const innAv = (t: BarTur): Inn => {
+  if (erAktiv(t)) return "aktiv";
+  return t.tilstand === "stoppet" || t.tilstand === "feil" ? t.tilstand : "ferdig";
+};
 
 /** One incoming turn against ours: `avgjorTur` decides state and mark; a mark on either copy is kept. */
 function flettTur(t: BarTur, l: BarTur | undefined, paaSkjerm: boolean, lest: boolean | undefined): BarTur {
-  const a = avgjorTur(foerAv(l), innAv(t), paaSkjerm, lest);
+  const a = avgjorTur(foerAv(l), innAv(t), paaSkjerm, lest, likeData(t.data, l?.data ?? []));
   let tur: BarTur = t;
   if (a.bruk === "lokal" && l) tur = l;
   if (a.bruk === "lokalTilstand" && l) {
     const { feil: _f, kanProvesIgjen: _k, ...rest } = t;
-    tur = { ...rest, tilstand: l.tilstand };
+    tur = { ...rest, tilstand: l.tilstand, data: l.data };
   }
   const nesten = l?.nestenKommando === true || t.nestenKommando === true;
   const merke = a.merke || l?.ferdigUtenSyn === true || t.ferdigUtenSyn === true;
@@ -289,11 +293,12 @@ const TILSTAND = { running: "strommer", done: "ferdig", failed: "feil", stopped:
 export function jobbTilSamtale(
   j: {
     id: string; tittel?: string; sporsmal: string; turId: string; status: JobbStatus; tekst?: string; feil?: string;
-    start: number; lest?: boolean; nestenKommando?: boolean;
+    start: number; lest?: boolean; nestenKommando?: boolean; data?: readonly BarDataDel[];
   },
 ): SamtaleInn {
   const tur: BarTur = {
-    id: j.turId, sporsmal: j.sporsmal, statuser: [], tekst: j.tekst ?? "", data: [], tilstand: TILSTAND[j.status],
+    id: j.turId, sporsmal: j.sporsmal, statuser: [], tekst: j.tekst ?? "", data: j.data ?? [],
+    tilstand: TILSTAND[j.status],
     ...(j.nestenKommando ? { nestenKommando: true } : {}),
     ...(j.status === "failed" ? { feil: j.feil ?? STANDARD_TEKSTER.feilUtenSlutt, kanProvesIgjen: true } : {}),
   };

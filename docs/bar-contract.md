@@ -250,12 +250,18 @@ and `settSynlig` itself; the app does the rest:
 - **On screen** means: shown conversation, with the thread (desktop) or the sheet (mobile) open, in a mounted bar.
 - **Not read, and the hold mark.** Two things. `lest: false` is the badge: a turn that ends as `ferdig` or `feil` while its
   conversation is not on screen sets it, and it goes when the conversation is on screen (`onLest(id)`). `BarTur.ferdigUtenSyn`
-  is the hold mark, decided by one rule that fails closed (`avgjorTur`, bar/holdmerke.ts): **an ended turn may act without a
-  press only when this store itself saw it end while its conversation was on screen, or the app said `lest: true`
-  explicitly on that hand-in. In every other case it gets `ferdigUtenSyn`.** So an ended turn handed in for the first time
-  is held whatever `lest` says, unless `lest` is `true` (a job that ended after a reload, a late poll, another tab); one
-  that ended on screen is never marked by a later hand-in, with `lest` false or not given. A turn the user stopped stays
-  stopped: a later `done` or `failed` copy brings its text but not its state, and no mark.
+  is the hold mark, decided by one rule that fails closed and asks about the content, not the turn (`avgjorTur`,
+  bar/holdmerke.ts): **an action part (a `data` part) may act without a press only if it was in the answer this store showed
+  on screen when the turn ended, or the app said `lest: true` explicitly on that hand-in. In every other case the turn gets
+  `ferdigUtenSyn`.** So:
+  - an ended turn handed in for the first time is held unless `lest` is `true`;
+  - a turn that failed on screen and later comes back finished (a lost connection, then a poll) is decided like a turn
+    that ends now: held unless the conversation is on screen as the copy arrives, or `lest` is `true`;
+  - a turn we saw end on screen stays unmarked only while the copy's `data` parts are the same as ours (by value, in
+    order; a part that cannot be compared counts as different). Other or more parts, while not on screen, hold it;
+  - a turn the user stopped stays stopped: a later `done` or `failed` copy brings its text but neither its state nor its
+    `data` parts, so no new action comes in.
+  A late event of a stream that was stopped or failed changes nothing: an ended turn takes no more events.
 - **The hold marks are never taken off.** `ferdigUtenSyn` is set by the package (and by an app that hands back a turn
   carrying it); `nestenKommando` is set by the reading that sent the turn (`jobbTilSamtale` takes it). Opening, reading,
   an explicit `lest: true` on a later hand-in, an older copy or a copy in any state keeps them; when two copies of one
