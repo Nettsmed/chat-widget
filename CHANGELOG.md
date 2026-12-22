@@ -4,6 +4,14 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-22
+
+### Fixed
+- The field no longer shows a scrollbar beside text that fits. A line is 22.4px and the measured height a whole number,
+  so at some zoom levels one line was a fraction taller than its field, and a computer with classic scrollbars (a Mac
+  with a mouse, Windows) drew one. It scrolls only when the text is taller than the highest field.
+  `demo/felt-probe.mjs` measures it at ten zoom levels.
+
 ## [0.21.0] - 2026-12-22
 
 Review findings of the context chips and the inline card [TSK-22702]. What `send` gets for the last turn is unchanged,
