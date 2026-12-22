@@ -29,19 +29,24 @@ function sideRuller(): HTMLElement {
 }
 
 /**
- * iOS scrolls the page to the caret when the keyboard comes up again, whatever `overflow` says: put it back. After a
- * new path (the app navigated) or width (the phone was turned) the page moves freely, since a router may scroll late or
- * in steps. The next touch holds it again: the keyboard comes after one. A new query or hash is the same page, as an
- * app writes its filters there.
+ * iOS scrolls the page to the caret when the keyboard comes up again, whatever `overflow` says: put it back. A phone
+ * that turns has one place for each width: iOS moves the page as it turns, and moves it as far the other way when it
+ * turns back. After a new path (the app navigated) the page moves freely, since a router may scroll late or in steps,
+ * and the next touch holds it again: the keyboard comes after one. A new query or hash is the same page, as an app
+ * writes its filters there.
  */
 function holdPlass(): () => void {
-  const side = () => `${document.documentElement.clientWidth} ${location.pathname}`;
-  let [forrige, fri, x, y] = [side(), false, window.scrollX, window.scrollY];
+  const plasser = new Map<number, [x: number, y: number]>();
+  let [sti, fri] = [location.pathname, false];
   const hold = () => {
-    if (side() !== forrige) [forrige, fri] = [side(), true];
-    if (fri) [x, y] = [window.scrollX, window.scrollY];
-    else if (window.scrollX !== x || window.scrollY !== y) window.scrollTo({ left: x, top: y, behavior: "instant" });
+    if (location.pathname !== sti) [sti, fri] = [location.pathname, true];
+    if (fri) plasser.clear();
+    const bredde = document.documentElement.clientWidth;
+    const [left, top] = plasser.get(bredde) ?? [window.scrollX, window.scrollY];
+    plasser.set(bredde, [left, top]);
+    if (window.scrollX !== left || window.scrollY !== top) window.scrollTo({ left, top, behavior: "instant" });
   };
+  hold();
   const beror = () => { hold(); fri = false; };
   window.addEventListener("scroll", hold);
   window.addEventListener("resize", hold);

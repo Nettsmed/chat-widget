@@ -30,6 +30,13 @@ export function synligFra(layoutHoyde: number, vv: SynligFlate): Synlig | null {
 const SAFARIS_BAR_MAKS_PX = 120;
 
 /**
+ * Most (px) the sheet stays short of the reported height in all, should a turn come in steps no larger than that bar.
+ * Measured on iOS 26.5 and 27.2: from the emoji keyboard to letters and then that error is up to 187 (87 + 100), and
+ * the phone turned to portrait is at least 263 (iPhone SE, 55 to 318; iPhone 17, 122 to 411).
+ */
+const HOLD_MAKS_PX = 220;
+
+/**
  * iOS 27 sometimes leaves Safari's own bar out of the count, some time after the right height, and the field would
  * follow it down behind that bar. So while someone types, a sheet that has made room for the keyboard keeps to it when
  * the height grows by no more than that bar; `vekst` is counted from the height reported before. If the growth was
@@ -38,7 +45,8 @@ const SAFARIS_BAR_MAKS_PX = 120;
  */
 function holdHoyde(forrige: Synlig | null, ny: Synlig | null, skriver: boolean, vekst: number): Synlig | null {
   const vokste = forrige?.tastatur && ny?.tastatur && ny.width === forrige.width && ny.height > forrige.height;
-  return skriver && vokste && vekst <= SAFARIS_BAR_MAKS_PX ? { ...ny, height: forrige.height } : ny;
+  const hold = vokste && vekst <= SAFARIS_BAR_MAKS_PX && ny.height - forrige.height <= HOLD_MAKS_PX;
+  return skriver && hold ? { ...ny, height: forrige.height } : ny;
 }
 
 const FELT_I_ARKET = ".cw-bar-sheet :is(textarea, input)";

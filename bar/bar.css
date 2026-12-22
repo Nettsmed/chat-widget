@@ -566,6 +566,8 @@
   border-bottom: 0;
   border-top-left-radius: var(--radius-block);
   border-top-right-radius: var(--radius-block);
+  /* A phone on its side: its camera covers one end. */
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   box-shadow: var(--shadow-raised);
   animation: cw-bar-opp 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -753,6 +755,36 @@
 
 .cw-bar-sheet-foot .cw-bar-input {
   padding: 8px 10px 10px;
+}
+
+/*
+ * A phone on its side leaves 110 to 146px over the keyboard: room for the field and Send, and little else. With
+ * Safari's address bar out it is down to 46px, and then the field keeps its bottom edge in view.
+ */
+.cw-bar-sheet[data-lav] {
+  justify-content: flex-end;
+}
+
+/* Not while the head has the focus: a field of the app's there would go away as its keyboard comes up. */
+.cw-bar-sheet[data-lav] :is(.cw-bar-grab, .cw-bar-sheet-head:not(:focus-within)) {
+  display: none;
+}
+
+.cw-bar-sheet[data-lav] .cw-bar-input {
+  padding: 4px 10px;
+}
+
+.cw-bar-sheet[data-lav] .cw-bar-composer {
+  flex-wrap: nowrap;
+}
+
+.cw-bar-sheet[data-lav] .cw-bar-chip-slot {
+  flex: none;
+  max-width: 30%;
+}
+
+.cw-bar-sheet[data-lav] .cw-bar-field {
+  max-height: 60px;
 }
 
 @keyframes cw-bar-puls {

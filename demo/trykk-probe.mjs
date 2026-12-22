@@ -18,7 +18,8 @@ const krev = (navn, ok, verdi) => {
 };
 const vent = (ms) => page.waitForTimeout(ms);
 const beror = async (punkter) => {
-  const send = (type, p) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
+  const send = (type, p) => cdp.send("Input.dispatchTouchEvent",
+    { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
   await send("touchStart", punkter[0]);
   for (const p of punkter.slice(1)) {
     await send("touchMove", p);

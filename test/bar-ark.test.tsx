@@ -107,6 +107,17 @@ async function dra(mal: Element, punkter: [number, number][], slippMs: number, s
   return siste;
 }
 
+/** Every `ResizeObserver` made after this call. Returns the browser telling them all of a new size. */
+function observatorer() {
+  const alle = new Set<() => void>();
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(private f: () => void) {}
+    observe() { alle.add(this.f); }
+    disconnect() { alle.delete(this.f); }
+  });
+  return () => alle.forEach((f) => f());
+}
+
 describe("drag to hide", () => {
   it.each([".cw-bar-grab", ".cw-bar-sheet-head b", ".cw-bar-sheet-body"])("96 px down from %s hides", async (fra) => {
     const onApenEndret = vi.fn();
@@ -370,6 +381,29 @@ describe("the keyboard", () => {
     expect(ark()!.style.height).toContain("401px");
   });
 
+  it("lets go when a turn comes in steps, each no larger than Safari's bar", async () => {
+    const sett = synligFlate();
+    oppsett();
+    await trykk(pille());
+    felt()!.focus();
+    await sett(122);
+    await sett(222);
+    await sett(322);
+    expect(ark()!.style.height).toContain("112px");
+    await sett(411);
+    expect(ark()!.style.height).toContain("401px");
+  });
+
+  // Measured on iOS 27.2: 324 with the emoji keyboard, 411 with letters. The false growth on top makes 187.
+  it("keeps the field above Safari's bar when the false height follows the emoji keyboard", async () => {
+    const sett = synligFlate();
+    oppsett();
+    await trykk(pille());
+    felt()!.focus();
+    for (const hoyde of [411, 324, 411, 511]) await sett(hoyde);
+    expect(ark()!.style.height).toContain("314px");
+  });
+
   it("follows a new width while someone types", async () => {
     const sett = synligFlate();
     oppsett();
@@ -381,14 +415,29 @@ describe("the keyboard", () => {
     expect(ark()!.style.height).toContain("401px");
   });
 
+  it("the head gives way only when the keyboard leaves no room for it", async () => {
+    const sett = synligFlate();
+    oppsett();
+    await trykk(pille());
+    const lav = () => ark()!.dataset.lav;
+    await sett(411);
+    expect(lav()).toBeUndefined();
+    await sett(220);
+    expect(lav()).toBeUndefined();
+    await sett(219);
+    expect(lav()).toBe("true");
+    await sett(142); // measured on iOS 26.5, on its side
+    expect(lav()).toBe("true");
+    await sett(800);
+    expect(lav()).toBeUndefined();
+    Object.assign(window.visualViewport!, { scale: 4 }); // zoomed in, no keyboard
+    await sett(200);
+    expect(lav()).toBeUndefined();
+  });
+
   /** A thread 1000 px long in a window the test sizes; `endre` is the browser reporting the new size. */
   function maalbarTraad() {
-    let endre: () => void = () => {};
-    vi.stubGlobal("ResizeObserver", class {
-      constructor(f: () => void) { endre = f; }
-      observe() {}
-      disconnect() {}
-    });
+    const endre = observatorer();
     let hoyde = 500;
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => hoyde);
     vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(1000);
@@ -454,10 +503,10 @@ describe("the keyboard", () => {
   });
 });
 
-describe("a phone turned while typing", () => {
+describe("a phone that turns", () => {
   /** A width the test changes: true is the phone's layout, false the desktop bar. */
-  function skjerm(mobil: boolean) {
-    let naa = mobil;
+  function skjerm(smal: boolean) {
+    let naa = smal;
     const lyttere = new Set<() => void>();
     vi.stubGlobal("matchMedia", (media: string) => ({
       get matches() { return media.includes("reduced-motion") || naa; }, media,
@@ -466,29 +515,88 @@ describe("a phone turned while typing", () => {
     }));
     return (ny: boolean) => act(async () => { naa = ny; lyttere.forEach((f) => f()); });
   }
-  const flate = () => en(".cw-bar")!.dataset.flate;
+  const form = () => en(".cw-bar")!.dataset.flate;
+  const strommer = () => en('.cw-bar-message[data-tilstand="strommer"]')?.textContent ?? "";
+  const lukkArk = () => trykk(en(".cw-bar-sheet-head [aria-label='Lukk']"));
 
-  it.each([[true, "sheet to bar and back"], [false, "bar to sheet and back"]])("%s: %s", async (mobilForst) => {
-    const snu = skjerm(mobilForst);
-    const { send, signaler, slutt } = oppsett();
-    const apne = async () => { if (flate() === "mobil" && !ark()) await trykk(pille()); };
-    await apne();
+  it("keeps the open sheet, its field, the focus, the text and the running answer, and tells the app nothing",
+    async () => {
+      const snu = skjerm(true);
+      const onApenEndret = vi.fn();
+      const { send, signaler, slutt } = oppsett({ onApenEndret });
+      await spor();
+      skriv("halvskrevet");
+      felt()!.focus();
+      const [arket, feltet] = [ark(), felt()];
+      for (const smal of [false, true, false]) {
+        await snu(smal);
+        expect([ark() === arket, felt() === feltet, document.activeElement === feltet, felt()!.value, form()])
+          .toEqual([true, true, true, "halvskrevet", "mobil"]);
+        expect(strommer()).toContain("Halvt");
+        expect(en('[data-stopp="true"]')).not.toBeNull();
+      }
+      expect(signaler[0]!.aborted).toBe(false);
+      await slutt[0]!({ type: "ferdig" });
+      expect(en('.cw-bar-message[data-tilstand="ferdig"]')?.textContent).toContain("Halvt");
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(onApenEndret.mock.calls).toEqual([[true]]);
+      await snu(true);
+      await lukkArk();
+      expect([ark(), document.activeElement === pille(), form()]).toEqual([null, true, "mobil"]);
+    });
+
+  it("takes the desktop form when the sheet closes on its side, without raising the keyboard", async () => {
+    const snu = skjerm(true);
+    const onApenEndret = vi.fn();
+    const { ref, signaler } = oppsett({ onApenEndret });
+    await spor();
+    skriv("halvskrevet");
+    felt()!.focus();
+    await snu(false);
+    await lukkArk();
+    expect([ark(), pille(), form(), felt()!.value]).toEqual([null, null, "desktop", "halvskrevet"]);
+    expect(document.activeElement).toBe(en(".cw-bar"));
+    expect(onApenEndret.mock.calls).toEqual([[true], [false]]);
+    act(() => ref.current!.apne());
+    expect(strommer()).toContain("Halvt");
+    expect(signaler[0]!.aborted).toBe(false);
+    await snu(true);
+    expect([ark(), pille() !== null, form()]).toEqual([null, true, "mobil"]);
+  });
+
+  it("keeps the text and the running answer from the desktop bar to the sheet", async () => {
+    const snu = skjerm(false);
+    const { send, signaler } = oppsett();
     skriv("Hva er neste steg?");
     await tast(felt()!, { key: "Enter" });
     skriv("halvskrevet");
-    for (const mobil of [!mobilForst, mobilForst]) {
-      await snu(mobil);
-      expect(flate()).toBe(mobil ? "mobil" : "desktop");
-      await apne();
-      expect(felt()!.value).toBe("halvskrevet");
-      expect(en('.cw-bar-message[data-tilstand="strommer"]')?.textContent).toContain("Halvt");
-      expect(en('[data-stopp="true"]')).not.toBeNull();
-    }
-    expect(signaler[0]!.aborted).toBe(false);
-    await slutt[0]!({ type: "ferdig" });
-    expect(en('.cw-bar-message[data-tilstand="ferdig"]')?.textContent).toContain("Halvt");
+    await snu(true);
+    expect([ark(), form()]).toEqual([null, "mobil"]);
+    await trykk(pille());
     expect(felt()!.value).toBe("halvskrevet");
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(strommer()).toContain("Halvt");
+    expect(en('[data-stopp="true"]')).not.toBeNull();
+    expect([signaler[0]!.aborted, send.mock.calls.length]).toEqual([false, 1]);
+  });
+
+  it("the field takes the height its text has at the new width", async () => {
+    let [hoyde, bredde] = [100, 300];
+    const maal = [
+      vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(() => hoyde),
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => bredde),
+    ];
+    const meld = observatorer();
+    oppsett();
+    await trykk(pille());
+    expect(felt()!.style.height).toBe("100px");
+    hoyde = 40;
+    const ramme = () => act(async () => { meld(); await new Promise(requestAnimationFrame); });
+    await ramme(); // its own new height is no reason to measure again
+    expect(felt()!.style.height).toBe("100px");
+    bredde = 700;
+    await ramme();
+    expect(felt()!.style.height).toBe("40px");
+    maal.forEach((m) => m.mockRestore());
   });
 });
 
@@ -572,7 +680,7 @@ describe("the page behind", () => {
     Object.assign(new Event("touchstart", { bubbles: true }), { touches: [{ clientX: 50, clientY: 100 }] }),
   );
 
-  it("follows the page after a navigation or a turn, and holds again from the next touch", async () => {
+  it("follows the page after a navigation, and holds again from the next touch", async () => {
     const side = sideplass(700);
     const { ref } = oppsett();
     await trykk(pille());
@@ -587,13 +695,41 @@ describe("the page behind", () => {
     beror();
     side.til(475); // the keyboard
     expect(side.er()).toBe(0);
-    const bredde = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(844);
-    window.dispatchEvent(new Event("resize"));
-    side.til(320);
-    beror();
-    side.til(410);
     act(() => ref.current!.lukk());
-    expect(side.er()).toBe(320);
+    expect(side.er()).toBe(0);
+    history.replaceState(null, "", adresse);
+    side.slipp();
+  });
+
+  // Measured on iOS: a page at 700 goes to 824 on its side, and 124 back again.
+  it("holds the page at one place for each width, and forgets them on a new path", async () => {
+    let px = 402;
+    const bredde = vi.spyOn(document.documentElement, "clientWidth", "get").mockImplementation(() => px);
+    const side = sideplass(700);
+    const { ref } = oppsett();
+    await trykk(pille());
+    const snu = (ny: number, y: number) => {
+      px = ny;
+      side.til(y);
+      return side.er();
+    };
+    expect(snu(402, 1173)).toBe(700); // to the caret
+    expect(snu(874, 824)).toBe(824);
+    expect(snu(874, 892)).toBe(824);
+    expect(snu(402, 732)).toBe(700);
+    // A turn that does not move the page tells only of the new size. The scroll to the caret comes after it.
+    px = 667;
+    window.dispatchEvent(new Event("resize"));
+    expect(snu(667, 892)).toBe(700);
+    expect(snu(402, 732)).toBe(700);
+    const adresse = location.href;
+    history.pushState(null, "", "/ny");
+    expect(snu(402, 0)).toBe(0);
+    beror();
+    expect(snu(874, 30)).toBe(30);
+    expect(snu(402, 475)).toBe(0);
+    act(() => ref.current!.lukk());
+    expect(snu(402, 50)).toBe(50);
     history.replaceState(null, "", adresse);
     bredde.mockRestore();
     side.slipp();

@@ -1,6 +1,6 @@
 "use client";
 // The field with its hint line: the app's context chip, the text field, and Send (Stop while a stream runs).
-import { useLayoutEffect, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useLayoutEffect, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { SendIkon, StoppIkon } from "./ikoner";
 import type { BarTekster } from "./tekster";
 import type { Tolking } from "./types";
@@ -64,13 +64,36 @@ type Props = {
 
 const MAKS_HOYDE = 140;
 
-export function Komponist(p: Props) {
-  useLayoutEffect(() => {
-    const el = p.feltRef.current;
+/** Gives the field the height of its text, measured again when a new width breaks the lines anew (a turned phone). */
+function useFeltHoyde(feltRef: Props["feltRef"], tekst: string) {
+  const tilpass = useCallback(() => {
+    const el = feltRef.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(MAKS_HOYDE, el.scrollHeight)}px`;
-  }, [p.tekst, p.feltRef]);
+  }, [feltRef]);
+  useLayoutEffect(tilpass, [tekst, tilpass]);
+  useLayoutEffect(() => {
+    const el = feltRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let [bredde, ramme] = [el.clientWidth, 0];
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth === bredde) return;
+      bredde = el.clientWidth;
+      // In the next frame: a new height set from here makes the browser report an error on the window.
+      cancelAnimationFrame(ramme);
+      ramme = requestAnimationFrame(tilpass);
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(ramme);
+    };
+  }, [feltRef, tilpass]);
+}
+
+export function Komponist(p: Props) {
+  useFeltHoyde(p.feltRef, p.tekst);
   const tom = !p.tekst.trim();
   return (
     <div className="cw-bar-input">

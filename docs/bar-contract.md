@@ -45,25 +45,38 @@ not change what they claim.
   decides (the third on a control or in an area that scrolls sideways). If that touch turns up, the sheet scrolls the
   thread, without momentum on iOS.
 - **Keyboard and zoom:** the sheet stands in the visible part of the page (`visualViewport`), head included. A change
-  under 80 px, or a zoom, is not a keyboard. While someone types, a growth of 120 px or less is not followed: iOS 27
-  can report the height 100 px too tall. Text controls in the sheet, the app's too, are 16px: less makes iOS zoom.
-  The sheet focuses a text field itself on a tap, so the first tap does not place the caret (it goes on where it was,
-  or at the end of a kept draft); the next one does.
+  under 80 px, or a zoom, is not a keyboard. While someone types, a growth of 120 px or less is not followed, up to
+  220 px in all: iOS 27 can report the height 100 px too tall. With less than 220 px over the keyboard (a phone on its
+  side) the head is hidden, unless the focus is in it, so the field and Send have room; it is back when the keyboard
+  goes. Text controls in the sheet, the app's too, are 16px: less makes iOS zoom. The sheet focuses a text field
+  itself on a tap, so the first tap does not place the caret (it goes on where it was, or at the end of a kept draft);
+  the next one does.
+- **Turning the phone:** an open sheet stays a sheet until it closes, with its field, focus, text and running answer,
+  also when the new width is over `mobilBredde`. Closed there, the bar takes the desktop form and no keyboard comes up.
+  So a width query in the app (`useErMobil` too) is not the bar's form: a slot chosen by it goes away in the open sheet
+  when the phone turns, with a recording in it. And the element the bar stands in must stay displayed while the sheet is
+  open, also over `mobilBredde`: hidden with CSS, it hides the sheet and leaves the page locked.
 - **Page behind:** locked while the sheet is open: `data-cw-bar-las` (`overflow: hidden`) on the element the window
   scrolls by (`<html>`, or `<body>` when `<html>` sets no overflow), gone on close. The page's place is held while the
-  sheet is open, since iOS scrolls the page for its keyboard: after a new path (not a new query or hash) or a
-  turned phone the page moves freely until the next touch. An app that scrolls the page itself does it after the sheet
-  has closed. An inner scroller of the app's is not styled; the sheet and scrim stop the touches.
+  sheet is open, since iOS scrolls the page for its keyboard, at one place for each width of the page. After a new
+  path (not a new query or hash) the page moves freely until the next touch. An app that scrolls the page itself does
+  it after the sheet has closed. An inner scroller of the app's is not styled; the sheet and scrim stop the touches.
   Do not set `overflow` on `<html>` yourself while the sheet is open: a `<body>` with a height then jumps to its top.
 - **Capsule:** with the sheet hidden, the pill shows an answer that runs, and one that ended until it is opened.
 - **Focus:** Tab stays in the open sheet. Focus the app moves elsewhere (its own popover) is left alone. On close the
-  focus returns to the pill, unless the app has moved it.
+  focus returns to the pill (the bar itself, if the phone lies on its side), unless the app has moved it.
 - **Slots:** `feltVerktoy` (field row, before Send), `arkVenstre` and `arkHoyre` (head). Class `cw-bar-icon` gives a button
   the bar's look and size. The sheet and its slots unmount when it hides: keep state that must survive (a recording)
   in a component above the bar. A menu from a slot: call `lukk()` and open it, or draw it above the
   sheet's z-index (60).
 - **`startforslag`:** chips in the sheet while the thread is empty. A tap fills the field and focuses it. They step aside
   for text the user wrote.
+- **Known limits:**
+  - iOS 27.2: after a turn both ways with the keyboard up, the page can show behind Safari's floating ✓ bar.
+  - On the smallest iPhone the page can stand about 39 px off after the sheet closes with the phone on its side.
+  - Going to and from the emoji keyboard moves the sheet, and back at the letters a strip of empty sheet can stay
+    above the keys until the field loses the focus or the keyboard goes.
+  - A window made wider with the sheet open keeps the sheet until it closes, on a computer too.
 
 ## Several conversations
 

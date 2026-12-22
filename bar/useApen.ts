@@ -13,20 +13,25 @@ export type BarRefs = {
 };
 
 type Valg = {
-  mobil: boolean;
+  /** The width asks for the mobile form now. */
+  smal: boolean;
   refs: BarRefs;
   snarveier: boolean;
   onApenEndret: ((apen: boolean) => void) | undefined;
 };
 
-/** `fokuser` is ⌘J and the pill (opens, focus in the field); `apne` opens without raising the keyboard. */
-export function useApen({ mobil, refs, snarveier, onApenEndret }: Valg) {
-  const [apen, settApen] = useState(!mobil);
-  const [forrigeMobil, settForrigeMobil] = useState(mobil);
+/**
+ * `fokuser` is ⌘J and the pill (opens, focus in the field); `apne` opens without raising the keyboard. `mobil` is the
+ * form the bar has: an open sheet stays one when the phone turns past the breakpoint, and the form follows the width
+ * once it closes. iOS keeps reporting a keyboard that is gone when a field goes away with the focus in it.
+ */
+export function useApen({ smal, refs, snarveier, onApenEndret }: Valg) {
+  const [mobil, settMobil] = useState(smal);
+  const [apen, settApen] = useState(!smal);
   // Into the mobile layout the bar is a pill. Set while rendering, so no frame shows an open sheet.
-  if (mobil !== forrigeMobil) {
-    settForrigeMobil(mobil);
-    if (mobil) settApen(false);
+  if (smal !== mobil && !(mobil && apen)) {
+    settMobil(smal);
+    if (smal) settApen(false);
   }
   useApenVarsel(apen, mobil, onApenEndret);
   const skalFokusere = useRef(false);
@@ -44,17 +49,18 @@ export function useApen({ mobil, refs, snarveier, onApenEndret }: Valg) {
     if (apen && skalFokusere.current) fokuserFelt(refs.felt.current, { preventScroll: mobil });
     skalFokusere.current = false;
   }, [apen, mobil, refs]);
-  return { apen, apne, fokuser, lukk };
+  return { mobil, apen, apne, fokuser, lukk };
 }
 
-/** The dialog takes the focus when it opens, and gives it back to the pill when it closes. */
+/** The dialog takes the focus when it opens. When it closes the pill gets it, or in a wide window the bar. */
 function useFokusflyt(arkApent: boolean, skalFokusere: RefObject<boolean>, refs: BarRefs) {
   const varApent = useRef(false);
   useLayoutEffect(() => {
     const ingen = !document.activeElement || document.activeElement === document.body;
     if (arkApent && !varApent.current && !skalFokusere.current) refs.ark.current?.focus({ preventScroll: true });
     // Only when the focus went down with the sheet: an app that has moved it somewhere else keeps it there.
-    if (!arkApent && varApent.current && ingen) refs.pille.current?.focus({ preventScroll: true });
+    const mal = refs.pille.current ?? refs.rot.current;
+    if (!arkApent && varApent.current && ingen) mal?.focus({ preventScroll: true });
     varApent.current = arkApent;
   }, [arkApent, refs, skalFokusere]);
 }
