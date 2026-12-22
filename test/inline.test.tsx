@@ -1097,6 +1097,78 @@ describe("AiInline: on a phone", () => {
     expect(onApenEndret).toHaveBeenLastCalledWith(false, expect.objectContaining({ fokus: false }));
   });
 
+  it("a window made lower with a mouse is no keyboard: a card wheeled away stays away", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => Object.assign(new EventTarget(), { matches: !q.includes("coarse") }));
+    const flytt = vi.fn();
+    vi.stubGlobal("scrollBy", flytt);
+    await paaTelefon();
+    await trykk("Skriv bedre");
+    await trykk("Be om endring");
+    expect(document.activeElement).toBe($(".cw-inline-ekstrafelt input"));
+    staar(-900, 300);
+    act(() => { document.dispatchEvent(new Event("wheel")); document.dispatchEvent(new Event("scroll")); });
+    flytt.mockClear();
+    rull.mockClear();
+    vv.height = 514;
+    act(() => { vv.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(50); });
+    expect(rull).not.toHaveBeenCalled();
+    expect(flytt).not.toHaveBeenCalled();
+  });
+
+  it("Safari's bar coming back in the user's own scroll does not move the page against the finger", async () => {
+    const flytt = vi.fn();
+    vi.stubGlobal("scrollBy", flytt);
+    await paaTelefon();
+    await trykk("Skriv bedre");
+    act(() => vi.advanceTimersByTime(300));
+    staar(400, 310);
+    const bar = (hoyde: number) => {
+      flytt.mockClear();
+      rull.mockClear();
+      vv.height = hoyde;
+      act(() => { vv.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(50); });
+    };
+    act(() => { document.dispatchEvent(new Event("touchmove")); document.dispatchEvent(new Event("scroll")); });
+    bar(658);
+    expect(rull).not.toHaveBeenCalled();
+    expect(flytt).not.toHaveBeenCalled();
+    act(() => { document.dispatchEvent(new Event("pointerdown")); }); // the next flick begins
+    bar(640);
+    expect(flytt).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1000)); // the scroll is over
+    bar(600);
+    expect(flytt).toHaveBeenCalledWith({ top: 710 + 12 - 600, behavior: "instant" });
+  });
+
+  it("scrolling in the answer, or a little with the keyboard up, does not leave the card's foot covered", async () => {
+    const flytt = vi.fn();
+    vi.stubGlobal("scrollBy", flytt);
+    await paaTelefon();
+    await trykk("Skriv bedre");
+    act(() => vi.advanceTimersByTime(300));
+    staar(400, 310);
+    const bar = (hoyde: number) => {
+      flytt.mockClear();
+      vv.height = hoyde;
+      act(() => { vv.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(50); });
+    };
+    act(() => {
+      kort()!.dispatchEvent(new Event("touchmove", { bubbles: true }));
+      $(".cw-inline-kort > *")!.dispatchEvent(new Event("scroll"));
+    });
+    bar(658);
+    expect(flytt).toHaveBeenCalledWith({ top: 710 + 12 - 658, behavior: "instant" });
+    vv.height = 404;
+    act(() => { vv.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(50); });
+    vi.restoreAllMocks();
+    staar(20, 310);
+    act(() => { document.dispatchEvent(new Event("touchmove")); document.dispatchEvent(new Event("scroll")); });
+    vi.restoreAllMocks();
+    staar(400, 310);
+    bar(700); // Done on the keyboard, right after
+    expect(flytt).toHaveBeenCalledWith({ top: 710 + 12 - 700, behavior: "instant" });
+  });
+
   it("turning the phone is not the keyboard coming up", async () => {
     Object.assign(vv, { width: 402 });
     await paaTelefon();

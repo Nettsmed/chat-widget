@@ -85,6 +85,33 @@ function skriverAnnetSted(kort: HTMLElement | null): boolean {
   return naa.matches(SKRIVEFELT) || (naa.localName.includes("-") && !naa.shadowRoot);
 }
 
+/** Follows the user's gestures: is the card still in view after them, and when did they last scroll the page? */
+function useBrukerensRull(
+  apent: boolean, kortRef: RefObject<HTMLElement | null>, synlig: RefObject<boolean>, bruker: RefObject<boolean>,
+  rullet: RefObject<number>,
+) {
+  useEffect(() => {
+    if (!apent) return;
+    let ruller = false;
+    const les = (e: Event) => {
+      if (ruller && !kortRef.current?.contains(e.target as Node)) rullet.current = Date.now(); // not in the answer
+      const r = kortRef.current?.getBoundingClientRect();
+      const { topp, bunn } = synligDel();
+      if (r) synlig.current = !bruker.current || (r.top >= topp && r.bottom <= bunn + 1);
+    };
+    const merk = (e: Event) => {
+      bruker.current = true;
+      ruller = e.type === "wheel" || e.type === "touchmove";
+    };
+    document.addEventListener("scroll", les, { capture: true, passive: true });
+    for (const g of GESTER) document.addEventListener(g, merk, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener("scroll", les, { capture: true });
+      for (const g of GESTER) document.removeEventListener(g, merk, { capture: true });
+    };
+  }, [apent, kortRef, synlig, bruker, rullet]);
+}
+
 /** Focus and view per phase. The focus is taken when the user opens or starts, and never from another field later. */
 function useFokus<M>(
   okt: InlineOkt<M> | null, mobil: boolean, kortRef: RefObject<HTMLElement | null>,
@@ -98,6 +125,7 @@ function useFokus<M>(
   // card's own smooth scroll also passes places where the card is not in view.
   const synlig = useRef(true);
   const bruker = useRef(false);
+  const rullet = useRef(0); // when the user last scrolled the page
   useLayoutEffect(() => {
     const kort = kortRef.current;
     if (!fase || !kort) return;
@@ -114,24 +142,10 @@ function useFokus<M>(
     }
     if (synlig.current && !skriverAnnetSted(kort)) visKortet(kort);
   }, [okt?.nr, fase, startet, kortRef, feltRef]);
-  useTastatur(fase !== undefined, kortRef, synlig);
+  useTastatur(fase !== undefined && erTouch(), kortRef, synlig, rullet);
 
+  useBrukerensRull(fase !== undefined, kortRef, synlig, bruker, rullet);
   // A growing answer, or an error line under it, stays in view while the card was in view before it grew.
-  useEffect(() => {
-    if (!fase) return;
-    const les = () => {
-      const r = kortRef.current?.getBoundingClientRect();
-      const { topp, bunn } = synligDel();
-      if (r) synlig.current = !bruker.current || (r.top >= topp && r.bottom <= bunn + 1);
-    };
-    const merk = () => { bruker.current = true; };
-    document.addEventListener("scroll", les, { capture: true, passive: true });
-    for (const g of GESTER) document.addEventListener(g, merk, { capture: true, passive: true });
-    return () => {
-      document.removeEventListener("scroll", les, { capture: true });
-      for (const g of GESTER) document.removeEventListener(g, merk, { capture: true });
-    };
-  }, [fase, kortRef]);
   useLayoutEffect(() => {
     if (fase !== "skriver" && !okt?.brukFeil) return;
     if (synlig.current && !skriverAnnetSted(kortRef.current)) visKortet(kortRef.current);
@@ -153,21 +167,21 @@ function visIgjen(kort: HTMLElement | null, oppe: boolean, synlig: boolean) {
   else if (!felt && synlig) visKortet(kort);
 }
 
-/** The phone's keyboard came up or went down: the card's field, or the whole card, back into view. */
-function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synlig: RefObject<boolean>) {
+/** The phone's keyboard came up or went down: the card's field, or the whole card, back into view. Touch only. */
+function useTastatur(
+  apen: boolean, kortRef: RefObject<HTMLElement | null>, synlig: RefObject<boolean>, rullet: RefObject<number>,
+) {
   useEffect(() => {
     const vv = window.visualViewport;
     if (!apen || !vv) return;
     let { width: bredde, height: forrige } = vv;
-    let full = forrige;
-    let [ramme, skrevetTil, tastatur] = [0, 0, false];
+    let [full, ramme, skrevetTil, tastatur, stor] = [forrige, 0, 0, false, false];
     const endret = () => {
       if (knepet(vv)) return;
-      // Turned, or a window dragged: no keyboard.
-      if (vv.width !== bredde) [bredde, full, forrige] = [vv.width, vv.height, vv.height];
+      stor ||= vv.width !== bredde || Math.abs(vv.height - forrige) > 100;
+      if (vv.width !== bredde) [bredde, full, forrige] = [vv.width, vv.height, vv.height]; // turned: no keyboard
       const krympet = vv.height < forrige;
-      forrige = vv.height;
-      full = Math.max(full, vv.height);
+      [forrige, full] = [vv.height, Math.max(full, vv.height)];
       // The browser's own bar takes less than a keyboard, and then the user may have scrolled away.
       tastatur ||= krympet && full - vv.height > 100;
       senere();
@@ -190,8 +204,9 @@ function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synl
       ramme = requestAnimationFrame(() => { ramme = requestAnimationFrame(vis); });
     };
     const vis = () => {
-      visIgjen(kortRef.current, tastatur, synlig.current);
-      tastatur = false;
+      // Safari's bar comes and goes in the user's own scroll: the page is then theirs.
+      visIgjen(kortRef.current, tastatur, synlig.current && (stor || Date.now() - rullet.current > 500));
+      tastatur = stor = false;
     };
     const av = [
       lytt(vv, ["resize"], endret), lytt(vv, ["scroll"], flyttet), lytt(document, ["input"], skrevet),
@@ -201,7 +216,7 @@ function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synl
       cancelAnimationFrame(ramme);
       for (const f of av) f();
     };
-  }, [apen, kortRef, synlig]);
+  }, [apen, kortRef, synlig, rullet]);
 }
 
 /** With several cards on the page, the key belongs to the one whose parent is the innermost around the focus. */
