@@ -386,7 +386,7 @@ export function AiBar<K>(props: AiBarProps<K>) {
       {/* The server cannot know the width: a phone hides the desktop bar until React has taken over. */}
       {hydrert ? null : <style>{`@media ${mobilSporring(bredde)}{.cw-bar[data-hydrert]{display:none}}`}</style>}
       {mobil ? mobilFlate(props, { tekster, refs, samtale, felt, flate, traad, komponist })
-        : <>{apen ? traad : null}{varsel}{piller}{komponist}</>}
+        : <>{varsel}{apen ? traad : null}{piller}{komponist}</>}
       {mobil ? varsel : null}
     </div>
   );
