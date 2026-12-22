@@ -9,6 +9,7 @@ import {
   type LanguageModelUsage,
   type ToolSet,
   type UIMessage,
+  type UIMessageChunk,
 } from "ai";
 import { checkRateLimit, getClientIp } from "./ratelimit";
 import { logMessage } from "./turso";
@@ -17,6 +18,7 @@ import { resolveChatModel } from "./model";
 import { sendGenerationEvent } from "./posthog";
 import { runBackground } from "./scheduler";
 import { checkSpendCap, recordUsage } from "./spendcap";
+import { checkVisitorCap, recordVisitorUsage, type Visitor } from "./visitorcap";
 import type {
   AfterTurnContext,
   ChatHandlerConfig,
@@ -99,6 +101,32 @@ function uiTextStreamResponse(message: string, id: string): Response {
 
 type StreamTextResult = ReturnType<typeof streamText>;
 
+const TOMT_SVAR_ID = "empty-answer";
+
+/** The chunks that say `message`, for an answer that was cut before it had any text. */
+const meldingsDeler = (message: string): UIMessageChunk[] => [
+  { type: "text-start", id: TOMT_SVAR_ID },
+  { type: "text-delta", id: TOMT_SVAR_ID, delta: message },
+  { type: "text-end", id: TOMT_SVAR_ID },
+];
+
+/**
+ * A model that thinks first can use the whole of `maxOutputTokens` before it writes a word. The visitor then gets
+ * `message` in place of an empty reply. An answer that is only a tool or a `data-*` part and ended by itself is whole.
+ */
+function medMeldingNarTom(message: string): TransformStream<UIMessageChunk, UIMessageChunk> {
+  let harTekst = false;
+  return new TransformStream({
+    transform(del, kontroll) {
+      if (del.type === "text-delta" && del.delta) harTekst = true;
+      if (del.type === "finish" && del.finishReason === "length" && !harTekst) {
+        for (const d of meldingsDeler(message)) kontroll.enqueue(d);
+      }
+      kontroll.enqueue(del);
+    },
+  });
+}
+
 /** Per-turn timing and identity, carried into the `afterTurn` context. */
 type TurnMeta = { model: string; provider: ChatProvider; startedAt: number };
 
@@ -171,6 +199,9 @@ function afterTurnResponse(
         } catch (err) {
           console.error("[chat] afterTurn failed:", err);
           cfg.onStreamError?.(err);
+        }
+        if (cfg.maxOutputTokens !== undefined && finishReason === "length" && firstTextMs === undefined) {
+          for (const d of meldingsDeler(cfg.errorMessage)) writer.write(d);
         }
       }
       writer.write({ type: "finish", finishReason });
@@ -286,6 +317,10 @@ export function createChatHandler(cfg: ChatHandlerConfig) {
     if (cfg.spendCap && !(await checkSpendCap(cfg.spendCap))) {
       return uiTextStreamResponse(cfg.errorMessage, "spend-cap-error");
     }
+    const visitor: Visitor = { ip, sessionId };
+    if (cfg.visitorCap && !(await checkVisitorCap(cfg.visitorCap, visitor))) {
+      return uiTextStreamResponse(cfg.errorMessage, "visitor-cap-error");
+    }
 
     let modelMessages;
     try {
@@ -358,6 +393,7 @@ export function createChatHandler(cfg: ChatHandlerConfig) {
     const result = streamText({
       model: resolveChatModel(turnModel, turnProvider, turnApiKey),
       ...(cfg.providerOptions ? { providerOptions: cfg.providerOptions } : {}),
+      ...(cfg.maxOutputTokens === undefined ? {} : { maxOutputTokens: cfg.maxOutputTokens }),
       // Cache the (large, stable) system prompt via a cache breakpoint on the
       // system message — top-level providerOptions does NOT cache the system
       // string. Cuts input tokens ~70% on repeat turns. Page / per-turn blocks
@@ -368,6 +404,9 @@ export function createChatHandler(cfg: ChatHandlerConfig) {
       onFinish: async ({ text, totalUsage }) => {
         if (cfg.spendCap && totalUsage?.totalTokens) {
           recordUsage(cfg.spendCap, totalUsage.totalTokens);
+        }
+        if (cfg.visitorCap && totalUsage?.totalTokens) {
+          recordVisitorUsage(cfg.visitorCap, visitor, totalUsage.totalTokens);
         }
         if (cfg.posthog && totalUsage) {
           sendGenerationEvent(
@@ -439,6 +478,11 @@ export function createChatHandler(cfg: ChatHandlerConfig) {
       return afterTurnResponse(result, cfg, turnCtx, meta, turn?.extraHeaders, onError);
     }
 
-    return result.toUIMessageStreamResponse({ ...(turn?.extraHeaders ? { headers: turn.extraHeaders } : {}), onError });
+    const headers = turn?.extraHeaders ? { headers: turn.extraHeaders } : {};
+    if (cfg.maxOutputTokens !== undefined) {
+      const stream = result.toUIMessageStream({ onError }).pipeThrough(medMeldingNarTom(cfg.errorMessage));
+      return createUIMessageStreamResponse({ stream, ...headers });
+    }
+    return result.toUIMessageStreamResponse({ ...headers, onError });
   }
 }

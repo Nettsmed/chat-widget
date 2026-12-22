@@ -32,4 +32,26 @@ describe("spendcap (in-memory fallback)", () => {
     expect(await checkSpendCap(a)).toBe(false);
     expect(await checkSpendCap(b)).toBe(true);
   });
+
+  it("the month cap blocks over several days, and a new month starts at zero", async () => {
+    const paa = (now: number) => ({ tenantKey: "nora", dailyTokens: 100, monthlyTokens: 150, now });
+    recordUsage(paa(DAY1), 90);
+    expect(await checkSpendCap(paa(DAY1))).toBe(true);
+    recordUsage(paa(DAY2), 70); // under the day's 100, but 160 in the month
+    expect(await checkSpendCap(paa(DAY2))).toBe(false);
+    expect(await checkSpendCap(paa(Date.UTC(2026, 6, 1, 0, 0, 1)))).toBe(true);
+  });
+
+  it("day and month hold together: the day blocks although the month has room", async () => {
+    const o = { tenantKey: "nora", dailyTokens: 100, monthlyTokens: 10_000 };
+    recordUsage({ ...o, now: DAY1 }, 100);
+    expect(await checkSpendCap({ ...o, now: DAY1 })).toBe(false);
+    expect(await checkSpendCap({ ...o, now: DAY2 })).toBe(true);
+  });
+
+  it("without monthlyTokens nothing is held back over the month", async () => {
+    const o = { tenantKey: "nora", dailyTokens: 100 };
+    for (let d = 1; d <= 20; d++) recordUsage({ ...o, now: Date.UTC(2026, 5, d) }, 99);
+    expect(await checkSpendCap({ ...o, now: Date.UTC(2026, 5, 20) })).toBe(true);
+  });
 });

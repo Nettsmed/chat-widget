@@ -6,6 +6,7 @@ export { resolveAccessContext } from "./access-context";
 export { setBackgroundRunner, runBackground } from "./scheduler";
 export { resolveAnthropicModel, resolveChatModel } from "./model";
 export { checkSpendCap, recordUsage } from "./spendcap";
+export { checkVisitorCap, recordVisitorUsage } from "./visitorcap";
 export { redactPII } from "./redact";
 export { maskPii } from "./posthog";
 export {
@@ -29,3 +30,4 @@ export type {
 export type { LogMessage } from "./turso";
 export type { RateLimitOptions } from "./ratelimit";
 export type { SpendCapOptions } from "./spendcap";
+export type { VisitorCapOptions, Visitor } from "./visitorcap";
