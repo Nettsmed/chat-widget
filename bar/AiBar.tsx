@@ -16,7 +16,7 @@ import { pillerFra, Statuspiller } from "./Statuspiller";
 import { Varsel } from "./Varsel";
 import { useLagerSamtale } from "./useLagerSamtale";
 import { STANDARD_TEKSTER, type BarTekster } from "./tekster";
-import { Traad, type RenderData } from "./TraadVisning";
+import { Traad, type RenderData, type RenderTekst } from "./TraadVisning";
 import type { BarTraad } from "./traad";
 import { useApen, type BarRefs } from "./useApen";
 import { useBarSamtale, type BarSamtale } from "./useBarSamtale";
@@ -63,6 +63,11 @@ export type AiBarProps<K> = {
   onFjernKontekst?: (id: string) => void;
   /** Draws `data` parts. Without it they are not shown. */
   renderData?: RenderData;
+  /**
+   * Draws every answer's text instead of the package's own markdown: while it streams, finished, stopped, failed and
+   * read from storage, on desktop and in the sheet. For an app with its own rule for links and images in model text.
+   */
+  renderTekst?: RenderTekst;
   /** The app's own control in the field row, before Send: the mic. Class `cw-bar-icon` gives the bar's button look. */
   feltVerktoy?: ReactNode;
   /** The app's own controls in the mobile sheet's head: left of the title, and between the title and ✕. */
@@ -370,7 +375,8 @@ export function AiBar<K>(props: AiBarProps<K>) {
   const [varselOppe, settVarselOppe] = useState(false);
   const traad = turer.length > 0 ? (
     <Traad key={id} traad={samtale.traad} tekster={tekster} renderData={props.renderData}
-      provIgjen={samtale.provIgjen} skjul={lager ? flate.lukk : undefined} varselOppe={mobil && varselOppe} />
+      renderTekst={props.renderTekst} provIgjen={samtale.provIgjen}
+      skjul={lager ? flate.lukk : undefined} varselOppe={mobil && varselOppe} />
   ) : null;
   // The pressed pill or «Åpne» goes away: on the desktop the focus follows into the field.
   // On the phone the sheet takes the focus when it opens; one that is open already must take it back, as the pressed

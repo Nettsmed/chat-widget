@@ -4,10 +4,10 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
-## [0.22.0] - 2026-12-22
+## [0.23.0] - 2026-12-22
 
 Background conversations [TSK-22702]. All new props and exports are optional or additive: an app that gives no store sees
-the same calls and the same bar as in 0.21.0. See docs/bar-contract.md § Background conversations.
+the same calls and the same bar as in 0.22.0. See docs/bar-contract.md § Background conversations.
 
 ### Added
 - A conversation store above the bar: `lagSamtaleLager({ onStopp, onApnet, onLest, onMistet })`, `SamtaleLeverandor`
@@ -52,6 +52,23 @@ the same calls and the same bar as in 0.21.0. See docs/bar-contract.md § Backgr
 - «Åpne» in the toast with the phone's sheet already open puts the focus in the sheet (it was on the body).
 - An inline card opened in the handler that closes the sheet gets its focus and scroll (the sheet's page lock is
   released in a layout effect cleanup).
+
+## [0.22.0] - 2026-12-22
+
+One new optional prop [TSK-22712]: an app that does not give it sees the same bar as in 0.21.1.
+
+### Added
+- `renderTekst(tekst, { tur })` on `AiBar` (type `RenderTekst`): the app draws the answer's text itself, in every state
+  and in the mobile sheet. The package's markdown is then never run for an answer, so no link or image of its own can
+  appear. See docs/bar-contract.md § Answer text drawn by the app. `ChatWidget` and `AiInline` are unchanged.
+
+## [0.21.1] - 2026-12-22
+
+### Fixed
+- The field no longer shows a scrollbar beside text that fits. A line is 22.4px and the measured height a whole number,
+  so at some zoom levels one line was a fraction taller than its field, and a computer with classic scrollbars (a Mac
+  with a mouse, Windows) drew one. It scrolls only when the text is taller than the highest field.
+  `demo/felt-probe.mjs` measures it at ten zoom levels.
 
 ## [0.21.0] - 2026-12-22
 

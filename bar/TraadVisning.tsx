@@ -16,10 +16,17 @@ export type RenderData = (
   del: BarDataDel, info: { tur: BarTur; nestenKommando: boolean; ferdigUtenSyn: boolean },
 ) => ReactNode;
 
+/**
+ * Draws an answer's text in place of the package's own markdown. Whatever it returns is all that is drawn, also
+ * nothing: the package never falls back to its own renderer, so no link or image of its own can appear.
+ */
+export type RenderTekst = (tekst: string, info: { tur: BarTur }) => ReactNode;
+
 type Props = {
   traad: BarTraad;
   tekster: BarTekster;
   renderData?: RenderData | undefined;
+  renderTekst?: RenderTekst | undefined;
   provIgjen: (turId: string) => void;
   /** With a conversation store: hides the thread and leaves the running answer running. */
   skjul?: (() => void) | undefined;
@@ -40,14 +47,14 @@ function Statuser({ tur, tekster }: { tur: BarTur; tekster: BarTekster }) {
   );
 }
 
-function Svar({ tur, tekster, renderData, provIgjen }: { tur: BarTur } & Omit<Props, "traad">) {
+function Svar({ tur, tekster, renderData, renderTekst, provIgjen }: { tur: BarTur } & Omit<Props, "traad">) {
   const nestenKommando = tur.nestenKommando ?? false;
   return (
     <div className="cw-bar-message" data-rolle="assistent" data-tilstand={tur.tilstand}>
       <Statuser tur={tur} tekster={tekster} />
       {tur.tekst ? (
         <div className="cw-bar-svar" data-strommer={tur.tilstand === "strommer" ? "true" : undefined}>
-          <MessageText text={tur.tekst} tone="bot" />
+          {renderTekst ? renderTekst(tur.tekst, { tur }) : <MessageText text={tur.tekst} tone="bot" />}
           {tur.tilstand === "strommer" ? <span className="cw-bar-caret" aria-hidden="true" /> : null}
         </div>
       ) : null}
@@ -91,7 +98,9 @@ function useRomForVarsel(ref: RefObject<HTMLElement | null>, oppe: boolean) {
   }, [ref, oppe]);
 }
 
-export function Traad({ traad, tekster, renderData, provIgjen, skjul, varselOppe = false }: Props) {
+export function Traad({
+  traad, tekster, renderData, renderTekst, provIgjen, skjul, varselOppe = false,
+}: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const { visNyttSvar, tilBunns } = useStaINederst(ref, traad);
   useRomForVarsel(ref, varselOppe);
@@ -109,7 +118,8 @@ export function Traad({ traad, tekster, renderData, provIgjen, skjul, varselOppe
                 <div className="cw-bar-message" data-rolle="bruker">{tur.sporsmal}</div>
               </div>
             ) : <div className="cw-bar-message" data-rolle="bruker">{tur.sporsmal}</div>}
-            <Svar tur={tur} tekster={tekster} renderData={renderData} provIgjen={provIgjen} />
+            <Svar tur={tur} tekster={tekster} renderData={renderData} renderTekst={renderTekst}
+              provIgjen={provIgjen} />
           </div>
         ))}
       </div>
