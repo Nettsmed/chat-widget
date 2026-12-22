@@ -462,3 +462,38 @@ describe("d. the newest job of a turn decides, by start", () => {
     }
   });
 });
+
+describe("e. the status region says the answer of the conversation on screen, not one in the background", () => {
+  let rot: Root;
+  let vert: HTMLDivElement;
+  beforeEach(() => { vert = document.createElement("div"); document.body.append(vert); rot = createRoot(vert); });
+  afterEach(() => { act(() => rot.unmount()); vert.remove(); });
+  const tolk = (t: string) => (t.trim() ? { slag: "ai" as const, tekst: t.trim() } : { slag: "tom" as const });
+  async function skriv(tekst: string) {
+    const felt = vert.querySelector<HTMLTextAreaElement>("textarea")!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+    await act(async () => { setter?.call(felt, tekst); felt.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(async () => {
+      felt.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+  }
+  const region = () => vert.querySelector('[role="status"][aria-atomic="false"]')!.textContent;
+
+  it("an answer that ends while the thread is hidden is not read out, and opening it again is silent", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    await act(async () => rot.render(
+      <SamtaleLeverandor lager={lager}><AiBar tolkKommando={tolk} send={send} kontekst={K} /></SamtaleLeverandor>,
+    ));
+    await skriv("Spørsmål");
+    const skjul = [...vert.querySelectorAll("button")].find((b) => b.textContent === "Skjul, la den jobbe")!;
+    await act(async () => { skjul.click(); });
+    kanaler[0]!.push({ type: "tekst", delta: "Svaret i bakgrunnen" });
+    kanaler[0]!.push(ferdig);
+    await tick();
+    expect(region()).not.toContain("Svaret i bakgrunnen");
+    await act(async () => { lager.apne(lager.les().valgt); });
+    expect(region()).not.toContain("Svaret i bakgrunnen");
+    lager.avslutt();
+  });
+});
