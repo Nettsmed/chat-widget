@@ -1,0 +1,481 @@
+// @vitest-environment jsdom
+// Background conversations (docs/bar-contract.md § Background conversations): the state lives in a store above the
+// bar, so hiding or unmounting the bar never stops a job, and an event never lands in another conversation.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createRef } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import {
+  AiBar, SamtaleLeverandor, avbruddArsak, jobbTilSamtale, lagSamtaleLager,
+  type AiBarHandle, type BarHendelse, type BarUtsending, type RenderData, type SamtaleLager,
+} from "../bar";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** One open stream the test feeds by hand. */
+type Kanal = {
+  melding: BarUtsending; signal: AbortSignal;
+  push: (h: BarHendelse) => void; slutt: () => void; kast: (e: unknown) => void;
+};
+
+function lagSend() {
+  const kanaler: Kanal[] = [];
+  const send = (melding: BarUtsending, _k: unknown, signal: AbortSignal): AsyncIterable<BarHendelse> => {
+    const ko: (BarHendelse | { kast: unknown } | null)[] = [];
+    let vekk: (() => void) | null = null;
+    const gi = (x: BarHendelse | { kast: unknown } | null) => { ko.push(x); vekk?.(); };
+    kanaler.push({
+      melding, signal, push: gi, slutt: () => gi(null), kast: (e) => gi({ kast: e }),
+    });
+    signal.addEventListener("abort", () => gi(null));
+    return {
+      async *[Symbol.asyncIterator]() {
+        for (;;) {
+          if (ko.length === 0) await new Promise<void>((r) => { vekk = r; });
+          const x = ko.shift()!;
+          if (x === null) return;
+          if ("kast" in x) throw x.kast;
+          yield x;
+        }
+      },
+    };
+  };
+  return { send, kanaler };
+}
+
+const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+const NYTT = (lager: SamtaleLager) => lager.les().samtaler;
+const status = (lager: SamtaleLager, id: string) => NYTT(lager).find((s) => s.id === id)?.status;
+const K = {};
+const ferdig: BarHendelse = { type: "ferdig", id: "svar" };
+
+describe("the store: two answers at once", () => {
+  it("«Ny samtale» leaves the running answer running and gives an empty thread", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    const a = lager.les().valgt;
+    lager.sporr(a, "Første", { send, kontekst: K });
+    const b = lager.ny();
+    expect(b).not.toBe(a);
+    expect(lager.les().valgt).toBe(b);
+    expect(lager.les().samtaler.find((s) => s.id === b)).toBeUndefined();
+    lager.sporr(b, "Andre", { send, kontekst: K });
+    await tick();
+    expect(status(lager, a)).toBe("kjorer");
+    expect(status(lager, b)).toBe("kjorer");
+    expect(kanaler).toHaveLength(2);
+    expect(kanaler[0]!.signal.aborted).toBe(false);
+    lager.avslutt();
+  });
+
+  it("an event of one conversation never lands in another", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    const a = lager.les().valgt;
+    lager.sporr(a, "A", { send, kontekst: K });
+    const b = lager.ny();
+    lager.sporr(b, "B", { send, kontekst: K });
+    lager.velg(a);
+    kanaler[1]!.push({ type: "tekst", delta: "svar til B" });
+    kanaler[0]!.push({ type: "tekst", delta: "svar til A" });
+    kanaler[1]!.push(ferdig);
+    await tick();
+    const [sa, sb] = [a, b].map((id) => NYTT(lager).find((s) => s.id === id)!);
+    expect(sa!.traad.turer.map((t) => t.tekst)).toEqual(["svar til A"]);
+    expect(sb!.traad.turer.map((t) => t.tekst)).toEqual(["svar til B"]);
+    expect([sa!.status, sb!.status]).toEqual(["kjorer", "ferdig"]);
+    lager.avslutt();
+  });
+
+  it("send knows its conversation, its message and its job", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    const a = lager.les().valgt;
+    lager.sporr(a, "A", { send, kontekst: K });
+    lager.sporr(lager.ny(), "B", { send, kontekst: K });
+    const [m1, m2] = kanaler.map((k) => k.melding);
+    expect(m1!.samtaleId).toBe(a);
+    expect(m1!.turId).toBe(NYTT(lager)[0]!.traad.turer[0]!.id);
+    expect(new Set([m1!.jobbId, m2!.jobbId, m1!.turId, m2!.turId]).size).toBe(4);
+    lager.avslutt();
+  });
+});
+
+describe("the store: Stopp", () => {
+  it("Stopp of one ends it, tells its signal why, and leaves the other running", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    const a = lager.les().valgt;
+    lager.sporr(a, "A", { send, kontekst: K });
+    const b = lager.ny();
+    lager.sporr(b, "B", { send, kontekst: K });
+    expect(avbruddArsak(kanaler[0]!.signal)).toBeUndefined();
+    lager.stopp(a);
+    await tick();
+    expect(status(lager, a)).toBe("stoppet");
+    expect(avbruddArsak(kanaler[0]!.signal)).toBe("stopp");
+    expect(kanaler[0]!.signal.aborted).toBe(true);
+    expect(status(lager, b)).toBe("kjorer");
+    expect(kanaler[1]!.signal.aborted).toBe(false);
+    lager.avslutt();
+  });
+
+  it("the reason is an AbortError, so fetch ends quiet, and `avslutt` says «avmontert»", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    lager.sporr(lager.les().valgt, "A", { send, kontekst: K });
+    lager.avslutt();
+    expect((kanaler[0]!.signal.reason as Error).name).toBe("AbortError");
+    expect(avbruddArsak(kanaler[0]!.signal)).toBe("avmontert");
+  });
+
+  it("a job without a stream here is stopped through onStopp, a job with one is not", async () => {
+    const onStopp = vi.fn();
+    const { send } = lagSend();
+    const lager = lagSamtaleLager({ onStopp });
+    lager.leggInn([jobbTilSamtale({ id: "ekstern", sporsmal: "Fra serveren", turId: "m1", status: "running", start: 1 })]);
+    lager.stopp("ekstern");
+    expect(onStopp).toHaveBeenCalledWith({ samtaleId: "ekstern", turId: "m1" });
+    expect(status(lager, "ekstern")).toBe("stoppet");
+    onStopp.mockClear();
+    lager.sporr("lokal", "Her", { send, kontekst: K });
+    lager.stopp("lokal");
+    expect(onStopp).not.toHaveBeenCalled();
+    lager.avslutt();
+  });
+});
+
+describe("the store: hand-back after a reload", () => {
+  it("shows a job that still runs as running, from its start", () => {
+    const lager = lagSamtaleLager();
+    lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Lang jobb", turId: "m1", status: "running", start: 1000 })]);
+    const s = NYTT(lager)[0]!;
+    expect([s.status, s.start, s.tittel]).toEqual(["kjorer", 1000, "Lang jobb"]);
+    expect(s.traad.turer[0]!.tilstand).toBe("strommer");
+  });
+
+  it("maps the four job states, a finished one keeps its text and its read mark", () => {
+    const lager = lagSamtaleLager();
+    const j = (id: string, s: "running" | "done" | "failed" | "stopped") =>
+      jobbTilSamtale({ id, sporsmal: id, turId: `m-${id}`, status: s, start: 1, tekst: "Svaret", lest: false });
+    lager.leggInn([j("a", "running"), j("b", "done"), j("c", "failed"), j("d", "stopped")]);
+    expect(NYTT(lager).map((s) => s.status)).toEqual(["kjorer", "ferdig", "feil", "stoppet"]);
+    const b = NYTT(lager)[1]!;
+    expect([b.lest, b.traad.turer[0]!.tekst]).toEqual([false, "Svaret"]);
+  });
+
+  it("a poll that hands back the answer ends the running turn, off screen it is news and not read", () => {
+    const lager = lagSamtaleLager();
+    const varsler: string[] = [];
+    lager.abonnerVarsel((v) => varsler.push(`${v.tittel}:${v.status}`));
+    const jobb = (status: "running" | "done") =>
+      jobbTilSamtale({ id: "c1", sporsmal: "Jobben", turId: "m1", status, start: 1, tekst: status === "done" ? "Ferdig svar" : "" });
+    lager.leggInn([jobb("running")]);
+    lager.leggInn([jobb("done")]);
+    const s = NYTT(lager)[0]!;
+    expect([s.status, s.lest, s.traad.turer[0]!.ferdigUtenSyn]).toEqual(["ferdig", false, true]);
+    expect(varsler).toEqual(["Jobben:ferdig"]);
+  });
+
+  it("an older copy never takes a finished turn back to running", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    lager.sporr("c1", "Hei", { send, kontekst: K });
+    const gammel = NYTT(lager)[0]!;
+    kanaler[0]!.push({ type: "tekst", delta: "ok" });
+    kanaler[0]!.push(ferdig);
+    await tick();
+    lager.leggInn([gammel]);
+    expect(status(lager, "c1")).toBe("ferdig");
+    expect(NYTT(lager)[0]!.traad.turer[0]!.tekst).toBe("ok");
+  });
+
+  it("a conversation changed in another tab does not leave a stale copy", () => {
+    const lager = lagSamtaleLager();
+    const v1 = jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "done", start: 1, tekst: "gammelt" });
+    lager.leggInn([v1]);
+    lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "done", start: 1, tekst: "nyere" })]);
+    expect(NYTT(lager)).toHaveLength(1);
+    expect(NYTT(lager)[0]!.traad.turer[0]!.tekst).toBe("nyere");
+  });
+
+  it("a stream that is lost goes on running when the app polls (onMistet), else it fails as before", async () => {
+    const onMistet = vi.fn();
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager({ onMistet });
+    lager.sporr("c1", "Hei", { send, kontekst: K });
+    kanaler[0]!.kast(new TypeError("network"));
+    await tick();
+    expect(onMistet).toHaveBeenCalledWith({ samtaleId: "c1", turId: NYTT(lager)[0]!.traad.turer[0]!.id });
+    expect(status(lager, "c1")).toBe("kjorer");
+    const uten = lagSamtaleLager();
+    uten.sporr("c1", "Hei", { send, kontekst: K });
+    kanaler[1]!.kast(new TypeError("network"));
+    await tick();
+    expect(status(uten, "c1")).toBe("feil");
+    lager.avslutt();
+  });
+});
+
+describe("the store: not read", () => {
+  it("an answer that ends off screen is not read and marked; on screen it is read", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    const onLest = vi.fn();
+    lager.abonner(() => {});
+    const a = lager.les().valgt;
+    lager.settSynlig(a);
+    lager.sporr(a, "A", { send, kontekst: K });
+    lager.sporr(lager.ny(), "B", { send, kontekst: K });
+    kanaler[0]!.push(ferdig);
+    kanaler[1]!.push(ferdig);
+    await tick();
+    const [sa, sb] = NYTT(lager);
+    expect([sa!.lest, sa!.traad.turer[0]!.ferdigUtenSyn]).toEqual([false, true]);
+    expect([sb!.lest, sb!.traad.turer[0]!.ferdigUtenSyn]).toEqual([true, undefined]);
+    void onLest;
+    lager.avslutt();
+  });
+
+  it("opening it makes it read and calls onLest", async () => {
+    const onLest = vi.fn();
+    const lager = lagSamtaleLager({ onLest });
+    lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "done", start: 1, tekst: "x", lest: false })]);
+    lager.apne("c1");
+    lager.settSynlig("c1");
+    expect(NYTT(lager)[0]!.lest).toBe(true);
+    expect(onLest).toHaveBeenCalledWith("c1");
+  });
+});
+
+// ---------- the bar on top of a store ----------
+
+let rot: Root;
+let vert: HTMLDivElement;
+beforeEach(() => {
+  vert = document.createElement("div");
+  document.body.append(vert);
+  rot = createRoot(vert);
+});
+afterEach(() => {
+  act(() => rot.unmount());
+  vert.remove();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const mobil = () => vi.stubGlobal("matchMedia", (query: string) => ({
+  matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {},
+}));
+const tolk = (t: string) => (t.trim() ? { slag: "ai" as const, tekst: t.trim() } : { slag: "tom" as const });
+const en = <T extends Element>(v: string) => vert.querySelector<T>(v);
+const alle = <T extends Element>(v: string) => [...vert.querySelectorAll<T>(v)];
+const knapp = (navn: string) => alle<HTMLButtonElement>("button").find((b) => b.textContent === navn || b.getAttribute("aria-label") === navn);
+
+function bar(lager: SamtaleLager, send: ReturnType<typeof lagSend>["send"], ekstra: { ref?: React.Ref<AiBarHandle>; renderData?: RenderData; onApenEndret?: (a: boolean) => void } = {}) {
+  return (
+    <SamtaleLeverandor lager={lager}>
+      <AiBar tolkKommando={tolk} send={send} kontekst={K} {...ekstra} />
+    </SamtaleLeverandor>
+  );
+}
+
+async function skriv(tekst: string) {
+  const felt = en<HTMLTextAreaElement>("textarea")!;
+  const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+  await act(async () => {
+    setter?.call(felt, tekst);
+    felt.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => {
+    felt.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  });
+}
+const trykk = (el: Element | null | undefined) => act(async () => { (el as HTMLElement).click(); });
+
+describe("AiBar on a store", () => {
+  it("hiding the thread, and unmounting the bar, stop nothing", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    await act(async () => rot.render(bar(lager, send)));
+    await skriv("Spørsmål");
+    expect(status(lager, lager.les().valgt)).toBe("kjorer");
+    await trykk(knapp("Skjul, la den jobbe"));
+    expect(kanaler[0]!.signal.aborted).toBe(false);
+    expect(status(lager, lager.les().valgt)).toBe("kjorer");
+    await act(async () => rot.unmount());
+    rot = createRoot(vert);
+    expect(kanaler[0]!.signal.aborted).toBe(false);
+    expect(lager.les().samtaler[0]!.status).toBe("kjorer");
+    kanaler[0]!.push({ type: "tekst", delta: "Mens baren var borte" });
+    kanaler[0]!.push(ferdig);
+    await tick();
+    expect(lager.les().samtaler[0]!.traad.turer[0]!.tekst).toBe("Mens baren var borte");
+    lager.avslutt();
+  });
+
+  it("Stopp ends it, and the signal says so", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    await act(async () => rot.render(bar(lager, send)));
+    await skriv("Spørsmål");
+    await trykk(knapp("Stopp"));
+    expect(avbruddArsak(kanaler[0]!.signal)).toBe("stopp");
+    expect(lager.les().samtaler[0]!.status).toBe("stoppet");
+  });
+
+  it("a new bar over the same store shows the same conversation, and the sheet stays open", async () => {
+    mobil();
+    const { send } = lagSend();
+    const lager = lagSamtaleLager();
+    const apen = vi.fn();
+    await act(async () => rot.render(bar(lager, send)));
+    await trykk(en(".cw-bar-pill"));
+    await skriv("Hei");
+    expect(en(".cw-bar-sheet")).not.toBeNull();
+    await act(async () => rot.unmount());
+    rot = createRoot(vert);
+    await act(async () => rot.render(bar(lager, send, { onApenEndret: apen })));
+    expect(en(".cw-bar-sheet")).not.toBeNull();
+    expect(en(".cw-bar-sheet")!.textContent).toContain("Hei");
+    expect(apen).toHaveBeenCalledWith(true);
+    lager.avslutt();
+  });
+
+  it("a conversation opened from the list stays open, and sending or new chips do not switch it", async () => {
+    const { send } = lagSend();
+    const lager = lagSamtaleLager();
+    lager.leggInn([
+      jobbTilSamtale({ id: "gammel", sporsmal: "Gammelt", turId: "m1", status: "done", start: 1, tekst: "Før" }),
+      jobbTilSamtale({ id: "annen", sporsmal: "Annet", turId: "m2", status: "done", start: 2, tekst: "Annet svar" }),
+    ]);
+    await act(async () => rot.render(bar(lager, send)));
+    act(() => lager.apne("gammel"));
+    await skriv("Nytt");
+    expect(lager.les().valgt).toBe("gammel");
+    await act(async () => rot.render(
+      <SamtaleLeverandor lager={lager}>
+        <AiBar tolkKommando={tolk} send={send} kontekst={K} kontekstListe={[{ id: "1", label: "Rad" }]} />
+      </SamtaleLeverandor>,
+    ));
+    expect(lager.les().valgt).toBe("gammel");
+    expect(en(".cw-bar-thread")!.textContent).toContain("Gammelt");
+    lager.avslutt();
+  });
+
+  it("the handle says which conversation is shown and what the capsule shows", async () => {
+    mobil();
+    const { send } = lagSend();
+    const lager = lagSamtaleLager();
+    const ref = createRef<AiBarHandle>();
+    await act(async () => rot.render(bar(lager, send, { ref })));
+    expect(ref.current!.samtaleId()).toBe(lager.les().valgt);
+    expect(ref.current!.kapsel()).toBeNull();
+    await act(async () => lager.leggInn([jobbTilSamtale({ id: "j", sporsmal: "Jobb", turId: "m", status: "running", start: Date.now() })]));
+    expect(ref.current!.kapsel()).toEqual({ tilstand: "jobber", antall: 1 });
+    lager.avslutt();
+  });
+
+  it("a card in an answer that ended off screen can tell, and the mark survives a remount", async () => {
+    const { send } = lagSend();
+    const lager = lagSamtaleLager();
+    const sett: boolean[] = [];
+    const renderData: RenderData = (_d, info) => { sett.push(info.ferdigUtenSyn); return <b className="kort">kort</b>; };
+    lager.leggInn([{
+      id: "c1", tittel: "Q", status: "ferdig", lest: false, start: 1,
+      traad: { id: "c1", turer: [{ id: "m1", sporsmal: "Q", statuser: [], tekst: "x", data: [{ navn: "forslag", verdi: 1 }], tilstand: "ferdig", ferdigUtenSyn: true }] },
+    }]);
+    lager.apne("c1");
+    await act(async () => rot.render(bar(lager, send, { renderData })));
+    await act(async () => rot.unmount());
+    rot = createRoot(vert);
+    await act(async () => rot.render(bar(lager, send, { renderData })));
+    expect(en(".kort")).not.toBeNull();
+    expect(sett.every((x) => x === true)).toBe(true);
+    expect(sett.length).toBeGreaterThan(0);
+  });
+});
+
+describe("status pills, toast and capsule", () => {
+  const jobber = (n: number) => Array.from({ length: n }, (_, i) =>
+    jobbTilSamtale({ id: `j${i}`, sporsmal: `Jobb nummer ${i}`, turId: `m${i}`, status: "running", start: Date.now() - 12_000 }));
+
+  it("desktop: up to three pills, the rest fold into «+N», a press opens that conversation", async () => {
+    const { send } = lagSend();
+    const lager = lagSamtaleLager();
+    await act(async () => rot.render(bar(lager, send)));
+    await act(async () => lager.leggInn(jobber(5)));
+    expect(alle(".cw-bar-statuspill")).toHaveLength(3);
+    const flere = en<HTMLButtonElement>(".cw-bar-statuspill-flere")!;
+    expect(flere.textContent).toBe("+2");
+    await trykk(flere);
+    expect(alle(".cw-bar-statuspill")).toHaveLength(5);
+    await trykk(alle(".cw-bar-statuspill")[4]);
+    expect(lager.les().valgt).toBe("j4");
+    expect(en(".cw-bar-thread")!.textContent).toContain("Jobb nummer 4");
+    lager.avslutt();
+  });
+
+  it("a running pill has a dot, the title and a clock; a finished one a ✓ and no dot", async () => {
+    const { send } = lagSend();
+    const lager = lagSamtaleLager();
+    await act(async () => rot.render(bar(lager, send)));
+    await act(async () => lager.leggInn([...jobber(1),
+      jobbTilSamtale({ id: "d", sporsmal: "Ferdig jobb", turId: "md", status: "done", start: 1, tekst: "x", lest: false })]));
+    const [kjorer, ferdigPill] = alle(".cw-bar-statuspill");
+    expect(kjorer!.querySelector(".cw-bar-dot")).not.toBeNull();
+    expect(kjorer!.textContent).toMatch(/Jobb nummer 0\d:\d\d/);
+    expect(ferdigPill!.querySelector(".cw-bar-dot")).toBeNull();
+    expect(ferdigPill!.querySelector(".cw-bar-statuspill-ok")).not.toBeNull();
+    lager.avslutt();
+  });
+
+  it("phone: «N jobber» when more than one runs", async () => {
+    mobil();
+    const { send } = lagSend();
+    const lager = lagSamtaleLager();
+    await act(async () => rot.render(bar(lager, send)));
+    await act(async () => lager.leggInn(jobber(2)));
+    expect(en(".cw-bar-capsule")!.textContent).toMatch(/^2 jobber/);
+    lager.avslutt();
+  });
+
+  it("the toast «Ferdig: … Åpne» stands for 6 seconds, lives in a region that was there before", async () => {
+    vi.useFakeTimers();
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    await act(async () => rot.render(bar(lager, send)));
+    const region = en(".cw-bar-varsel")!;
+    expect(region.getAttribute("role")).toBe("status");
+    await skriv("Hva nå?");
+    await act(async () => { lager.ny(); });
+    await act(async () => { kanaler[0]!.push(ferdig); await vi.advanceTimersByTimeAsync(0); });
+    expect(en(".cw-bar-varsel")).toBe(region);
+    expect(region.textContent).toContain("Ferdig: Hva nå?");
+    expect(region.querySelector("button")!.textContent).toBe("Åpne");
+    await act(async () => { await vi.advanceTimersByTimeAsync(5900); });
+    expect(region.textContent).toContain("Ferdig:");
+    await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+    expect(region.textContent).toBe("");
+    expect(lager.les().samtaler[0]!.lest).toBe(false);
+    lager.avslutt();
+  });
+
+  it("«Åpne» in the toast shows the conversation, and a finish on screen gives no toast", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    await act(async () => rot.render(bar(lager, send)));
+    await skriv("På skjermen");
+    await act(async () => { kanaler[0]!.push(ferdig); });
+    await tick();
+    expect(en(".cw-bar-varsel")!.textContent).toBe("");
+    const første = lager.les().valgt;
+    await skriv("Bort");
+    await act(async () => { lager.ny(); });
+    await act(async () => { kanaler[1]!.push(ferdig); });
+    await tick();
+    await trykk(en(".cw-bar-varsel button"));
+    expect(lager.les().valgt).toBe(første);
+    expect(lager.les().samtaler[0]!.lest).toBe(true);
+    lager.avslutt();
+  });
+});
