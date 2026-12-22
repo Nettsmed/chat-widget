@@ -1372,6 +1372,17 @@
   bottom: 0;
 }
 
+/* The sheet is open: its bottom is the chips, the field and «Skjul, la den jobbe». The toast goes under the header. */
+.cw-bar[data-flate="mobil"] .cw-bar-varsel[data-apen="true"] {
+  top: calc(env(safe-area-inset-top) + 86px);
+  bottom: auto;
+}
+
+.cw-bar[data-flate="mobil"] .cw-bar-varsel[data-apen="true"] .cw-bar-varsel-boks {
+  top: 0;
+  bottom: auto;
+}
+
 @media (pointer: coarse) {
   .cw-bar-varsel-boks .cw-bar-link,
   .cw-bar-bg .cw-bar-button {

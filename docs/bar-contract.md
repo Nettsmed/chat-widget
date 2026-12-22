@@ -311,7 +311,9 @@ and `settSynlig` itself; the app does the rest:
   `RenderData` gets `info.ferdigUtenSyn` and `info.nestenKommando`: a suggestion card holds its action until the user
   presses it, and the app keeps its own mark of what was pressed.
 - **The toast.** The same event gives the toast «Ferdig: {tittel}» with «Åpne» for 6 s (`feilet` for `feil`), in a
-  polite region that stands before its text. «Åpne» is `apne(id)`. A turn that ends on screen gives none.
+  polite region that stands before its text. «Åpne» is `apne(id)`. In an open phone sheet the toast sits under the sheet's header,
+  never over the chips, the field or «Skjul, la den jobbe». After a press on «Åpne» or a status pill (which go away) the focus
+  is in the field on the desktop and in the sheet on the phone. A turn that ends on screen gives none.
 - **Status pills (desktop).** Above the field: up to three, one per conversation that runs or ended unread and is not
   the one on screen: a dot while it runs, the title, the clock, and a ✓ when it is done (a ! when it failed), the ones that run first. More fold into «+N»,
   which opens the rest in the same shape. A press is `apne(id)`. 44 px tall on touch.

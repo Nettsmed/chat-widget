@@ -8,7 +8,9 @@ import type { BarTekster } from "./tekster";
 
 export const VARSEL_MS = 6000;
 
-export function Varsel({ lager, tekster }: { lager: SamtaleLager; tekster: BarTekster }) {
+type Props = { lager: SamtaleLager; tekster: BarTekster; apen: boolean; apne: (samtaleId: string) => void };
+
+export function Varsel({ lager, tekster, apen, apne }: Props) {
   const [varsel, settVarsel] = useState<{ v: SamtaleVarsel; nr: number } | null>(null);
   useEffect(() => lager.abonnerVarsel((v) => settVarsel((n) => ({ v, nr: (n?.nr ?? 0) + 1 }))), [lager]);
   useEffect(() => {
@@ -21,12 +23,12 @@ export function Varsel({ lager, tekster }: { lager: SamtaleLager; tekster: BarTe
       .replaceAll("{tittel}", kortTittel(varsel.v.tittel))
     : "";
   return (
-    <div className="cw-bar-varsel" role="status">
+    <div className="cw-bar-varsel" role="status" data-apen={apen ? "true" : undefined}>
       {varsel ? (
         <div key={varsel.nr} className="cw-bar-varsel-boks" data-status={varsel.v.status}>
           <span>{tekst}</span>
           <button type="button" className="cw-bar-link"
-            onClick={() => { lager.apne(varsel.v.samtaleId); settVarsel(null); }}>
+            onClick={() => { apne(varsel.v.samtaleId); settVarsel(null); }}>
             {tekster.varselApne}
           </button>
         </div>

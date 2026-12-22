@@ -371,10 +371,12 @@ export function AiBar<K>(props: AiBarProps<K>) {
     <Traad key={id} traad={samtale.traad} tekster={tekster} renderData={props.renderData}
       provIgjen={samtale.provIgjen} skjul={lager ? flate.lukk : undefined} />
   ) : null;
-  const varsel = lager ? <Varsel lager={lager} tekster={tekster} /> : null;
+  // The pressed pill or «Åpne» goes away: on the desktop the focus follows into the field (the sheet takes it itself).
+  const visSamtale = (sid: string) => { lager?.apne(sid); if (!mobil) flate.fokuser(); };
+  const varsel = lager ? <Varsel lager={lager} tekster={tekster} apen={apen} apne={visSamtale} /> : null;
   const piller = lager ? (
     <Statuspiller piller={pillerFra(samtale.samtaler ?? [], apen ? id ?? null : null)} tekster={tekster}
-      apne={lager.apne} />
+      apne={visSamtale} />
   ) : null;
   return (
     <div ref={refs.rot} className={["cw-bar", props.className].filter(Boolean).join(" ")}
