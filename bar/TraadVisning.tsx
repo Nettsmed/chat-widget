@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject, type ReactNode } from "react";
 import { MessageText } from "../src/MessageText";
 import { SendteBrikker, ikkeGjenta } from "./KontekstBrikker";
-import { PilNedIkon } from "./ikoner";
+import { LukkIkon, PilNedIkon } from "./ikoner";
 import type { BarTekster } from "./tekster";
 import { erAktiv, type BarDataDel, type BarTraad, type BarTur } from "./traad";
 import { useStaINederst } from "./useStaINederst";
@@ -30,6 +30,8 @@ type Props = {
   provIgjen: (turId: string) => void;
   /** With a conversation store: hides the thread and leaves the running answer running. */
   skjul?: (() => void) | undefined;
+  /** Desktop: closes the thread. The button shows only on a screen without a mouse, where there is no Esc. */
+  lukk?: (() => void) | undefined;
   /** The toast is up over the top of the open sheet: the thread starts below it. */
   varselOppe?: boolean | undefined;
 };
@@ -99,7 +101,7 @@ function useRomForVarsel(ref: RefObject<HTMLElement | null>, oppe: boolean) {
 }
 
 export function Traad({
-  traad, tekster, renderData, renderTekst, provIgjen, skjul, varselOppe = false,
+  traad, tekster, renderData, renderTekst, provIgjen, skjul, lukk, varselOppe = false,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const { visNyttSvar, tilBunns } = useStaINederst(ref, traad);
@@ -109,6 +111,12 @@ export function Traad({
   useEffect(() => { if (antall > 0) tilBunns(); }, [antall, tilBunns]);
   return (
     <div className="cw-bar-thread-wrap">
+      {lukk ? (
+        <div className="cw-bar-thread-topp">
+          <button type="button" className="cw-bar-icon cw-bar-thread-lukk" aria-label={tekster.lukk}
+            title={tekster.lukk} onClick={lukk}><LukkIkon /></button>
+        </div>
+      ) : null}
       <div ref={ref} className="cw-bar-thread" data-varsel={varselOppe ? "true" : undefined} role="log" aria-label={tekster.arkTittel} aria-live="off">
         {traad.turer.map((tur) => (
           <div key={tur.id} className="cw-bar-turn">
