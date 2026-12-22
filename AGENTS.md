@@ -26,4 +26,4 @@ the contract changed first.
   (`data-cw-bar-las`) holds for any number of sheets.
 - Every export of `./bar` stays; an existing assert is never weakened to make a change pass.
 
-Checks: `npm run typecheck`, `npm test`, and the probes `demo/{trykk,bredde,snu,scroll,fokus,kontekst}-probe.mjs`.
+Checks: `npm run typecheck`, `npm test`, and the probes `demo/{trykk,bredde,snu,scroll,fokus,kontekst,felt}-probe.mjs`.
