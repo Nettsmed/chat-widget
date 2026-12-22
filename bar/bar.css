@@ -698,15 +698,18 @@
 /* Start chips: at the bottom of the empty thread, next to the field they fill. */
 .cw-bar-start {
   margin-top: auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 16px 16px 12px;
   font-size: 12px;
   color: var(--ink-muted);
+}
+
+/* Not room for all of it (bar/Ark.tsx measures): none of it, label included. It keeps its place to be measured. */
+.cw-bar-start[data-skjult] {
+  visibility: hidden;
 }
 
 .cw-bar-start > div {

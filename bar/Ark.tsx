@@ -1,7 +1,7 @@
 "use client";
 // Mobile: the thread and the field in a near full-height sheet. Drag down hides it, the keyboard lifts it, and the
 // focus stays in it while it is open.
-import { useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { merkBrukt } from "./fokus";
 import { LukkIkon } from "./ikoner";
 import type { BarTekster } from "./tekster";
@@ -89,11 +89,39 @@ type ForslagProps = {
   velg: (tekst: string) => void;
 };
 
+/**
+ * Whether the suggestions fit whole in the room the sheet has. They keep their natural height, so this compares it
+ * with the body they stand in. A keyboard or a head folded away changes the room; the body tells.
+ */
+function useFarPlass(rad: RefObject<HTMLDivElement | null>) {
+  const [passer, settPasser] = useState(true);
+  useLayoutEffect(() => {
+    const el = rad.current;
+    const kropp = el?.parentElement;
+    if (!el || !kropp) return;
+    const mal = () => settPasser(el.offsetHeight <= kropp.clientHeight);
+    mal();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(mal);
+    ro.observe(kropp);
+    return () => ro.disconnect();
+  });
+  return passer;
+}
+
 /** The chips of an empty thread. A tap fills the field; nothing is sent. */
 export function Startbrikker({ forslag, felt, tittel, velg }: ForslagProps) {
   if (forslag.length === 0 || (felt.trim() && !forslag.some((f) => tekstI(f) === felt))) return null;
+  return <Startrad forslag={forslag} tittel={tittel} velg={velg} />;
+}
+
+/** Whole or not at all: a label without its chips, or half of them, says nothing. */
+function Startrad({ forslag, tittel, velg }: Omit<ForslagProps, "felt">) {
+  const rad = useRef<HTMLDivElement>(null);
+  const passer = useFarPlass(rad);
   return (
-    <div className="cw-bar-start" role="group" aria-label={tittel}>
+    <div ref={rad} className="cw-bar-start" role="group" aria-label={tittel}
+      data-skjult={passer ? undefined : ""} aria-hidden={passer ? undefined : "true"}>
       <span aria-hidden="true">{tittel}</span>
       <div>
         {forslag.map((f) => (
