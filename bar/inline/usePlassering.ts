@@ -7,6 +7,8 @@ const KORT_BREDDE = 440;
 const KANT = 8;
 /** The same as `scroll-margin` on the card. */
 const LUFT = 12;
+/** How far from the marked text iOS's own menu reaches, over or under it. Measured on iOS 26.5. */
+const MENY = 62;
 
 /** `rot` is a zero-height line across the app's container: its corner is the origin, its width what there is to use. */
 type Plasser = (el: HTMLElement, rekt: InlineRekt, rot: DOMRect) => void;
@@ -26,23 +28,50 @@ export const plasserKort: Plasser = (el, rekt, rot) => {
 };
 
 /**
- * How far down the window shows the page. iOS leaves `innerHeight` as it was when the keyboard comes up. Without
- * `offsetTop`: measured in Safari on iOS 26.5 and 27.2, `getBoundingClientRect` counts from the top of what shows.
+ * The part of the window that shows, counted as `getBoundingClientRect` counts. The keyboard shrinks it and leaves
+ * `innerHeight`. Where it starts depends on the browser when the keyboard has panned the page: Chrome measures from
+ * the layout, Safari on iOS from what shows. `pageTop` and the document's own place give the answer for both.
  */
-export function synligHoyde(): number {
+export function synligDel(): { topp: number; bunn: number } {
   const vv = window.visualViewport;
-  return vv && Math.abs(vv.scale - 1) < 0.01 ? Math.min(window.innerHeight, vv.height) : window.innerHeight;
+  if (!vv || Math.abs(vv.scale - 1) >= 0.01) return { topp: 0, bunn: window.innerHeight };
+  const topp = Math.max(0, (vv.pageTop ?? 0) + document.documentElement.getBoundingClientRect().top) || 0;
+  return { topp, bunn: topp + Math.min(window.innerHeight, vv.height) };
 }
 
-/** Brings the whole card that `el` is in into view, moving the page no more than needed. */
+/** What scrolls `el`: a pane, the window, or nothing (a fixed panel). */
+function rulleflate(el: Element): Element | Window | null {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const { overflowY, position } = getComputedStyle(p);
+    if ((overflowY === "auto" || overflowY === "scroll") && p.scrollHeight > p.clientHeight) return p;
+    if (position === "fixed") return null;
+  }
+  return window;
+}
+
+/**
+ * Brings `el` into view, moving the page no more than needed. Safari on iOS 26 counts the page behind its floating bar
+ * and the keyboard as in view, and leaves the foot there, so the rest is measured. The top wins if not all fits.
+ */
+function visHele(el: Element, block: "nearest" | "center") {
+  el.scrollIntoView?.({ block });
+  const { top, bottom } = el.getBoundingClientRect();
+  const { topp, bunn } = synligDel();
+  const mangler = Math.min(bottom + LUFT - bunn, top - LUFT - topp);
+  if (mangler > 0) rulleflate(el)?.scrollBy(0, mangler);
+}
+
+/** Brings the whole card that `el` is in into view. */
 export function visKortet(el: Element | null) {
   const kort = el?.closest(".cw-inline-kort");
-  if (!kort) return;
-  kort.scrollIntoView?.({ block: "nearest" });
-  // Safari on iOS 26 counts the page behind its floating bar as in view, and leaves the card's foot there.
-  const { top, bottom } = kort.getBoundingClientRect();
-  const mangler = Math.min(bottom + LUFT - synligHoyde(), top - LUFT);
-  if (mangler > 0) window.scrollBy(0, mangler);
+  if (kort) visHele(kort, "nearest");
+}
+
+/** Brings a field in the card out from behind the keyboard. */
+export function visFeltet(felt: Element) {
+  const { top, bottom } = felt.getBoundingClientRect();
+  const { topp, bunn } = synligDel();
+  if (top < topp || bottom > bunn) visHele(felt, "center");
 }
 
 /**
@@ -51,12 +80,18 @@ export function visKortet(el: Element | null) {
  */
 export const plasserPille = (mobil: boolean): Plasser => (el, rekt, rot) => {
   const hoyde = el.offsetHeight;
-  const luft = mobil ? 68 : 6;
+  const luft = mobil ? MENY + 6 : 6;
   const over = rekt.top - hoyde - luft;
   const under = rekt.bottom + luft;
   let topp = mobil || over < KANT ? under : over;
-  const nederst = synligHoyde() - KANT - hoyde;
-  if (topp > nederst) topp = Math.max(KANT, Math.min(over, nederst));
+  const del = synligDel();
+  const overst = del.topp + KANT;
+  const nederst = del.bunn - KANT - hoyde;
+  if (topp > nederst) {
+    // With no room for the gap on either side: the bottom, unless that is on the text or a menu right under it.
+    const underTeksten = mobil && over < overst && nederst >= rekt.bottom + MENY;
+    topp = underTeksten ? nederst : Math.max(overst, Math.min(over, nederst));
+  }
   el.style.left = `${venstre(rekt, rot, el.offsetWidth)}px`;
   el.style.top = `${topp - rot.top}px`;
 };

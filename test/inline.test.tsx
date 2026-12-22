@@ -813,6 +813,11 @@ describe("AiInline: on a phone", () => {
   const vv = Object.assign(new EventTarget(), { height: 714, offsetTop: 0, scale: 1 });
   const rull = vi.fn();
   const ekstra = [{ id: "be", navn: "Be om endring", felt: { plassholder: "Hva?" }, kjor: () => ({ ok: true as const }) }];
+  /** Everything on the page stands here; the document itself is not scrolled. */
+  const staar = (topp: number, hoyde: number) => vi.spyOn(Element.prototype, "getBoundingClientRect")
+    .mockImplementation(function (this: Element) {
+      return this === document.documentElement ? new DOMRect() : new DOMRect(0, topp, 360, hoyde);
+    });
   const paaTelefon = async () => {
     const o = oppsett(undefined, { ekstra });
     act(() => vi.advanceTimersByTime(200));
@@ -828,6 +833,7 @@ describe("AiInline: on a phone", () => {
     Element.prototype.scrollIntoView = rull;
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   });
@@ -851,7 +857,7 @@ describe("AiInline: on a phone", () => {
     await paaTelefon();
     await trykk("Skriv bedre");
     await trykk("Be om endring");
-    const rekt = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 640, 300, 50));
+    const rekt = staar(640, 50);
     act(() => { document.dispatchEvent(new Event("pointerdown")); document.dispatchEvent(new Event("scroll")); });
     rull.mockClear();
     vv.height = 404;
@@ -889,12 +895,45 @@ describe("AiInline: on a phone", () => {
     const flytt = vi.fn();
     vi.stubGlobal("scrollBy", flytt);
     await paaTelefon();
-    const rekt = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 271, 360, 505));
+    const rekt = staar(271, 505);
     await trykk("Skriv bedre");
     expect(flytt).toHaveBeenLastCalledWith(0, 776 + 12 - 714);
-    rekt.mockReturnValue(new DOMRect(0, 40, 360, 760)); // taller than the screen: its top stays in view
+    rekt.mockRestore();
+    staar(40, 760); // taller than the screen: its top stays in view
     await trykk("Be om endring");
     expect(flytt).toHaveBeenLastCalledWith(0, 40 - 12);
+  });
+
+  it("in a fixed panel the page behind stays, and in a scroll pane the pane moves", async () => {
+    const side = vi.fn();
+    const rute = vi.fn();
+    vi.stubGlobal("scrollBy", side);
+    vert.style.position = "fixed";
+    await paaTelefon();
+    const rekt = staar(271, 505);
+    await trykk("Skriv bedre");
+    expect(side).not.toHaveBeenCalled();
+    vert.style.overflowY = "auto";
+    const maal = { scrollHeight: { value: 900 }, clientHeight: { value: 700 }, scrollBy: { value: rute } };
+    Object.defineProperties(vert, maal);
+    await trykk("Be om endring");
+    expect(side).not.toHaveBeenCalled();
+    expect(rute).toHaveBeenLastCalledWith(0, 74);
+    rekt.mockRestore();
+  });
+
+  it("a field the user scrolled away from stays away when the keyboard or the browser's bar goes", async () => {
+    await paaTelefon();
+    await trykk("Skriv bedre");
+    await trykk("Be om endring");
+    const rekt = staar(-200, 50);
+    act(() => { document.dispatchEvent(new Event("wheel")); document.dispatchEvent(new Event("scroll")); });
+    rull.mockClear();
+    for (const hoyde of [658, 714]) {
+      vv.height = hoyde;
+      act(() => { vv.dispatchEvent(new Event("resize")); });
+    }
+    expect(rull).not.toHaveBeenCalled();
     rekt.mockRestore();
   });
 

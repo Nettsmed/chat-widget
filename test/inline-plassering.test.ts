@@ -39,6 +39,18 @@ describe("plasserPille on a phone", () => {
     expect(y + HOYDE).toBeLessThanOrEqual(714);
   });
 
+  it("stands under several lines when the gap fits on neither side: the menu is over them or right under", () => {
+    vi.stubGlobal("innerHeight", 714);
+    vi.stubGlobal("visualViewport", { height: 404, scale: 1 });
+    expect(topp({ top: 80, bottom: 290 })).toBeGreaterThanOrEqual(290 + 62);
+  });
+
+  it("counts from what shows where the browser measures from the layout, as Chrome does", () => {
+    vi.stubGlobal("innerHeight", 714);
+    vi.stubGlobal("visualViewport", { height: 404, scale: 1, pageTop: 200 });
+    expect(topp({ top: 450, bottom: 470 })).toBeGreaterThan(470 + 62); // 200 to 604 shows
+  });
+
   it("a mouse has no such menu: right over the text", () => {
     vi.stubGlobal("innerHeight", 800);
     expect(topp({ top: 300, bottom: 320 }, false)).toBe(300 - HOYDE - 6);

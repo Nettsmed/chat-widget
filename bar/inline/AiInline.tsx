@@ -11,7 +11,7 @@ import type {
 } from "./types";
 import { useAngrelinje, type Angrelinje } from "./useAngrelinje";
 import { useInlineOkt, type InlineOkt } from "./useInlineOkt";
-import { plasserKort, plasserPille, synligHoyde, usePlassering, visKortet } from "./usePlassering";
+import { plasserKort, plasserPille, usePlassering, visFeltet, visKortet } from "./usePlassering";
 import { Valgliste } from "./Valgliste";
 
 export type InlineApenInfo<M> = {
@@ -123,8 +123,13 @@ function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synl
   useEffect(() => {
     const vv = window.visualViewport;
     if (!apen || !vv) return;
+    let forrige = vv.height;
+    let full = vv.height;
     const endret = () => {
       if (Math.abs(vv.scale - 1) >= 0.01) return; // a pinch
+      const krympet = vv.height < forrige;
+      forrige = vv.height;
+      full = Math.max(full, vv.height);
       const naa = document.activeElement;
       const iKortet = !!kortRef.current?.contains(naa);
       if (!iKortet && naa && naa !== document.body) return; // the user writes somewhere else
@@ -133,9 +138,8 @@ function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synl
         if (synlig.current) visKortet(kortRef.current);
         return;
       }
-      const r = felt.getBoundingClientRect();
-      // The middle of the page is over the keyboard; its bottom edge, where «nearest» would put the field, is not.
-      if (r.top < 0 || r.bottom > synligHoyde()) felt.scrollIntoView?.({ block: "center" });
+      // The keyboard came up. The browser's own bar takes less, and then the user may have scrolled away.
+      if (krympet && full - vv.height > 100) visFeltet(felt);
     };
     vv.addEventListener("resize", endret);
     return () => vv.removeEventListener("resize", endret);
