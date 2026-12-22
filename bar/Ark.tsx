@@ -28,6 +28,9 @@ function holdFokus(e: KeyboardEvent<HTMLElement>, ark: HTMLElement | null) {
   mal.focus();
 }
 
+/** With less than this (px) over the keyboard, a phone on its side, the head gives its place to the field. */
+const LAV_PX = 220;
+
 type Props = {
   arkRef: RefObject<HTMLDivElement | null>;
   tekster: BarTekster;
@@ -54,6 +57,7 @@ export function Ark({ arkRef, tekster, lukk, venstre, hoyre, kropp, komponist }:
       <div ref={slorRef} className="cw-bar-scrim" onClick={lukk} aria-hidden="true" />
       <div ref={arkRef} className="cw-bar-sheet" role="dialog" aria-modal="true" aria-label={tekster.arkTittel}
         tabIndex={-1} style={plass} data-tastatur={synlig?.tastatur ? "true" : undefined}
+        data-lav={synlig?.tastatur && synlig.height < LAV_PX ? "true" : undefined}
         onKeyDown={(e) => holdFokus(e, arkRef.current)}>
         <div className="cw-bar-grab" aria-hidden="true" />
         <div className="cw-bar-sheet-head">
