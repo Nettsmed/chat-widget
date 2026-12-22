@@ -255,13 +255,20 @@
   max-width: 100%;
 }
 
+/* Rows of 30px and a 6px gap: the box is three whole rows high and a scroll stops at a row, so none is cut. */
 .cw-bar-ctx[data-apen] {
   flex-wrap: wrap;
-  max-height: 8.5rem;
+  max-height: calc(3 * 30px + 2 * 6px + 4px);
   padding: 2px;
   margin: -2px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scroll-snap-type: y proximity;
+  scroll-padding: 2px;
+}
+
+.cw-bar-ctx[data-apen] .cw-bar-ctx-chip {
+  scroll-snap-align: start;
 }
 
 @keyframes cw-bar-ny {
@@ -901,6 +908,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .cw-bar-sheet-body .cw-bar-thread-wrap {
@@ -917,15 +925,18 @@
 /* Start chips: at the bottom of the empty thread, next to the field they fill. */
 .cw-bar-start {
   margin-top: auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 16px 16px 12px;
   font-size: 12px;
   color: var(--ink-muted);
+}
+
+/* Not room for all of it (bar/Ark.tsx measures): none of it, label included. It keeps its place to be measured. */
+.cw-bar-start[data-skjult] {
+  visibility: hidden;
 }
 
 .cw-bar-start > div {
@@ -976,6 +987,11 @@
 .cw-bar-sheet-foot .cw-bar-chip-slot {
   flex: 0 0 100%;
   max-width: 100%;
+}
+
+/* Rows of 38px here: three of them. */
+.cw-bar-sheet-foot .cw-bar-ctx[data-apen] {
+  max-height: calc(3 * 38px + 2 * 6px + 4px);
 }
 
 /* A finger presses here: the chip is 38px tall and its ✕ at least 36px square. */
@@ -1058,23 +1074,19 @@
   max-width: 30%;
 }
 
-/* Open «+N» here has no room for a row of its own: it wraps in its slot, which scrolls. */
+/* Open «+N» on its side: the chips wrap over the full width and the field has its row below, as in a portrait sheet. */
 .cw-bar-sheet[data-lav] .cw-bar-composer[data-kontekst-apen] {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 .cw-bar-sheet[data-lav] .cw-bar-composer[data-kontekst-apen] .cw-bar-chip-slot {
-  flex: none;
-  max-width: 50%;
+  flex: 0 0 100%;
+  max-width: 100%;
 }
 
-.cw-bar-sheet[data-lav] .cw-bar-ctx[data-apen] {
-  max-height: 5rem;
-}
-
-/* Over the keyboard the open chips give way to the field: a row and a half, the rest by scrolling. */
-.cw-bar-sheet[data-tastatur]:not([data-lav]) .cw-bar-ctx[data-apen] {
-  max-height: 3.5rem;
+/* Over a keyboard the box gives way to the field: two whole rows, the rest by scrolling. */
+.cw-bar-sheet[data-tastatur] .cw-bar-ctx[data-apen] {
+  max-height: calc(2 * 38px + 6px + 4px);
 }
 
 .cw-bar-sheet[data-lav] .cw-bar-field {

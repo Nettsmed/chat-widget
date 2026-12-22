@@ -36,11 +36,37 @@ const mal = (apen = false) => {
     knapperInne: knapper.every((b) => apen || inne(b)),
     sideveis: document.documentElement.scrollWidth <= innerWidth,
     ikkeAvskaaret: synlige.every((c) => c.scrollWidth <= c.clientWidth + 1 || c.querySelector(".cw-bar-ctx-label")),
+    // Opened: whole rows (a chip is in the box or out of it, never half), the full width, the field on its own row.
+    heleRader: !apen || !boks || alle.every((c) => {
+      const r = c.getBoundingClientRect(), b = boks.getBoundingClientRect();
+      return (r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5) || r.top >= b.bottom - 0.5 || r.bottom <= b.top + 0.5;
+    }),
+    fullBredde: !apen || !boks || boks.getBoundingClientRect().width >= 0.8 * boks.closest(".cw-bar-composer").clientWidth,
+    feltForan: !apen || !boks || !felt || felt.getBoundingClientRect().top >= boks.getBoundingClientRect().bottom - 1,
+    feltSynlig: !felt || felt.getBoundingClientRect().bottom <= (window.visualViewport?.height ?? innerHeight) + 0.5,
+    forslag: (() => {
+      const st = document.querySelector(".cw-bar-start");
+      if (!st || getComputedStyle(st).visibility === "hidden") return true;
+      const kropp = st.parentElement.getBoundingClientRect();
+      return [st, ...st.querySelectorAll("span, .cw-bar-chip")].every((e) => {
+        const r = e.getBoundingClientRect();
+        return r.top >= kropp.top - 0.5 && r.bottom <= kropp.bottom + 0.5;
+      });
+    })(),
     trykkflate: !ark || knapper.every((b) => hoyde(b) >= 36 || b.className.includes("more") && hoyde(b) >= 36),
   };
   return {
     antall: synlige.length, felt: felt && Math.round(felt.getBoundingClientRect().width),
     brudd: Object.keys(krav).filter((k) => !krav[k]),
+  };
+};
+
+const FALSK_TASTATUR = () => {
+  const vv = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1 });
+  Object.defineProperty(window, "visualViewport", { value: vv });
+  window.tastatur = (h) => {
+    vv.height = innerHeight - h;
+    vv.dispatchEvent(new Event("resize"));
   };
 };
 
@@ -63,8 +89,39 @@ const base = server.resolvedUrls.local[0];
 const browser = await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }));
 if (mappe) await mkdir(mappe, { recursive: true });
 
+/** The sheet with a keyboard up (a grey box is not needed: the visual viewport is what the sheet follows). */
+async function tastaturTilstander(side, tag, kb) {
+  for (const antall of [1, 3, 8]) {
+    for (const apen of [false, true]) {
+      await apne(side, `?chips=${antall}${side.viewportSize().width === 844 ? "&mobil=960" : ""}`);
+      await side.locator(".cw-bar-field").focus();
+      await side.evaluate((h) => window.tastatur(h), kb);
+      await side.waitForTimeout(250);
+      const mer = side.locator(".cw-bar-ctx-more:visible");
+      if (apen) {
+        if (!(await mer.count())) continue;
+        await mer.tap();
+        await side.waitForTimeout(150);
+      }
+      const r = await side.evaluate(mal, apen);
+      sjekk(`${tag} keyboard ${antall} chips${apen ? " opened" : ""}`, r.brudd.length === 0,
+        `synlige ${r.antall}, felt ${r.felt}px ${r.brudd.join(",")}`);
+      await bilde(side, `${tag}-tastatur-${antall}${apen ? "-apen" : ""}`);
+    }
+  }
+  // The empty sheet: the suggestions are there whole, with their label, or not at all.
+  await apne(side, `?chips=0${side.viewportSize().width === 844 ? "&mobil=960" : ""}`);
+  await side.locator(".cw-bar-field").focus();
+  await side.evaluate((h) => window.tastatur(h), kb);
+  await side.waitForTimeout(250);
+  const t = await side.evaluate(mal);
+  sjekk(`${tag} keyboard, suggestions`, t.brudd.length === 0, t.brudd.join(","));
+  await bilde(side, `${tag}-tastatur-forslag`);
+}
+
 for (const [width, height, touch] of STORRELSER) {
   const side = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch && width < 760 });
+  await side.addInitScript(FALSK_TASTATUR);
   const tag = `${width}x${height}`;
   for (const [navn, query] of [["1", "?chips=1"], ["3", "?chips=3"], ["8", "?chips=8"], ["lang", `?chips=${LANG}`]]) {
     await apne(side, query);
@@ -81,6 +138,7 @@ for (const [width, height, touch] of STORRELSER) {
     sjekk(`${tag} 8 chips opened`, r.brudd.length === 0, `synlige ${r.antall}, felt ${r.felt}px ${r.brudd.join(",")}`);
     await bilde(side, `${tag}-chips-8-apen`);
   }
+  if (touch) await tastaturTilstander(side, tag, width === 844 ? 200 : 336);
   await side.close();
 }
 await browser.close();
