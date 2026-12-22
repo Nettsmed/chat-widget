@@ -20,6 +20,12 @@ type Valg = {
   onApenEndret: ((apen: boolean) => void) | undefined;
 };
 
+/** On the desktop the caret stays where it is. */
+function fokuserBarfelt(felt: HTMLTextAreaElement | null, mobil: boolean) {
+  if (mobil) fokuserFelt(felt, { preventScroll: true });
+  else felt?.focus({ preventScroll: false });
+}
+
 /**
  * `fokuser` is ⌘J and the pill (opens, focus in the field); `apne` opens without raising the keyboard. `mobil` is the
  * form the bar has: an open sheet stays one when the phone turns past the breakpoint, and the form follows the width
@@ -39,14 +45,14 @@ export function useApen({ smal, refs, snarveier, onApenEndret }: Valg) {
   const fokuser = useCallback(() => {
     skalFokusere.current = true;
     settApen(true);
-    fokuserFelt(refs.felt.current, { preventScroll: mobil });
+    fokuserBarfelt(refs.felt.current, mobil);
   }, [mobil, refs]);
   const lukk = useCallback(() => settApen(false), []);
   useSnarveier(fokuser, lukk, snarveier, refs.rot);
   useFokusflyt(mobil && apen, skalFokusere, refs);
   useFokusvakt(mobil, refs);
   useLayoutEffect(() => {
-    if (apen && skalFokusere.current) fokuserFelt(refs.felt.current, { preventScroll: mobil });
+    if (apen && skalFokusere.current) fokuserBarfelt(refs.felt.current, mobil);
     skalFokusere.current = false;
   }, [apen, mobil, refs]);
   return { mobil, apen, apne, fokuser, lukk };

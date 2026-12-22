@@ -19,7 +19,7 @@ All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile s
 ### Changed
 - Esc acts only when the focus is inside the bar, so closing the app's own popover leaves the thread open.
 - The open sheet keeps Tab inside it and gives the focus back to the pill when it closes.
-- An open sheet stays a sheet until it closes, also when the phone is turned past `mobilBredde`: the field, focus, text and running answer stay. Closed there, the bar takes the desktop form and no keyboard comes up.
+- An open sheet stays a sheet until it closes, also when the phone is turned past `mobilBredde`: the field, focus, text and running answer stay. Closed there, the bar takes the desktop form and no keyboard comes up. Two consequences for the app: a slot it chooses by width (`useErMobil` too) goes away in the open sheet at the turn, with a recording in it; and an element around the bar that CSS hides over the breakpoint hides the open sheet and leaves the page locked, so keep it displayed while the sheet is open.
 - With less than 220 px over the keyboard, a phone on its side, the sheet's head gives its place to the field and Send.
 - The open sheet locks the page behind it: the attribute `data-cw-bar-las` (`overflow: hidden` in bar.css) on `<html>`, or on `<body>` when `<html>` sets no overflow. The page's place is held while the sheet is open, also when iOS scrolls the page for its keyboard. An app that locks the page itself for the sheet must drop that, and one that scrolls the page does it after the sheet has closed.
 - A placeholder that does not fit ends in an ellipsis. The visible one is `.cw-bar-placeholder`; styling `.cw-bar-field::placeholder` no longer shows.

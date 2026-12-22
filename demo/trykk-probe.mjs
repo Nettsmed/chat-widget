@@ -94,7 +94,7 @@ await page.evaluate(() => document.querySelector(".cw-bar-field").setSelectionRa
 await beror([await midt(".cw-bar-field")]);
 t = await tilstand();
 const utkast = [fraPille, t.caret];
-krev("a kept draft goes on at its end, from the pill and from a tap", utkast.join() === "9,9", utkast);
+krev("a kept draft goes on at its end, and then where the user puts the caret", utkast.join() === "9,0", utkast);
 await slippFokus();
 
 await page.setViewportSize({ width: 844, height: 390 });

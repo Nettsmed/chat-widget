@@ -115,7 +115,7 @@ function observatorer() {
     observe() { alle.add(this.f); }
     disconnect() { alle.delete(this.f); }
   });
-  return () => alle.forEach((f) => f());
+  return Object.assign(() => alle.forEach((f) => f()), { antall: () => alle.size });
 }
 
 describe("drag to hide", () => {
@@ -596,6 +596,9 @@ describe("a phone that turns", () => {
     bredde = 700;
     await ramme();
     expect(felt()!.style.height).toBe("40px");
+    expect(meld.antall()).toBe(1);
+    await lukkArk();
+    expect(meld.antall()).toBe(0);
     maal.forEach((m) => m.mockRestore());
   });
 });
@@ -841,6 +844,39 @@ describe("a tap in a field of the sheet", () => {
     act(() => ark()!.focus());
     await trykkFelt(felt()!);
     expect(felt()!.selectionStart).toBe(5);
+  });
+
+  it("leaves a caret the user put at the start, however the field got its focus", async () => {
+    const { ref } = oppsett();
+    act(() => ref.current!.settTekst("flytt møtet"));
+    act(() => ref.current!.apne());
+    act(() => felt()!.focus()); // the browser's own focus: Tab, a mouse
+    felt()!.setSelectionRange(0, 0);
+    act(() => ref.current!.fokuser());
+    expect(felt()!.selectionStart).toBe(0);
+    act(() => ark()!.focus());
+    await trykkFelt(felt()!);
+    expect(felt()!.selectionStart).toBe(0);
+    act(() => ref.current!.lukk());
+    await trykk(pille()); // mounted anew
+    felt()!.setSelectionRange(0, 0);
+    act(() => ref.current!.fokuser());
+    expect(felt()!.selectionStart).toBe(0);
+  });
+
+  it("⌘J on the desktop bar leaves the caret alone, with the focus in the field and without", async () => {
+    vi.stubGlobal("matchMedia", (media: string) => ({
+      matches: false, media, addEventListener: () => {}, removeEventListener: () => {},
+    }));
+    oppsett();
+    skriv("hello world");
+    act(() => felt()!.focus());
+    for (const mist of [false, true]) {
+      felt()!.setSelectionRange(0, 0);
+      if (mist) act(() => felt()!.blur());
+      await tast(document, { key: "j", ctrlKey: true });
+      expect([document.activeElement === felt(), felt()!.selectionStart]).toEqual([true, 0]);
+    }
   });
 
   it("gives an app's field its one click, and leaves a readonly one alone", async () => {

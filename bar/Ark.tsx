@@ -2,6 +2,7 @@
 // Mobile: the thread and the field in a near full-height sheet. Drag down hides it, the keyboard lifts it, and the
 // focus stays in it while it is open.
 import { useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { merkBrukt } from "./fokus";
 import { LukkIkon } from "./ikoner";
 import type { BarTekster } from "./tekster";
 import { useSynlig } from "./tastatur";
@@ -58,7 +59,7 @@ export function Ark({ arkRef, tekster, lukk, venstre, hoyre, kropp, komponist }:
       <div ref={arkRef} className="cw-bar-sheet" role="dialog" aria-modal="true" aria-label={tekster.arkTittel}
         tabIndex={-1} style={plass} data-tastatur={synlig?.tastatur ? "true" : undefined}
         data-lav={synlig?.tastatur && synlig.height < LAV_PX ? "true" : undefined}
-        onKeyDown={(e) => holdFokus(e, arkRef.current)}>
+        onFocus={(e) => merkBrukt(e.target)} onKeyDown={(e) => holdFokus(e, arkRef.current)}>
         <div className="cw-bar-grab" aria-hidden="true" />
         <div className="cw-bar-sheet-head">
           {venstre ? <div className="cw-bar-head-slot">{venstre}</div> : null}
