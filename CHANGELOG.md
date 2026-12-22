@@ -10,11 +10,11 @@ All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile s
 
 ### Added
 - Mobile sheet: drag down to hide (grabber, head, or the thread at its top), and `visualViewport` lifts it over the keyboard. The thread stays at the bottom if it was there, else «Nytt svar» shows. Hiding never stops an answer.
-- Status capsule in the pill while the sheet is hidden: «Jobber 0:12» while it runs, «Ferdig» with ✓ when done, «Feilet» with «!» when failed, until the sheet opens. It says the state in one word that always fits; the question is in its accessible name and in the sheet. On a pill narrower than 175px the clock goes, not the word. Beside a capsule on a pill narrower than 340px the placeholder is hidden, so it is whole or gone.
+- Status capsule in the pill while the sheet is hidden: «Jobber 0:12» while it runs, «Ferdig» with ✓ when done, «Feilet» with «!» when failed, until the sheet opens. It says the state in one word; the question (cut at 40 characters) is in its accessible name and in the sheet. When the capsule is too wide for its pill the clock wraps out first, never the word; a long `kapselJobber` is cut with an ellipsis. Beside a capsule the placeholder is whole or gone, so it is never cut to «S…». A finished or failed answer is also said once in a polite live region; the clock is not.
 - `feltVerktoy` (the mic's slot in the field row), `arkVenstre` and `arkHoyre` (the sheet's head), `startforslag` (chips in an empty thread; a tap fills the field and sends nothing).
 - `BarTraad.id`: the app can show another conversation while an answer runs; it goes on and `onTraadEndret` reports it by `id`. `onVelgSamtale(id)`: the capsule was tapped for a conversation that is not shown.
 - `AiBarHandle.apne()` (open without the keyboard), `leggTilTekst(tekst)` (add dictated text) and `stopp(samtaleId?)`. Helper `ryddTraad(traad)`.
-- `BarTekster`: `forslag`, `kapselJobber`, `kapselFerdig`, `kapselFeil`, `kapselFlere`, and the optional `mobilPilleKort`: a short pill text for a screen under 360px, swapped by CSS (both texts are in the markup, so nothing flashes; the pill's accessible name stays `mobilPille`). Without it the pill is as before. Type `Startforslag`.
+- `BarTekster`: `forslag`, `kapselJobber`, `kapselFerdig`, `kapselFeil`, `kapselFlere`, and the optional `mobilPilleKort`: a short pill text for a screen under 360px, swapped by CSS (both texts are in the markup, so nothing flashes). The pill's accessible name is `mobilPille` in every state and width, also when CSS hides its text beside a capsule. Type `Startforslag`.
 
 ### Changed
 - Esc acts only when the focus is inside the bar, so closing the app's own popover leaves the thread open.
@@ -25,7 +25,7 @@ All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile s
 - A placeholder that does not fit ends in an ellipsis. The visible one is `.cw-bar-placeholder`; styling `.cw-bar-field::placeholder` no longer shows.
 - On a phone the context chip has its own row above the field, so neither is cut.
 - The bar paints no background of its own. An app that lets content scroll under it gives it one, through its own wrapper. `--page` leaves the token list.
-- `.cw-bar-pill` is now a button inside `.cw-bar-pill-shell`, which carries the border, shadow and position, and is a size container (`container-type: inline-size`): give it a width from its parent, as `pille="innebygd"` does with `width: 100%`.
+- `.cw-bar-pill` is now a button inside `.cw-bar-pill-shell`, which carries the border, shadow and position.
 
 ### Fixed
 - The field stays above Safari's floating bar on iOS 27, which sometimes reports the visible height 100 px too tall.

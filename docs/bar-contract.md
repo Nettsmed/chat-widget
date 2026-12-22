@@ -64,13 +64,15 @@ not change what they claim.
   Do not set `overflow` on `<html>` yourself while the sheet is open: a `<body>` with a height then jumps to its top.
 - **Capsule:** with the sheet hidden, the pill shows an answer that runs, and one that ended until it is opened. It says
   the state in one word: `kapselJobber` with the clock («Jobber 0:12»), `kapselFerdig`, `kapselFeil`; with several
-  running, `N` + `kapselFlere`. The question is in its accessible name («Ferdig: Hva er neste steg?») and in the
-  sheet, never cut into the capsule. It is not capped at a share of the pill. On a pill narrower than 175px the clock
-  goes, not the word; beside a capsule on a pill narrower than 340px the placeholder is hidden, so it is whole or gone.
-  The pill is a size container (`container-type: inline-size`): its width comes from its parent.
+  running, `N` + `kapselFlere`. The question is in its accessible name («Ferdig: Hva er neste steg?»), cut at 40
+  characters, and in the sheet; it is never in the capsule. The capsule is not capped at a share of the pill; it leaves
+  the pill its ✦. When it is too wide for the pill the clock wraps out of it first, never the word, and a long
+  `kapselJobber` is cut with an ellipsis. Beside a capsule the placeholder shows whole or not at all, by wrapping: there
+  is no container, so a pill in a parent that shrinks to its content (`pille="innebygd"`) keeps the width its content
+  gives it. A finished or failed answer is said once in a polite live region («Ferdig: …»); the running clock is not.
 - **Pill text:** `tekster.mobilPille` is the pill's text and its accessible name. `tekster.mobilPilleKort` (optional) is
-  shown instead on a screen under 360px, by CSS (both are in the markup, so nothing flashes). Without it the pill is
-  as before.
+  shown instead on a screen under 360px, by CSS (both are in the markup, so nothing flashes). The pill's accessible name is
+  `mobilPille` in every state and width.
 - **Focus:** Tab stays in the open sheet. Focus the app moves elsewhere (its own popover) is left alone. On close the
   focus returns to the pill (the bar itself, if the phone lies on its side), unless the app has moved it.
 - **Slots:** `feltVerktoy` (field row, before Send), `arkVenstre` and `arkHoyre` (head). Class `cw-bar-icon` gives a button

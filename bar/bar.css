@@ -513,32 +513,43 @@
   }
 }
 
-/* With a status capsule beside it, the placeholder is shown whole or not at all: «S…» says nothing. */
-.cw-bar-pill-shell {
-  container-type: inline-size;
+/* Beside a status capsule the placeholder is shown whole or not at all («S…» says nothing): the pill wraps, and what
+   does not fit beside the ✦ goes to a second line that its height clips. No container, so a pill in a parent that
+   shrinks to its content keeps the width its content gives it. The ✦ keeps its 54px. */
+.cw-bar-pill-shell:has(.cw-bar-capsule) .cw-bar-pill {
+  min-width: 54px;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
 }
 
-@container (max-width: 340px) {
-  .cw-bar-pill-shell:has(.cw-bar-capsule) .cw-bar-pill span {
-    display: none;
-  }
+.cw-bar-pill-shell:has(.cw-bar-capsule) .cw-bar-pill svg {
+  margin-block: 18px;
 }
 
-/* The pill keeps its ✦ (56px) and the capsule needs 117px with the clock, 80px without: under 175px, no clock. */
-@container (max-width: 175px) {
-  .cw-bar-pill-shell .cw-bar-capsule .cw-bar-ref {
-    display: none;
-  }
+/* A state change for a screen reader: said once, by the polite region the pill holds. */
+.cw-bar-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* The status capsule: an answer that runs, or has ended and is not seen yet. */
 .cw-bar-capsule {
   flex: none;
-  /* The capsule says the state in a word («Jobber 0:12»): it needs no share of the pill and is never cut. */
-  max-width: 100%;
+  /* The state in a word («Jobber 0:12»), never a share of the pill. It leaves the pill its ✦ (54px + the margin). The
+     clock wraps out of the capsule's one line when it does not fit beside the word, and the word is cut by an ellipsis
+     before it can wrap itself. */
+  max-width: calc(100% - 60px);
   height: 42px;
   margin-right: 6px;
   display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
   align-items: center;
   gap: 7px;
   padding: 0 12px;
@@ -552,6 +563,11 @@
 .cw-bar-capsule svg,
 .cw-bar-capsule small {
   flex: none;
+}
+
+.cw-bar-capsule span {
+  max-width: calc(100% - 22px);
+  line-height: 42px;
 }
 
 .cw-bar-capsule small {
