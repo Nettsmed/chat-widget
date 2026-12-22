@@ -224,6 +224,11 @@ export const POST = createChatHandler({
 });
 ```
 
+## Core (`./kjerne`)
+
+What every format runs on, without a UI: the stream, one conversation, the store, and `sendFraRute`, a ready connection to a
+route made with `createChatHandler`. How the package is layered and where a change belongs: [docs/lag.md](docs/lag.md).
+
 ## Dashboard bar (`./bar`)
 
 The AI bar for dashboards (Utsikt, intern.nettsmed) is a separate surface with its own contract:

@@ -8,9 +8,10 @@
 // Test-only: runs under vitest in Node. Paths are relative to the working directory (the repo root).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { erBarHendelse, erSlutt } from "../strom";
-import { BAR_TOKENS } from "../tokens";
-import type { BarHendelse, BarUtsending, KontekstElement, Send, TolkKommando, Tolking } from "../types";
+import { erBarHendelse, erSlutt } from "../../kjerne/strom";
+import { BAR_TOKENS } from "../../klosser/tokens";
+import type { BarHendelse, BarUtsending, KontekstElement, Send } from "../../kjerne/types";
+import type { TolkKommando, Tolking } from "../types";
 import { definerteTokens } from "./css";
 
 export { cssBrudd, definerteTokens } from "./css";

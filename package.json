@@ -1,6 +1,6 @@
 {
   "name": "@nettsmed/chat-widget",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "private": false,
   "license": "UNLICENSED",
   "repository": {
@@ -16,6 +16,8 @@
     "server",
     "public",
     "styles",
+    "kjerne",
+    "klosser",
     "bar",
     "AGENTS-block.md"
   ],
@@ -38,6 +40,14 @@
     "./styles.css": "./styles/widget.css",
     "./widget.js": "./public/widget.js",
     "./site-bridge.js": "./public/site-bridge.js",
+    "./kjerne": {
+      "types": "./kjerne/index.ts",
+      "default": "./kjerne/index.ts"
+    },
+    "./kjerne/react": {
+      "types": "./klosser/kroker.ts",
+      "default": "./klosser/kroker.ts"
+    },
     "./bar": {
       "types": "./bar/index.ts",
       "default": "./bar/index.ts"

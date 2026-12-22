@@ -6,24 +6,27 @@ import {
   type ReactNode, type Ref,
 } from "react";
 import { flushSync } from "react-dom";
-import { Ark, Startbrikker, type Startforslag } from "./Ark";
-import { kapselFor, type BarJobb } from "./jobber";
+import { Ark, Startbrikker, type Startforslag } from "../klosser/Ark";
+import { SendteBrikker } from "./KontekstBrikker";
+import { kapselFor, type BarJobb } from "../kjerne/jobber";
 import { Hint, Komponist, type Utfall } from "./Komponist";
 import { Pille } from "./Pille";
 import { useSamtaleLager } from "./SamtaleLeverandor";
-import type { SamtaleLager } from "./samtaler";
+import type { SamtaleLager } from "../kjerne/samtaler";
 import { pillerFra, Statuspiller } from "./Statuspiller";
 import { Varsel } from "./Varsel";
-import { useLagerSamtale } from "./useLagerSamtale";
+import { useLagerSamtale } from "../klosser/useLagerSamtale";
 import { STANDARD_TEKSTER, type BarTekster } from "./tekster";
-import { Traad, type RenderData, type RenderTekst } from "./TraadVisning";
-import type { BarTraad } from "./traad";
+import { Traad, type RenderData, type RenderTekst } from "../klosser/TraadVisning";
+import type { BarTraad } from "../kjerne/traad";
 import { useApen, type BarRefs } from "./useApen";
-import { useBarSamtale, type BarSamtale } from "./useBarSamtale";
-import { mobilSporring, useErHydrert, useErMobil } from "./useErMobil";
-import { useTraadMelding } from "./useTraadMelding";
+import type { BarSamtale } from "../klosser/samtale";
+import { useBarSamtale } from "./useBarSamtale";
+import { mobilSporring, useErHydrert, useErMobil } from "../klosser/useErMobil";
+import { useTraadMelding } from "../klosser/useTraadMelding";
 import { kopierKontekst } from "./kontekst";
-import type { KontekstElement, Send, TolkKommando, Tolking } from "./types";
+import type { KontekstElement, Send } from "../kjerne/types";
+import type { TolkKommando, Tolking } from "./types";
 
 /** What the app can do to the bar through `ref`. */
 export type AiBarHandle = {
@@ -376,6 +379,7 @@ export function AiBar<K>(props: AiBarProps<K>) {
   const traad = turer.length > 0 ? (
     <Traad key={id} traad={samtale.traad} tekster={tekster} renderData={props.renderData}
       renderTekst={props.renderTekst} provIgjen={samtale.provIgjen}
+      sendtMed={(liste) => <SendteBrikker liste={liste} tekster={tekster} />}
       skjul={lager ? flate.lukk : undefined} lukk={mobil ? undefined : flate.lukk}
       varselOppe={mobil && varselOppe} />
   ) : null;

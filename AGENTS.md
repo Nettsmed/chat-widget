@@ -3,9 +3,11 @@
 `@nettsmed/chat-widget`: the widget, the server surface and the AI bar (`./bar`). The bar's contract is
 `docs/bar-contract.md`; `AGENTS-block.md` is the text consuming apps copy, not this file.
 
+Three layers, `kjerne/` → `klosser/` → formats (`bar/`, `panel/`): read `docs/lag.md` before you add a file or move code.
+
 ## Invariants
 
-Read before changing anything under `bar/`. Each line is from `docs/bar-contract.md`; a change that breaks one needs
+Read before changing anything under `kjerne/`, `klosser/` or `bar/`. Each line is from `docs/bar-contract.md`; a change that breaks one needs
 the contract changed first.
 
 - A command never runs before Enter. `tolkKommando` is synchronous and pure and never runs `kjor`; ⌘⏎ always sends.
@@ -16,8 +18,10 @@ the contract changed first.
   «Stoppet», never `feil`. A thrown error's own message never reaches the user.
 - The app owns its data: the bar never adds or drops a context chip, never writes to the document, and the inline card
   calls `godta` or an extra action's `kjor` only when the user presses it.
-- `bar/` imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/`, and `bar/stream` reaches no React
+- `kjerne/` imports only itself, `klosser/` no format, and a format no other format (`test/lag.test.ts`). None of them
+  imports `ai`, `@ai-sdk/*`, `next/*` or `server/`, and `kjerne` and `bar/stream` reach no React
   (`test/bar-framework-free.test.ts`).
+- A shared part has no text of its own: the format gives every one (`klosser/tekster.ts`).
 - Styles use only the tokens in `BAR_TOKENS`: no literal colours, fonts or radii, no fallback in `var()`, no token
   defined in `bar.css` (`test/bar-design.test.ts`).
 - The thread is not a live region (the answer would be read again on every chunk); the status region says the status
@@ -26,7 +30,7 @@ the contract changed first.
   (`data-cw-bar-las`) holds for any number of sheets.
 - Hiding or unmounting the bar, a new conversation and a page change never abort a running answer when the bar has a
   store; only Stopp does (`avbruddArsak`). An event of one conversation never lands in another.
-- Every export of `./bar` stays; an existing assert is never weakened to make a change pass.
+- Every export of `./bar` stays (`test/kjerne-eksport.test.ts`); an existing assert is never weakened to make a change pass.
 
 Checks: `npm run typecheck`, `npm test` and `npm run probes` (every `demo/*-probe.mjs`, in a real browser). CI runs all
 three, and a failure stops the publish. A layout or focus fix gets a probe: jsdom sees no layout.

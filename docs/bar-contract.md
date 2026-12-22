@@ -37,7 +37,7 @@ A button the app draws inside the bar (a `data` part, a slot) with a class of it
 a class takes the bar's font and colour. On a screen without a mouse the open desktop thread has a ✕, since there is no
 Esc.
 
-`./bar` imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/` (`test/bar-framework-free.test.ts`), so an app
+The bar is one format on a shared core ([lag.md](lag.md)). `./bar` imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/` (`test/bar-framework-free.test.ts`), so an app
 on `ai` 6 and an app on `ai` 7 can both import it. A route handler that only writes or reads the stream imports
 `@nettsmed/chat-widget/bar/stream`, which has no React in its import graph. The widget (`.`) and `./server` stay on `ai ^6`; this contract does
 not change what they claim.

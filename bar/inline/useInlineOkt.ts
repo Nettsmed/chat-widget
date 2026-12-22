@@ -1,9 +1,9 @@
 // The card's session: one marked text, one stream at a time, and what Godta and the extra actions do. The document is
 // only ever changed by the app's own functions, and those run only from `godta` and `ekstra` here.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { avgrensStrom } from "../strom";
-import type { BarHendelse } from "../types";
-import { erAbortError } from "../kjor";
+import { avgrensStrom } from "../../kjerne/strom";
+import type { BarHendelse } from "../../kjerne/types";
+import { erAbortError } from "../../kjerne/kjor";
 import type { InlineTekster } from "./tekster";
 import type {
   InlineBestilling, InlineEkstra, InlineForslag, InlineHandling, InlineMarkering, InlineNyRunde, InlineSend, InlineSlag,

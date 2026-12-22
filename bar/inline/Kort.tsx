@@ -2,7 +2,7 @@
 // The card under the marked text, one view per phase: the list, the answer as it comes, the finished suggestion as
 // removed and added text, the error line, and «Stoppet».
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { useStaINederst } from "../useStaINederst";
+import { useStaINederst } from "../../klosser/useStaINederst";
 import { ordDiff } from "./ordDiff";
 import type { InlineTekster } from "./tekster";
 import type { InlineEkstra } from "./types";

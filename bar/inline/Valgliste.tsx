@@ -1,7 +1,7 @@
 "use client";
 // What the card opens on: the free instruction field and the app's actions, with an optional second level.
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { LukkIkon, SendIkon } from "../ikoner";
+import { LukkIkon, SendIkon } from "../../klosser/ikoner";
 import type { InlineTekster } from "./tekster";
 import { FRI_HANDLING, type InlineHandling, type InlineStart } from "./types";
 import { visKortet } from "./usePlassering";

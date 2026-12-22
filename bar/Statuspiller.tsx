@@ -2,9 +2,9 @@
 // Desktop: the conversations that run or ended unread, as pills over the bar (docs/bar-contract.md § Background
 // conversations). Up to three; the rest fold into «+N».
 import { useState } from "react";
-import { FerdigIkon } from "./ikoner";
+import { FerdigIkon } from "../klosser/ikoner";
 import { Klokke } from "./Pille";
-import type { Samtale } from "./samtaler";
+import type { Samtale } from "../kjerne/samtaler";
 import type { BarTekster } from "./tekster";
 
 export const PILLER_SYNLIGE = 3;

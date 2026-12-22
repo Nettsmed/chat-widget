@@ -1,8 +1,8 @@
 // The decisions behind the mobile sheet: drag thresholds, the keyboard lift, the capsule's text and choice.
 import { describe, expect, it } from "vitest";
-import { kapselFor, kortTittel, medJobb, mmss, type BarJobb } from "../bar/jobber";
-import { fartVedSlipp, kanDra, lasRetning, skalSkjule, skjulVarighet } from "../bar/sveip";
-import { synligFra } from "../bar/tastatur";
+import { kapselFor, kortTittel, medJobb, mmss, type BarJobb } from "../kjerne/jobber";
+import { fartVedSlipp, kanDra, lasRetning, skalSkjule, skjulVarighet } from "../klosser/sveip";
+import { synligFra } from "../klosser/tastatur";
 
 describe("skalSkjule", () => {
   it.each([

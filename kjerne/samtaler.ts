@@ -1,9 +1,10 @@
 // Conversations that run in the background (docs/bar-contract.md § Background conversations): a store above the bar, so
 // hiding or unmounting the bar never stops a job. Pure, no React.
+import { nyId } from "./id";
 import { kortTittel } from "./jobber";
 import { avgjorTur, likeData, type Foer, type Inn } from "./holdmerke";
 import { lagAvbrudd, lesStrom, type Utsendingsid } from "./kjor";
-import { STANDARD_TEKSTER } from "./tekster";
+import { FEIL_UTEN_SLUTT } from "./strom";
 import { erAktiv, medTur, nyTur, stoppet, type BarDataDel, type BarTraad, type BarTur } from "./traad";
 import type { KontekstElement, Send } from "./types";
 
@@ -74,13 +75,6 @@ const statusAv = (t: BarTraad): SamtaleStatus => {
 
 /** Busy: the one answer per conversation has not ended. The bar and the store both ask this, and nothing else. */
 export const erOpptatt = (s: Samtale | undefined) => s?.status === "kjorer";
-
-let teller = 0;
-function nyId(prefiks: string): string {
-  const tilfeldig = typeof crypto !== "undefined" && crypto.randomUUID
-    ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
-  return `${prefiks}-${Date.now().toString(36)}-${(teller++).toString(36)}-${tilfeldig}`;
-}
 
 const erEndt = (t: BarTur) => t.tilstand === "ferdig" || t.tilstand === "feil" || t.tilstand === "stoppet";
 
@@ -290,7 +284,7 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
     let mistet = false;
     try {
       mistet = await lesStrom({
-        send: o.send, kontekst: o.kontekst, feilUtenSlutt: o.feilUtenSlutt ?? STANDARD_TEKSTER.feilUtenSlutt,
+        send: o.send, kontekst: o.kontekst, feilUtenSlutt: o.feilUtenSlutt ?? FEIL_UTEN_SLUTT,
         turId: tur.id, tekst: tur.sporsmal, kontekstListe: o.kontekstListe, signal: run.ctrl.signal,
         naa: finn(id)!.traad, ids, beholdVedBrudd: valg.onMistet !== undefined,
         // Once stopped, the run has nothing more to say: the app may have forgotten the conversation.
@@ -431,7 +425,7 @@ export function jobbTilSamtale(
     id: j.turId, sporsmal: j.sporsmal, statuser: [], tekst: j.tekst ?? "", data: j.data ?? [],
     tilstand: TILSTAND[j.status], start: j.start, ...(j.jobbId ? { jobbId: j.jobbId } : {}),
     ...(j.nestenKommando ? { nestenKommando: true } : {}),
-    ...(j.status === "failed" ? { feil: j.feil ?? STANDARD_TEKSTER.feilUtenSlutt, kanProvesIgjen: true } : {}),
+    ...(j.status === "failed" ? { feil: j.feil ?? FEIL_UTEN_SLUTT, kanProvesIgjen: true } : {}),
   };
   return {
     id: j.id, ...(j.tittel ? { tittel: j.tittel } : {}), start: j.start,

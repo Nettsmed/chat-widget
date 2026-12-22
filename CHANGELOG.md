@@ -4,6 +4,26 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-23
+
+One core under every format [TSK-22683] (AR-1442). See docs/lag.md. Nothing changes for an app on `./bar`: the same
+exports, the same markup and the same events.
+
+### Added
+- `@nettsmed/chat-widget/kjerne`: the stream, the conversation and the store without React or CSS, and `sendFraRute`, a
+  ready `send` for a route made with `createChatHandler`: reads the SSE, stops with the signal, trims a long conversation
+  to what the server takes, and never shows a cut answer as a whole one.
+- `@nettsmed/chat-widget/kjerne/react`: `useSamtale`, `useStaINederst`, `useSvarMelding`.
+- `fraUiMeldingsDeler`: `brutt` (the text when the source ends too early), `avkortet` (with it, an answer that is not
+  whole ends in `feil`: cut at the length limit, stopped by a filter, or left with tools to run), `dataStatus` (a
+  `data-*` part as a status line).
+- `test/lag.test.ts` stops an import that goes the wrong way.
+
+### Changed
+- The files of `bar/` that are not the bar's own moved to `kjerne/` and `klosser/`. Only an import past the package's
+  `exports` would notice, and those never worked.
+- `verktoyStatus` that returns `undefined` gives no status line. It gave the tool's name, which is not for users.
+
 ## [0.25.0] - 2026-12-22
 
 Caps on use and cost for a public chat [TSK-22707] (AR-1385, AR-1386). All new options are optional: a handler that sets
