@@ -245,21 +245,24 @@ and `settSynlig` itself; the app does the rest:
   from `start`) and is the app's to poll. For a conversation with a stream here the bar's copy is the newest and the
   handed one is ignored; otherwise the handed one replaces ours, except that a turn we hold finished stays finished if
   the copy shows it running. One that was running and comes back ended, while not on screen, is news like any other
-  (toast, not read). `lest` absent: ours, else `true`. A conversation that is not in the list any more is not dropped; `fjern(id)` does that. `jobbTilSamtale({ id, tittel?, sporsmal, turId, status, tekst?,
+  (toast, not read). `lest` absent: ours, else `true` (an unknown read state is not news, so old history is not unread; the mark below is a separate thing). A conversation that is not in the list any more is not dropped; `fjern(id)` does that. `jobbTilSamtale({ id, tittel?, sporsmal, turId, status, tekst?,
   feil?, start, lest? })` builds one from a job with the states `running | done | failed | stopped`.
 - **On screen** means: shown conversation, with the thread (desktop) or the sheet (mobile) open, in a mounted bar.
-- **Not read.** A turn that ends as `ferdig` or `feil` while its conversation is not on screen sets `lest: false` and
-  `BarTur.ferdigUtenSyn: true`. So does an ended turn handed in for the first time into a conversation that is not
-  read (the job ended after a reload, or while the browser was closed); one that ended on screen never gets it, also
-  not after a second hand-in (a turn we hold read stays read). The conversation is read when it is on screen
-  (`onLest(id)`).
-- **The hold marks.** `ferdigUtenSyn` is set by the package, and by the app when it hands back a turn that already
-  carries it. `nestenKommando` is set by the reading that sent the turn (`jobbTilSamtale` takes it). The package
-  never takes either off: opening, reading, a retry-free hand-in, an older copy or a copy in any state keeps them, and
-  when two copies of one turn differ, either side saying «hold» wins. A retry is a new answer to the same question and
-  starts without `ferdigUtenSyn` (`nestenKommando` stays). The marks are plain data in the thread: they survive a
-  remount and storage. `RenderData` gets `info.ferdigUtenSyn` and `info.nestenKommando`: a suggestion card holds its
-  action until the user presses it, and the app keeps its own mark of what was pressed.
+- **Not read, and the hold mark.** Two things. `lest: false` is the badge: a turn that ends as `ferdig` or `feil` while its
+  conversation is not on screen sets it, and it goes when the conversation is on screen (`onLest(id)`). `BarTur.ferdigUtenSyn`
+  is the hold mark, decided by one rule that fails closed (`avgjorTur`, bar/holdmerke.ts): **an ended turn may act without a
+  press only when this store itself saw it end while its conversation was on screen, or the app said `lest: true`
+  explicitly on that hand-in. In every other case it gets `ferdigUtenSyn`.** So an ended turn handed in for the first time
+  is held whatever `lest` says, unless `lest` is `true` (a job that ended after a reload, a late poll, another tab); one
+  that ended on screen is never marked by a later hand-in, with `lest` false or not given. A turn the user stopped stays
+  stopped: a later `done` or `failed` copy brings its text but not its state, and no mark.
+- **The hold marks are never taken off.** `ferdigUtenSyn` is set by the package (and by an app that hands back a turn
+  carrying it); `nestenKommando` is set by the reading that sent the turn (`jobbTilSamtale` takes it). Opening, reading,
+  an explicit `lest: true` on a later hand-in, an older copy or a copy in any state keeps them; when two copies of one
+  turn differ, either side saying «hold» wins. A retry is a new answer to the same question and starts without
+  `ferdigUtenSyn` (`nestenKommando` stays). The marks are plain data in the thread: they survive a remount and storage.
+  `RenderData` gets `info.ferdigUtenSyn` and `info.nestenKommando`: a suggestion card holds its action until the user
+  presses it, and the app keeps its own mark of what was pressed.
 - **The toast.** The same event gives the toast «Ferdig: {tittel}» with «Åpne» for 6 s (`feilet` for `feil`), in a
   polite region that stands before its text. «Åpne» is `apne(id)`. A turn that ends on screen gives none.
 - **Status pills (desktop).** Above the field: up to three, one per conversation that runs or ended unread and is not

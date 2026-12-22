@@ -1,6 +1,7 @@
 // Conversations that run in the background (docs/bar-contract.md § Background conversations): a store above the bar, so
 // hiding or unmounting the bar never stops a job. Pure, no React.
 import { kortTittel } from "./jobber";
+import { avgjorTur, type Foer, type Inn } from "./holdmerke";
 import { lagAvbrudd, lesStrom, type Utsendingsid } from "./kjor";
 import { STANDARD_TEKSTER } from "./tekster";
 import { erAktiv, medTur, nyTur, stoppet, type BarTraad, type BarTur } from "./traad";
@@ -83,37 +84,41 @@ const erSlutt = (t: BarTur) => t.tilstand === "ferdig" || t.tilstand === "feil";
 const nyligSlutt = (foer: BarTraad | undefined, inn: BarTraad) =>
   inn.turer.filter((t) => erSlutt(t) && foer?.turer.some((x) => x.id === t.id && erAktiv(x)));
 
+const foerAv = (l: BarTur | undefined): Foer => {
+  if (!l) return "ingen";
+  if (erAktiv(l)) return "aktiv";
+  if (l.tilstand === "stoppet") return "stoppet";
+  return l.ferdigUtenSyn ? "ferdigMedMerke" : "ferdigUtenMerke";
+};
+const innAv = (t: BarTur): Inn => (erAktiv(t) ? "aktiv" : t.tilstand === "stoppet" ? "stoppet" : "ferdig");
+
+/** One incoming turn against ours: `avgjorTur` decides state and mark; a mark on either copy is kept. */
+function flettTur(t: BarTur, l: BarTur | undefined, paaSkjerm: boolean, lest: boolean | undefined): BarTur {
+  const a = avgjorTur(foerAv(l), innAv(t), paaSkjerm, lest);
+  let tur: BarTur = t;
+  if (a.bruk === "lokal" && l) tur = l;
+  if (a.bruk === "lokalTilstand" && l) {
+    const { feil: _f, kanProvesIgjen: _k, ...rest } = t;
+    tur = { ...rest, tilstand: l.tilstand };
+  }
+  const nesten = l?.nestenKommando === true || t.nestenKommando === true;
+  const merke = a.merke || l?.ferdigUtenSyn === true || t.ferdigUtenSyn === true;
+  return { ...tur, ...(merke ? { ferdigUtenSyn: true as const } : {}), ...(nesten ? { nestenKommando: true } : {}) };
+}
+
 /**
- * `inn` with the turns we hold finished kept finished, and never shorter than ours when it is an older copy. The hold
- * marks (`ferdigUtenSyn`, `nestenKommando`) of a turn with the same id survive from either side, whatever the copy's
- * state or age: one side saying «hold» wins, and the package never takes a mark off.
+ * The incoming thread against ours, turn by turn, and never shorter than ours when it is an older copy. The hold marks
+ * survive from either side; the decision for an ended turn is `avgjorTur` (bar/holdmerke.ts).
  */
-function sammenslatt(inn: BarTraad, eks: BarTraad): BarTraad {
-  const lokale = new Map(eks.turer.map((t) => [t.id, t]));
-  let turer = inn.turer.map((t) => {
-    const l = lokale.get(t.id);
-    if (!l) return t;
-    const base = erAktiv(t) && !erAktiv(l) ? l : t;
-    const holdt = l.ferdigUtenSyn === true || t.ferdigUtenSyn === true;
-    const nesten = l.nestenKommando === true || t.nestenKommando === true;
-    return { ...base, ...(holdt ? { ferdigUtenSyn: true as const } : {}), ...(nesten ? { nestenKommando: true } : {}) };
-  });
-  if (turer.length < eks.turer.length && turer.every((t) => lokale.has(t.id))) {
+function sammenslatt(
+  inn: BarTraad, eks: BarTraad | undefined, paaSkjerm: boolean, lest: boolean | undefined,
+): BarTraad {
+  const lokale = new Map((eks?.turer ?? []).map((t) => [t.id, t]));
+  let turer = inn.turer.map((t) => flettTur(t, lokale.get(t.id), paaSkjerm, lest));
+  if (eks && turer.length < eks.turer.length && turer.every((t) => lokale.has(t.id))) {
     turer = eks.turer.map((l) => turer.find((t) => t.id === l.id) ?? l);
   }
   return { ...inn, turer };
-}
-
-const sistEnded = (eks: Samtale, sist: BarTur | undefined) => {
-  const l = eks.traad.turer.at(-1);
-  return sist !== undefined && l?.id === sist.id && erSlutt(l);
-};
-
-/** The ended turns that are new to us and unmarked, marked: they ended while the user was away. */
-function medUsett(traad: BarTraad, foer: BarTraad | undefined): BarTraad {
-  const ny = (t: BarTur) => erSlutt(t) && !t.ferdigUtenSyn && !foer?.turer.some((x) => x.id === t.id && !erAktiv(x));
-  return traad.turer.some(ny)
-    ? { ...traad, turer: traad.turer.map((t) => (ny(t) ? { ...t, ferdigUtenSyn: true as const } : t)) } : traad;
 }
 
 type Kjoring = { turId: string; ctrl: AbortController };
@@ -251,17 +256,19 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
       for (const s of inn) {
         if (kjorer.has(s.id)) continue;
         const eks = finn(s.id);
-        const traad = eks ? sammenslatt(s.traad, eks.traad) : s.traad;
+        const traad = sammenslatt(s.traad, eks?.traad, synlig === s.id, s.lest);
         const tittel = s.tittel ?? eks?.tittel ?? kortTittel(traad.turer[0]?.sporsmal ?? "");
+        // The badge and the mark are two things: an unknown `lest` is not news (the badge), but it is held (the mark).
         // Read is read: the same ended turn that we hold read does not become unread by a copy.
         const sist = traad.turer.at(-1);
-        const lest = (s.lest ?? eks?.lest ?? true) || (eks?.lest === true && sistEnded(eks, sist));
-        const r = medNyhet(s.id, tittel, traad, nyligSlutt(eks?.traad, traad), lest);
+        const forrigeSist = eks?.traad.turer.at(-1);
+        const holdtLest = eks?.lest === true && forrigeSist?.id === sist?.id && !erAktiv(forrigeSist!);
+        const lest = (s.lest ?? eks?.lest ?? true) || holdtLest;
+        // `lest: true` said by the app: nothing to tell, and the turn may act.
+        const r = medNyhet(s.id, tittel, traad, s.lest === true ? [] : nyligSlutt(eks?.traad, traad), lest);
         const lestNaaOk = synlig === s.id ? true : r.lest;
-        // An ended turn we meet unread for the first time (the job ended while the page was closed) is marked at once.
-        const ny = lestNaaOk ? r.traad : medUsett(r.traad, eks?.traad);
         const start = s.start ?? eks?.start ?? Date.now();
-        sett({ id: s.id, tittel, traad: ny, status: statusAv(ny), lest: lestNaaOk, start });
+        sett({ id: s.id, tittel, traad: r.traad, status: statusAv(r.traad), lest: lestNaaOk, start });
       }
       emit();
     },
