@@ -69,6 +69,7 @@ function Demo() {
         <OppgaveVisning oppgave={oppgave} />
         <AiBar
           mobilBredde={MOBIL_BREDDE}
+          tekster={{ mobilPilleKort: "Spør AI" }}
           tolkKommando={tolkKommando}
           send={send}
           kontekst={kontekst}
