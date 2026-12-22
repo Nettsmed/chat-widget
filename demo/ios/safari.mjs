@@ -113,7 +113,10 @@ async function sjekkTastatur(naar, avFinger = true) {
   if (!tast) return;
   if (!NYTT_ARK) return rapport.hopp(`${naar}: the sheet stands in what the keyboard leaves`, GAMMELT);
   if (avFinger) await sjekkHopp(naar);
-  else rapport.hopp(`${naar}: the page did not jump on the way`, "XCUITest moves the keyboard here, not a finger");
+  else {
+    const rullet = await s.side(() => window.logg.rullet.splice(0)); // or the next check would answer for it
+    rapport.hopp(`${naar}: the page did not jump on the way`, `XCUITest moves the keyboard, no finger: ${rullet}`);
+  }
   const feste = await festet("lukk");
   const { r: lukk, y } = feste;
   const felt = await s.ramme(NAVN.felt);
