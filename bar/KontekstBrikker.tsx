@@ -185,7 +185,7 @@ function useFjerning({ liste, onFjern, fokus, rad, keys, noekkel }: Kobling) {
 }
 
 /** A key held down repeats Enter (and Space on some browsers): the first press acts, the repeats do not. */
-const ikkeGjenta = (e: KeyboardEvent) => {
+export const ikkeGjenta = (e: KeyboardEvent) => {
   if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
 };
 

@@ -5,7 +5,7 @@
 // (`useTraadMelding`) says what a screen reader needs.
 import { useEffect, useRef, type ReactNode } from "react";
 import { MessageText } from "../src/MessageText";
-import { SendteBrikker } from "./KontekstBrikker";
+import { SendteBrikker, ikkeGjenta } from "./KontekstBrikker";
 import { PilNedIkon } from "./ikoner";
 import type { BarTekster } from "./tekster";
 import { erAktiv, type BarDataDel, type BarTraad, type BarTur } from "./traad";
@@ -60,7 +60,7 @@ function Svar({ tur, tekster, renderData, provIgjen }: { tur: BarTur } & Omit<Pr
           <span>{tur.feil}</span>
           {tur.kanProvesIgjen === false ? null : (
             <button type="button" className="cw-bar-button" onClick={() => provIgjen(tur.id)}
-              onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }}>
+              onKeyDown={ikkeGjenta}>
               {tekster.provIgjen}
             </button>
           )}

@@ -37,6 +37,8 @@ the same calls and the same bar as in 0.21.0. See docs/bar-contract.md § Backgr
 - Demo: `?jobber=1|3|5` (and `&ferdig=1`) runs the bar on a store; `demo/bakgrunn-probe.mjs`.
 
 ### Changed
+- «Prøv igjen» stops only a held Enter or Space; a held Tab, arrow or PageDown goes through. With a store, the live status
+  region says nothing for a thread that is hidden.
 - An unmounting bar without a store aborts with the reason `"avmontert"`, and Stopp with `"stopp"` (the behaviour is the
   same, the reason is new).
 
