@@ -237,6 +237,22 @@ const fokusEtter = () => document.activeElement?.closest(".cw-bar-sheet") ? "ark
   await ctx.close();
 }
 
+// «Åpne» in the toast while the phone's sheet is already open: the sheet keeps the focus, and shows the other conversation.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.goto(`${base}?jobber=2`, { waitUntil: "networkidle" });
+  await page.evaluate(() => window.demoLager.apne("jobb-0"));
+  await page.waitForTimeout(500);
+  await page.evaluate(ender);
+  await page.locator(".cw-bar-varsel-boks .cw-bar-link").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(400);
+  krev("phone, sheet open: after Enter on «Åpne» the focus is in the sheet", (await page.evaluate(fokusEtter)) === "ark", await page.evaluate(fokusEtter));
+  krev("phone, sheet open: «Åpne» shows the other conversation", (await page.evaluate(() => window.demoLager.les().valgt)) === "jobb-1", null);
+  await ctx.close();
+}
+
 // Reduced motion: the dot does not pulse.
 {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
