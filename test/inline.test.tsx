@@ -449,22 +449,30 @@ describe("AiInline: the undo line", () => {
 
   it("says so when the undo failed", async () => {
     const { angre } = oppsett();
-    angre.mockRejectedValue(new Error("Teksten er endret siden."));
+    angre.mockRejectedValue(new Error("hemmelig"));
     await apneOg("Skriv bedre");
     await trykk("Godta");
     await trykk("Angre");
-    expect(linje()?.textContent).toBe("Teksten er endret siden.");
+    expect(linje()?.textContent).toBe("Kunne ikke angre.");
   });
 
-  it.each([new Error(""), new Error("  "), "not an Error", undefined])(
-    "an undo that failed without a message (%j) gives the card's own text", async (grunn) => {
-      const { angre } = oppsett();
-      angre.mockRejectedValue(grunn);
+  it("shows the app's own reason when it refuses the undo, and only then", async () => {
+    const { angre } = oppsett();
+    const etter = async (svar: unknown) => {
+      angre.mockResolvedValue(svar);
       await apneOg("Skriv bedre");
       await trykk("Godta");
       await trykk("Angre");
-      expect(linje()?.textContent).toBe("Kunne ikke angre.");
-    });
+      const feil = linje()?.dataset.feil;
+      const tekst = linje()?.textContent;
+      act(() => vi.advanceTimersByTime(10_000));
+      return [tekst, feil];
+    };
+    expect(await etter({ ok: false, feil: "Teksten er endret siden." })).toEqual(["Teksten er endret siden.", "true"]);
+    expect(await etter({ ok: false, feil: " " })).toEqual(["Kunne ikke angre.", "true"]);
+    expect(await etter({ ok: true })).toEqual(["Angret", undefined]);
+    expect(await etter(undefined)).toEqual(["Angret", undefined]);
+  });
 
   it("survives an app that closes the card because its own write changed the document", async () => {
     const { godta, onApenEndret } = oppsett();

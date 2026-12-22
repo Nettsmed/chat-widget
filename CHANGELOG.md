@@ -9,6 +9,8 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 ### Added
 - `AiInline` from `@nettsmed/chat-widget/bar` [TSK-22702]: AI on marked text in any editor. A pill «Spør AI ⌘J», the app's actions with an optional second level and a free instruction, the answer as it streams with Stopp, removed and added words with Godta, Forkast and Prøv igjen, and «Endret i teksten · Angre» for 8 seconds. The card never writes to the document: it calls the app's `godta`, only after the user accepts. See `docs/bar-contract.md` § The inline card.
 - On a phone the pill stands clear of the system's own menu (Copy, Paste), the card stays above the keyboard, and opening it clears the document's selection, so the app must mark the text itself. `onApenEndret(false, { fokus: false })` on close: focusing the editor would open the keyboard and move the page.
+- The card's own keys (Esc, Enter, its ⌘J, the arrows it uses) stop at the card, also in an app whose React root is `document`: one Esc never closes both the card and the page behind it.
+- `angre` can refuse with `{ ok: false, feil }`, and the undo line shows `feil`. A thrown error shows «Kunne ikke angre.», never its own message.
 - `ordDiff(gammel, ny)`: the word diff behind it, pure and without dependencies.
 - `bar.css` imports `inline/inline.css`; it reads the same tokens, so apps change nothing.
 

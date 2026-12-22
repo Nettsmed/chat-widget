@@ -50,12 +50,16 @@ export type InlineSend<M> = (bestilling: InlineBestilling<M>, signal: AbortSigna
 export type InlineForslag<M> = { tekst: string; bestilling: InlineBestilling<M>; markering: InlineMarkering<M> };
 
 /**
- * What the app's write to the document gave. With `angre`, the undo line offers it. `angre` must throw, and change
- * nothing, when the document has changed since the write. The user sees the message of the `Error` it throws.
+ * What the app's write to the document gave. With `angre`, the undo line offers it. `angre` must change nothing
+ * when the document has changed since the write: it returns `{ ok: false, feil }`, and the user reads `feil`, or throws,
+ * and the user reads a generic text. Nothing returned, or `{ ok: true }`, means undone.
  */
 export type InlineUtfall =
-  | { ok: true; melding?: string; angre?: () => void | Promise<void> }
-  | { ok: false; feil: string };
+  | { ok: true; melding?: string; angre?: () => InlineAngret | Promise<InlineAngret> }
+  | InlineAvslag;
+/** The app said no. The user reads `feil`; a blank one from `angre` gives the generic text. */
+export type InlineAvslag = { ok: false; feil: string };
+export type InlineAngret = void | { ok: true } | InlineAvslag;
 
 /** An extra action may instead ask for a new round on the suggestion («Be om endring»). */
 export type InlineNyRunde = { igjen: { handling: string; valg?: string; instruks?: string } };

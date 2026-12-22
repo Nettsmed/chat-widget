@@ -1,12 +1,13 @@
 // The line after Godta: «Endret i teksten · Angre», for 8 seconds.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { InlineAngret } from "./types";
 
 export const ANGRE_SEKUNDER = 8;
 const KVITTERING_SEKUNDER = 2;
 
 export type AngreInnhold = {
   melding: string;
-  angre?: (() => void | Promise<void>) | undefined;
+  angre?: (() => InlineAngret | Promise<InlineAngret>) | undefined;
   feil?: boolean;
 };
 export type AngreTilstand = AngreInnhold & { igjen: number };
@@ -57,10 +58,10 @@ export function useAngrelinje(tekster: { angret: string; angreFeilet: string }):
     angrer.current = true;
     let neste: AngreInnhold = { melding: teksterRef.current.angret };
     try {
-      await t.angre();
-    } catch (e) {
-      const grunn = e instanceof Error ? e.message.trim() : "";
-      neste = { melding: grunn || teksterRef.current.angreFeilet, feil: true };
+      const u = await t.angre();
+      if (u?.ok === false) neste = { melding: u.feil.trim() || teksterRef.current.angreFeilet, feil: true };
+    } catch { // its message can be technical, so it is not shown
+      neste = { melding: teksterRef.current.angreFeilet, feil: true };
     } finally {
       angrer.current = false;
     }

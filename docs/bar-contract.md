@@ -185,9 +185,10 @@ Rules for the app:
 - With an async `godta`, write before the first `await`. A `fjernAngre()` while its promise is pending cancels the undo
   that would follow, because the card cannot tell the app's own write from the user's typing. The message still comes,
   without «Angre».
-- `angre` must refuse when the document has changed since the write: throw, and change nothing. The card
-  shows the message of the `Error`, so write it for the user, and catch technical errors yourself. Without a message it
-  shows «Kunne ikke angre.». Without this check an undo can overwrite newer text.
+- `angre` must refuse when the document has changed since the write, and change nothing: return `{ ok: false, feil }`,
+  the shape `godta` uses, and the card shows `feil`. A blank `feil` or a thrown error shows «Kunne ikke angre.»,
+  never the error's own message.
+  Nothing returned, or `{ ok: true }`, means undone. Without this check an undo can overwrite newer text.
 - ⌘J is taken in the capture phase, only on marked text, and never inside `.cw-bar`. `snarveier={false}` binds no
   `document` key. With several cards on a page, give each its own container: the key goes to
   the card whose parent element is the innermost around the focus.
