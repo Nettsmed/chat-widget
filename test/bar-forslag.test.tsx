@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { fokuserbare } from "../bar/Ark";
 import { AiBar, type Send, type TolkKommando } from "../bar";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -75,6 +76,21 @@ describe("suggestions in a sheet with little room", () => {
   });
 
   it("draws a hidden one with visibility, so it still takes its place to be measured", () => {
-    expect(css).toMatch(/\.cw-bar-start\[data-skjult\]\s*\{[^}]*visibility:\s*hidden/);
+    expect(css).toMatch(/\.cw-bar-start\[data-skjult\][^{]*\{[^}]*visibility:\s*hidden/);
+  });
+
+  it("hides them only while a keyboard is up: without one they scroll, as before", () => {
+    expect(css).toMatch(/\.cw-bar-sheet\[data-tastatur\] \.cw-bar-start\[data-skjult\]\s*\{[^}]*visibility:\s*hidden/);
+    expect(css).not.toMatch(/(^|\n)\.cw-bar-start\[data-skjult\]/);
+    expect(css).toMatch(/(^|\n)\.cw-bar-start\s*\{[^}]*overflow-y:\s*auto/);
+  });
+});
+
+describe("the focus trap", () => {
+  it("leaves out what is hidden with visibility, so a hidden suggestion is never the trap's first stop", () => {
+    const rot2 = document.createElement("div");
+    rot2.innerHTML = `<div style="visibility:hidden"><button id="skjult">a</button></div><button id="synlig">b</button>`;
+    document.body.append(rot2);
+    expect(fokuserbare(rot2).map((e) => e.id)).toEqual(["synlig"]);
   });
 });
