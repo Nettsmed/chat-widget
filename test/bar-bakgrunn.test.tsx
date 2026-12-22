@@ -479,3 +479,83 @@ describe("status pills, toast and capsule", () => {
     lager.avslutt();
   });
 });
+
+describe("the hold marks survive every hand-in", () => {
+  const ferdigJobb = (o: { lest?: boolean; nestenKommando?: boolean; tekst?: string } = {}) =>
+    jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "done", start: 1, tekst: o.tekst ?? "svar", ...o });
+  const tur = (lager: SamtaleLager) => lager.les().samtaler[0]!.traad.turer[0]!;
+
+  it("the same finished turn handed in twice keeps both marks", () => {
+    const lager = lagSamtaleLager();
+    lager.leggInn([ferdigJobb({ lest: false, nestenKommando: true })]);
+    expect([tur(lager).ferdigUtenSyn, tur(lager).nestenKommando]).toEqual([true, true]);
+    lager.leggInn([ferdigJobb({ lest: false, tekst: "nyere" })]);
+    expect(tur(lager).tekst).toBe("nyere");
+    expect([tur(lager).ferdigUtenSyn, tur(lager).nestenKommando]).toEqual([true, true]);
+  });
+
+  it("a mark on the incoming turn is kept too: either side saying hold wins", () => {
+    const lager = lagSamtaleLager();
+    lager.leggInn([ferdigJobb({ lest: true })]);
+    expect(tur(lager).ferdigUtenSyn).toBeUndefined();
+    const med = ferdigJobb({ lest: true });
+    lager.leggInn([{ ...med, traad: { ...med.traad, turer: [{ ...med.traad.turer[0]!, ferdigUtenSyn: true, nestenKommando: true }] } }]);
+    lager.leggInn([ferdigJobb({ lest: true })]);
+    expect([tur(lager).ferdigUtenSyn, tur(lager).nestenKommando]).toEqual([true, true]);
+  });
+
+  it("a finished turn handed in for the first time and not read is marked at once", () => {
+    const lager = lagSamtaleLager();
+    lager.leggInn([ferdigJobb({ lest: false })]);
+    expect([lager.les().samtaler[0]!.lest, tur(lager).ferdigUtenSyn]).toEqual([false, true]);
+  });
+
+  it("reading the conversation, or opening it, does not take the mark off", () => {
+    const onLest = vi.fn();
+    const lager = lagSamtaleLager({ onLest });
+    lager.leggInn([ferdigJobb({ lest: false })]);
+    lager.merkLest("c1");
+    lager.apne("c1");
+    lager.settSynlig("c1");
+    expect(lager.les().samtaler[0]!.lest).toBe(true);
+    expect(tur(lager).ferdigUtenSyn).toBe(true);
+    lager.leggInn([ferdigJobb({})]);
+    expect(tur(lager).ferdigUtenSyn).toBe(true);
+  });
+
+  it("an older copy, shorter than ours, loses neither the turns nor the marks", () => {
+    const lager = lagSamtaleLager();
+    const eldre = ferdigJobb({ lest: false, nestenKommando: true });
+    const nytt = { ...eldre.traad.turer[0]!, id: "m2", sporsmal: "Q2" };
+    lager.leggInn([{ ...eldre, traad: { ...eldre.traad, turer: [...eldre.traad.turer, nytt] } }]);
+    lager.leggInn([eldre]);
+    const turer = lager.les().samtaler[0]!.traad.turer;
+    expect(turer.map((t) => t.id)).toEqual(["m1", "m2"]);
+    expect(turer.map((t) => t.ferdigUtenSyn)).toEqual([true, true]);
+  });
+
+  it("an answer that ended on screen does not get the mark, also after a second hand-in", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    lager.settSynlig("c1");
+    lager.sporr("c1", "Q", { send, kontekst: K });
+    kanaler[0]!.push(ferdig);
+    await tick();
+    expect(tur(lager).ferdigUtenSyn).toBeUndefined();
+    lager.leggInn([{ ...lager.les().samtaler[0]! }]);
+    lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: tur(lager).id, status: "done", start: 1, lest: false })]);
+    expect(tur(lager).ferdigUtenSyn).toBeUndefined();
+    expect(lager.les().samtaler[0]!.lest).toBe(true);
+    lager.avslutt();
+  });
+
+  it("a retried turn is a new answer: the mark of the old one is not carried over, nestenKommando is", async () => {
+    const { send } = lagSend();
+    const lager = lagSamtaleLager();
+    const fe = jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "failed", start: 1, lest: false, nestenKommando: true });
+    lager.leggInn([fe]);
+    lager.provIgjen("c1", "m1", { send, kontekst: K });
+    expect([tur(lager).ferdigUtenSyn, tur(lager).nestenKommando]).toEqual([undefined, true]);
+    lager.avslutt();
+  });
+});
