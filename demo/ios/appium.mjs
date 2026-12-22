@@ -84,9 +84,9 @@ function lagSkjerm(native) {
     return [r.x + r.width / 2, r.y + r.height / 2];
   };
   /** Closes the tip iOS 26 Safari shows some seconds after its first page: it covers the pill. */
-  const lukkTips = async () => {
+  const lukkTips = async (ms) => {
     const kryss = async () => (await finn('type == "XCUIElementTypeButton" AND label == "Close"'))[0];
-    if (!await til(kryss, 12_000)) return "none";
+    if (!await til(kryss, ms)) return "none";
     const borte = await til(async () => {
       const el = await kryss();
       if (el) await native("POST", `/element/${el}/click`, {});

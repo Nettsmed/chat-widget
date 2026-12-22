@@ -301,12 +301,13 @@ async function aapneSide(sporring) {
   }
   await s.side(noterHendelser);
   await vent(2000); // Safari's own bars settle after a load, and a tap before that can be lost
+  await s.lukkTips(1000); // on a slow simulator the tip comes later than the first wait for it
   start = sted(await festet("pille"));
 }
 
 async function kjor() {
   await s.apne(demo.url);
-  console.log(`Safari's first-run tip: ${await s.lukkTips()}`);
+  console.log(`Safari's first-run tip: ${await s.lukkTips(12_000)}`);
   await aapneSide("scenario=lang");
   for (const [navn, steg] of STEG) {
     console.log(`\n# ${navn}`);
