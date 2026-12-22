@@ -672,8 +672,9 @@
   content: "";
   position: absolute;
   top: 100%;
-  left: 0;
-  right: 0;
+  /* Out over the sheet's own border, or the page shows as a line on each side. */
+  left: -1px;
+  right: -1px;
   height: 100vh;
   background: var(--surface);
 }
