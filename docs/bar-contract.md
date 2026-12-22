@@ -261,6 +261,10 @@ and `settSynlig` itself; the app does the rest:
     order; a part that cannot be compared counts as different). Other or more parts, while not on screen, hold it;
   - a turn the user stopped stays stopped: a later `done` or `failed` copy brings its text but neither its state nor its
     `data` parts, so no new action comes in.
+  - the mark is one expression: any copy that is not running is held unless (a) we take nothing new from it, (b) `lest` is
+    `true`, (c) we had the turn and the conversation is on screen now, or (d) we had it ended or stopped, unmarked, and its
+    `data` parts equal ours. A stopped copy that carries parts is therefore held, from nothing, from running or from stopped
+    (where our own parts stay). A new state is held by default.
   A late event of a stream that was stopped or failed changes nothing: an ended turn takes no more events.
 - **The hold marks are never taken off.** `ferdigUtenSyn` is set by the package (and by an app that hands back a turn
   carrying it); `nestenKommando` is set by the reading that sent the turn (`jobbTilSamtale` takes it). Opening, reading,
