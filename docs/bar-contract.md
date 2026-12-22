@@ -260,6 +260,13 @@ and `settSynlig` itself; the app does the rest:
   **Two jobs for one turn** (a retry): the newest by `start` decides, never the order (jobs are told apart by `jobbId`, or
   by `start` when neither has one). Reading needs a visible tab: a hidden tab reads nothing and tells the server
   nothing; the shown conversation is read, and `onLest` called once, when the tab is visible again. The hold mark stays.
+  **The app must store and return the `jobbId` that `send` was given** (`BarUtsending.jobbId`), on every job it hands back.
+  Two clocks are in play: the bar stamps a turn's `start` with the browser's clock, the app's job has the server's
+  `createdAt`. They differ by seconds (skew, a laptop clock set wrong), so `start` alone cannot tell which of two jobs for
+  one turn is the newer, nor whether a handed-in job is the one the bar started or an older retry of it. With `jobbId` on
+  both sides the bar knows which job is which; without it, it has to guess from the two clocks, and a skewed clock lets
+  an old job overwrite the answer of the retry. A job that carries no `jobbId` while the local turn has one is taken as
+  the same job.
   The chips the question was sent with, its `jobbId` and `start` are kept when the copy lacks them, so «Prøv igjen»
   sends what was sent first. The recipe, as written:
 
@@ -267,7 +274,7 @@ and `settSynlig` itself; the app does the rest:
   lager.leggInn(jobber.map((j) => jobbTilSamtale({
     id: j.conversationId,   // the conversation: every job of it carries the same id
     turId: j.messageId,     // the turn: one per question
-    jobbId: j.jobId,        // optional: given back on onStopp and onMistet
+    jobbId: j.jobId,        // store what send was given and return it here: it tells two jobs of one turn apart
     sporsmal: j.question, status: j.state, // "running" | "done" | "failed" | "stopped"
     tekst: j.text, data: j.parts, feil: j.error, nestenKommando: j.suggestOnly, start: j.createdAt, lest: j.read,
   })));

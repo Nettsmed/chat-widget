@@ -44,6 +44,15 @@ the same calls and the same bar as in 0.21.0. See docs/bar-contract.md § Backgr
 - An unmounting bar without a store aborts with the reason `"avmontert"`, and Stopp with `"stopp"` (the behaviour is the
   same, the reason is new).
 
+### Fixed
+- Context chips: the chips that fold into «+N» are measured with their `hidden` attribute off. An app's CSS reset that
+  makes `[hidden]` `display: none !important` (Tailwind's) made them measure 0 wide, so too many chips were shown and
+  squeezed to «T…» with their ✕ over the next chip. This was in 0.21.0 too. `demo/brikker-probe.mjs`, `?lange=N`.
+- The desktop toast stands above the open thread, no longer over its last lines or a proposal's buttons.
+- «Åpne» in the toast with the phone's sheet already open puts the focus in the sheet (it was on the body).
+- An inline card opened in the handler that closes the sheet gets its focus and scroll (the sheet's page lock is
+  released in a layout effect cleanup).
+
 ## [0.21.0] - 2026-12-22
 
 Review findings of the context chips and the inline card [TSK-22702]. What `send` gets for the last turn is unchanged,
