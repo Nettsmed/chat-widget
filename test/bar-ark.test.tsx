@@ -279,6 +279,51 @@ describe("the keyboard", () => {
     expect([felt()!.value, signaler[0]!.aborted, send.mock.calls.length]).toEqual(["mer", false, 1]);
   });
 
+  // Measured on iOS 27.2 with the keyboard up: 411, then 511, with the last 58 px behind Safari's own bar.
+  it("does not follow a height that grows while someone types", async () => {
+    const sett = synligFlate();
+    oppsett();
+    await trykk(pille());
+    const hoyde = () => ark()!.style.height;
+    felt()!.focus();
+    await sett(411);
+    await sett(511);
+    expect(hoyde()).toContain("401px");
+    await sett(380); // taller keys: at once
+    expect(hoyde()).toContain("370px");
+    await sett(411);
+    await sett(511); // a real growth, then the false one: still no nearer the bar
+    expect(hoyde()).toContain("370px");
+    await act(async () => { felt()!.blur(); await new Promise((f) => setTimeout(f)); });
+    expect(hoyde()).toContain("501px"); // nobody types: as the browser says
+    felt()!.focus();
+    await sett(411);
+    await sett(800);
+    expect(hoyde()).toBe(""); // the keyboard is gone
+  });
+
+  // Measured on iOS 27.2 when the phone turns back to portrait: 240, then 411.
+  it("does not hold on to the passing height of a phone that turns", async () => {
+    const sett = synligFlate();
+    oppsett();
+    await trykk(pille());
+    felt()!.focus();
+    await sett(240);
+    await sett(411);
+    expect(ark()!.style.height).toContain("401px");
+  });
+
+  it("follows a new width while someone types", async () => {
+    const sett = synligFlate();
+    oppsett();
+    await trykk(pille());
+    felt()!.focus();
+    await sett(300);
+    Object.assign(window.visualViewport!, { width: 844 });
+    await sett(411);
+    expect(ark()!.style.height).toContain("401px");
+  });
+
   /** A thread 1000 px long in a window the test sizes; `endre` is the browser reporting the new size. */
   function maalbarTraad() {
     let endre: () => void = () => {};

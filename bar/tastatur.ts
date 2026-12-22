@@ -23,6 +23,23 @@ export function synligFra(layoutHoyde: number, vv: SynligFlate): Synlig | null {
   return { left: vv.offsetLeft, top: vv.offsetTop, width: vv.width, height: vv.height, tastatur };
 }
 
+/** Safari's own bar above the keys is 100 px on iOS 27. A height that grows by more than this (px) is something else. */
+const SAFARIS_BAR_MAKS_PX = 120;
+
+/**
+ * iOS 27 sometimes leaves Safari's own bar out of the count, some time after the right height, and the field would
+ * follow it down behind that bar. So while someone types, a sheet that has made room for the keyboard keeps to it when
+ * the height grows by no more than that bar; `vekst` is counted from the height reported before. If the growth was
+ * real, the price is a strip of empty sheet above the keys. A phone that turns reports a passing height that is far
+ * too small first, and leaving that one is a bigger step.
+ */
+export function holdPlass(forrige: Synlig | null, ny: Synlig | null, skriver: boolean, vekst: number): Synlig | null {
+  const vokste = forrige?.tastatur && ny?.tastatur && ny.width === forrige.width && ny.height > forrige.height;
+  return skriver && vokste && vekst <= SAFARIS_BAR_MAKS_PX ? { ...ny, height: forrige.height } : ny;
+}
+
+const SKRIVEFELT = ".cw-bar-sheet :is(textarea, input)";
+
 const lik = (a: Synlig | null, b: Synlig | null) => a === b || (a !== null && b !== null
   && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height && a.tastatur === b.tastatur);
 
@@ -32,16 +49,27 @@ export function useSynlig(): Synlig | null {
   useLayoutEffect(() => {
     const vv = typeof window === "undefined" ? null : window.visualViewport;
     if (!vv) return;
+    let meldt = vv.height;
     const les = () => {
+      const vekst = vv.height - meldt;
+      meldt = vv.height;
       const ny = synligFra(Math.max(window.innerHeight, document.documentElement.clientHeight), vv);
-      settSynlig((forrige) => (lik(forrige, ny) ? forrige : ny));
+      const skriver = document.activeElement?.matches(SKRIVEFELT) ?? false;
+      settSynlig((forrige) => {
+        const neste = holdPlass(forrige, ny, skriver, vekst);
+        return lik(forrige, neste) ? forrige : neste;
+      });
     };
+    // The next field, if any, has the focus only after this event.
+    const sluttet = () => { setTimeout(les); };
     les();
     vv.addEventListener("resize", les);
     vv.addEventListener("scroll", les);
+    document.addEventListener("focusout", sluttet);
     return () => {
       vv.removeEventListener("resize", les);
       vv.removeEventListener("scroll", les);
+      document.removeEventListener("focusout", sluttet);
     };
   }, []);
   return synlig;
