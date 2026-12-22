@@ -1008,6 +1008,8 @@ describe("AiInline: on a phone", () => {
     rull.mockClear();
     skriv();
     expect(rull.mock.contexts).toContain($(".cw-inline-ekstrafelt"));
+    rekt.mockRestore();
+    const over = staar(-100, 50);
     vv.scale = 2; // a pinch shrinks what shows too, and the user placed it
     rull.mockClear();
     skriv();
@@ -1018,7 +1020,7 @@ describe("AiInline: on a phone", () => {
     rull.mockClear();
     skriv();
     expect(rull).not.toHaveBeenCalled();
-    rekt.mockRestore();
+    over.mockRestore();
   });
 
   it("turning the phone is not the keyboard coming up", async () => {
