@@ -72,9 +72,15 @@ function usePlass(
     // Not in the sheet: there the chips have a row of their own already, and the lower sheet limits them (data-lav).
     komp?.toggleAttribute("data-smal", komp.clientWidth < SMAL_PX && !komp.closest(".cw-bar-sheet"));
     el.setAttribute("data-maal", "");
+    // The folded chips and «+N» carry `hidden`, and an app's CSS reset may make that `display: none !important`
+    // (Tailwind's does): they would measure 0 wide and too many chips would be shown. The attribute goes for the
+    // measuring and comes back in the same frame.
+    const skjult = [...el.querySelectorAll<HTMLElement>("[hidden]")];
+    for (const h of skjult) h.hidden = false;
     const bredder = [...el.querySelectorAll<HTMLElement>(":scope > .cw-bar-ctx-chip")].map((c) => c.offsetWidth);
     const pluss = el.querySelector<HTMLElement>(".cw-bar-ctx-more")?.offsetWidth ?? 0;
     const ledig = el.clientWidth;
+    for (const h of skjult) h.hidden = true;
     el.removeAttribute("data-maal");
     const trangt = begrensBoks(el);
     maalt.current = velgSynlige(bredder, ledig, pluss, BRIKKE_GAP);
