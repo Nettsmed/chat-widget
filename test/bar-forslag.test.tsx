@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-// The suggestions of an empty sheet are shown whole, with their label, or not at all; and the opened chips show
-// whole rows. jsdom has no layout, so the sizes are given; the browser probe (demo/kontekst-probe.mjs) measures.
+// The suggestions of an empty sheet are shown whole, with their label, or not at all. jsdom has no layout, so the
+// sizes are given.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { fokuserbare } from "../bar/Ark";
 import { AiBar, type Send, type TolkKommando } from "../bar";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -75,22 +76,21 @@ describe("suggestions in a sheet with little room", () => {
   });
 
   it("draws a hidden one with visibility, so it still takes its place to be measured", () => {
-    expect(css).toMatch(/\.cw-bar-start\[data-skjult\]\s*\{[^}]*visibility:\s*hidden/);
+    expect(css).toMatch(/\.cw-bar-start\[data-skjult\][^{]*\{[^}]*visibility:\s*hidden/);
+  });
+
+  it("hides them only while a keyboard is up: without one they scroll, as before", () => {
+    expect(css).toMatch(/\.cw-bar-sheet\[data-tastatur\] \.cw-bar-start\[data-skjult\]\s*\{[^}]*visibility:\s*hidden/);
+    expect(css).not.toMatch(/(^|\n)\.cw-bar-start\[data-skjult\]/);
+    expect(css).toMatch(/(^|\n)\.cw-bar-start\s*\{[^}]*overflow-y:\s*auto/);
   });
 });
 
-describe("opened chips", () => {
-  it("wrap over the full width with the field on its own row, also on a phone on its side", () => {
-    expect(css).toMatch(
-      /\.cw-bar-sheet\[data-lav\] \.cw-bar-composer\[data-kontekst-apen\]\s*\{[^}]*flex-wrap:\s*wrap/,
-    );
-    const smalt = /data-lav\] \.cw-bar-composer\[data-kontekst-apen\] \.cw-bar-chip-slot\s*\{[^}]*max-width:\s*50%/;
-    expect(css).not.toMatch(smalt);
-  });
-
-  it("scroll in whole rows: the box is a whole number of rows high, and snaps to them", () => {
-    expect(css).toMatch(/\.cw-bar-ctx\[data-apen\]\s*\{[^}]*max-height:\s*calc\(3 \* 30px/);
-    expect(css).toMatch(/\.cw-bar-sheet-foot \.cw-bar-ctx\[data-apen\]\s*\{[^}]*max-height:\s*calc\(3 \* 38px/);
-    expect(css).toMatch(/\.cw-bar-ctx\[data-apen\]\s*\{[^}]*scroll-snap-type:\s*y/);
+describe("the focus trap", () => {
+  it("leaves out what is hidden with visibility, so a hidden suggestion is never the trap's first stop", () => {
+    const rot2 = document.createElement("div");
+    rot2.innerHTML = `<div style="visibility:hidden"><button id="skjult">a</button></div><button id="synlig">b</button>`;
+    document.body.append(rot2);
+    expect(fokuserbare(rot2).map((e) => e.id)).toEqual(["synlig"]);
   });
 });

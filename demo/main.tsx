@@ -10,7 +10,11 @@ import { lagSend, RADER, SCENARIOER, tolkKommando, type DemoKontekst, type Oppga
 import { Dikter, MenyKnapp, NyKnapp, Nylige, useSamtaler } from "./Mobil";
 import "./tokens.css";
 
-const STARTFORSLAG = ["w fre", "pri høy", "Hva er neste steg?"];
+const FORSLAG_ANTALL = Number(new URLSearchParams(location.search).get("forslag")) || 0;
+/** `?forslag=9` tries many long suggestions. */
+const STARTFORSLAG = FORSLAG_ANTALL
+  ? Array.from({ length: FORSLAG_ANTALL }, (_, i) => `Et ganske langt forslag nummer ${i + 1}`)
+  : ["w fre", "pri høy", "Hva er neste steg?"];
 
 /** `?mobil=960` tries another breakpoint, as an app sets with `mobilBredde`. */
 const MOBIL_BREDDE = Number(new URLSearchParams(location.search).get("mobil")) || 760;
@@ -142,6 +146,7 @@ function Demo() {
         </div>
         <AiBar
           mobilBredde={MOBIL_BREDDE}
+          tekster={{ mobilPilleKort: "Spør AI" }}
           tolkKommando={tolkKommando}
           send={send}
           kontekst={kontekst}

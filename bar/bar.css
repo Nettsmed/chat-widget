@@ -795,10 +795,44 @@
   white-space: nowrap;
 }
 
+/* Under 360px the app's short pill text (`mobilPilleKort`) stands in for the long one. */
+.cw-bar-pill .cw-bar-pill-kort {
+  display: none;
+}
+
+@media (max-width: 359.98px) {
+  .cw-bar-pill .cw-bar-pill-lang:not(:only-of-type) {
+    display: none;
+  }
+
+  .cw-bar-pill .cw-bar-pill-kort {
+    display: block;
+  }
+}
+
+/* With a status capsule beside it, the placeholder is shown whole or not at all: «S…» says nothing. */
+.cw-bar-pill-shell {
+  container-type: inline-size;
+}
+
+@container (max-width: 340px) {
+  .cw-bar-pill-shell:has(.cw-bar-capsule) .cw-bar-pill span {
+    display: none;
+  }
+}
+
+/* The pill keeps its ✦ (56px) and the capsule needs 117px with the clock, 80px without: under 175px, no clock. */
+@container (max-width: 175px) {
+  .cw-bar-pill-shell .cw-bar-capsule .cw-bar-ref {
+    display: none;
+  }
+}
+
 /* The status capsule: an answer that runs, or has ended and is not seen yet. */
 .cw-bar-capsule {
   flex: none;
-  max-width: 58%;
+  /* The capsule says the state in a word («Jobber 0:12»): it needs no share of the pill and is never cut. */
+  max-width: 100%;
   height: 42px;
   margin-right: 6px;
   display: flex;
@@ -943,6 +977,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  /* The start block's padding keeps it 28px high even in a body of no height, over the hint line: clip it with the room. */
   overflow: hidden;
 }
 
@@ -969,8 +1004,15 @@
   color: var(--ink-muted);
 }
 
-/* Not room for all of it (bar/Ark.tsx measures): none of it, label included. It keeps its place to be measured. */
-.cw-bar-start[data-skjult] {
+/* Over a keyboard the suggestions keep their height, and when they do not fit whole (bar/Ark.tsx measures) none of
+   them shows, label included; hidden by visibility, they keep their place to be measured. Without a keyboard they
+   scroll, as before. */
+.cw-bar-sheet[data-tastatur] .cw-bar-start {
+  flex: none;
+  overflow-y: visible;
+}
+
+.cw-bar-sheet[data-tastatur] .cw-bar-start[data-skjult] {
   visibility: hidden;
 }
 

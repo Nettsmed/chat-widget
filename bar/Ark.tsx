@@ -12,7 +12,11 @@ import { useSveip } from "./useSveip";
 const FOKUSERBAR = "a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), "
   + "select:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
-const synlig = (el: Element) => (typeof el.checkVisibility === "function" ? el.checkVisibility() : true);
+/** Shown and not `visibility: hidden` (checkVisibility ignores that unless asked, and older browsers lack it). */
+const synlig = (el: Element) => {
+  if (typeof el.checkVisibility === "function" && !el.checkVisibility({ visibilityProperty: true })) return false;
+  return getComputedStyle(el).visibility !== "hidden";
+};
 
 export const fokuserbare = (ark: HTMLElement) =>
   [...ark.querySelectorAll<HTMLElement>(FOKUSERBAR)].filter(synlig);

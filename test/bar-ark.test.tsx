@@ -963,7 +963,7 @@ describe("the status capsule", () => {
     expect(kapsel()!.dataset.tilstand).toBe("jobber");
     expect(kapsel()!.querySelector(".cw-bar-dot")).not.toBeNull();
     act(() => { vi.advanceTimersByTime(62_000); });
-    expect(kapsel()!.textContent).toMatch(/^Hva er neste steg\?1:0[123]$/);
+    expect(kapsel()!.textContent).toMatch(/^Jobber1:0[123]$/);
     vi.useRealTimers();
     await slutt[0]!({ type: "ferdig" });
     expect(kapsel()!.dataset.tilstand).toBe("ferdig");
@@ -982,7 +982,31 @@ describe("the status capsule", () => {
     act(() => ref.current!.lukk());
     await slutt[0]!({ type: "feil", melding: "Fikk ikke svar." });
     expect(kapsel()!.dataset.tilstand).toBe("feil");
-    expect(kapsel()!.getAttribute("aria-label")).toContain("Feilet");
+    expect(kapsel()!.getAttribute("aria-label")).toBe("Feilet: Hva er neste steg?");
+    expect(kapsel()!.textContent).toBe("!Feilet");
+  });
+
+  it("says the state in one short word that always fits, and keeps the question in its name", async () => {
+    const { ref, slutt } = oppsett();
+    await spor("Et langt spørsmål om noe som ikke får plass i en kapsel på en smal telefon");
+    act(() => ref.current!.lukk());
+    expect(kapsel()!.textContent).toMatch(/^Jobber\d:\d\d$/);
+    expect(kapsel()!.getAttribute("aria-label")).toMatch(/^Jobber: Et langt spørsmål/);
+    await slutt[0]!({ type: "ferdig" });
+    expect(kapsel()!.textContent).toBe("Ferdig");
+    expect(kapsel()!.getAttribute("aria-label")).toMatch(/^Ferdig: Et langt spørsmål/);
+  });
+
+  it("is not cut by a share of the pill, and drops the clock before the word on a narrow pill", () => {
+    const css = readFileSync("bar/bar.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).not.toMatch(/\.cw-bar-capsule\s*\{[^}]*max-width:\s*58%/);
+    expect(css).toMatch(/@container \(max-width: 175px\)\s*\{[^@]*\.cw-bar-capsule \.cw-bar-ref\s*\{[^}]*display:\s*none/);
+  });
+
+  it("hides the placeholder beside a capsule when the pill is narrow, so it is whole or gone", () => {
+    const css = readFileSync("bar/bar.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(/\.cw-bar-pill-shell\s*\{[^}]*container-type:\s*inline-size/);
+    expect(css).toMatch(/@container \(max-width: 340px\)\s*\{[^@]*:has\(\.cw-bar-capsule\)[^{]*cw-bar-pill span\s*\{[^}]*display:\s*none/);
   });
 
   it("an answer that ends in the open sheet, or is stopped, leaves none", async () => {
@@ -1166,11 +1190,41 @@ describe("several conversations (BarTraad.id)", () => {
     act(() => ref.current!.lukk());
     expect(kapsel()!.textContent).toMatch(/^2 jobber/);
     await slutt[0]!({ type: "ferdig" });
-    expect(kapsel()!.textContent).toBe("Første");
+    expect(kapsel()!.textContent).toBe("Ferdig");
+    expect(kapsel()!.getAttribute("aria-label")).toBe("Ferdig: Første");
     await trykk(kapsel());
     expect(en(".cw-bar-message")?.textContent).toBe("Første");
     act(() => ref.current!.lukk());
-    expect(kapsel()!.textContent).toMatch(/^Andre/);
+    expect(kapsel()!.textContent).toMatch(/^Jobber/);
+    expect(kapsel()!.getAttribute("aria-label")).toBe("Jobber: Andre");
+  });
+});
+
+describe("the pill's short text", () => {
+  it("has both texts in the markup and the long one as its name when the app gives a short one", () => {
+    oppsett({ tekster: { mobilPille: "Skriv eller spør", mobilPilleKort: "Spør AI" } });
+    expect(pille()!.getAttribute("aria-label")).toBe("Skriv eller spør");
+    expect(pille()!.querySelector(".cw-bar-pill-lang")?.textContent).toBe("Skriv eller spør");
+    expect(pille()!.querySelector(".cw-bar-pill-kort")?.textContent).toBe("Spør AI");
+  });
+
+  it("is as before without one: the long text only, no extra name", () => {
+    oppsett({ tekster: { mobilPille: "Skriv eller spør" } });
+    expect(pille()!.querySelectorAll("span")).toHaveLength(1);
+    expect(pille()!.textContent).toBe("Skriv eller spør");
+    expect(pille()!.hasAttribute("aria-label")).toBe(false);
+  });
+
+  it("swaps them by CSS under 360px, with no script", () => {
+    const css = readFileSync("bar/bar.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(/@media \(max-width: 359\.98px\)\s*\{[^@]*cw-bar-pill-kort\s*\{[^}]*display:\s*block/);
+  });
+});
+
+describe("the sheet body", () => {
+  it("clips what it holds, so the start block cannot stand out over the hint in a body of no height", () => {
+    const css = readFileSync("bar/bar.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(/\.cw-bar-sheet-body\s*\{[^}]*overflow:\s*hidden/);
   });
 });
 
