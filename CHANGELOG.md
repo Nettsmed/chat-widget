@@ -35,7 +35,7 @@ All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile s
 - The other half of 0.16.1: sizes and colours declared for the bar's buttons apply too, and the app's own text controls in the sheet are 16px.
 - The sheet stands in the visible part of the page, also when the page is already zoomed, and nothing shows between it and the keyboard.
 - Scrolling the thread up with a finger now stops it from following the answer.
-- The start suggestions and their label «Forslag» are shown whole or not at all: with no room for all of them (a keyboard up, a phone on its side) they are hidden together, and the sheet body clips, so they cannot stand over the hint line or show a label with its chips cut away.
+- The start suggestions and their label «Forslag» are shown whole or not at all: with a keyboard up and no room for all of them they are hidden together, and the sheet body clips, so they cannot stand over the hint line or show a label with its chips cut away.
 
 ## [0.16.1] - 2026-12-21
 

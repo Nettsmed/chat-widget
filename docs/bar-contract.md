@@ -78,7 +78,7 @@ not change what they claim.
   in a component above the bar. A menu from a slot: call `lukk()` and open it, or draw it above the
   sheet's z-index (60).
 - **`startforslag`:** chips in the sheet while the thread is empty. A tap fills the field and focuses it. They step aside
-  for text the user wrote, and are hidden together with their label when the sheet has no room for all of them.
+  for text the user wrote, and are hidden together with their label when a keyboard leaves no room for all of them (without one they scroll).
 - **Known limits:**
   - iOS 27.2: after a turn both ways with the keyboard up, the page can show behind Safari's floating ✓ bar.
   - On the smallest iPhone the page can stand about 39 px off after the sheet closes with the phone on its side.
