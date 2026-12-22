@@ -21,9 +21,9 @@ function tekstFor(tur: BarTur, tekster: BarTekster): string {
 
 /**
  * The message about the newest turn of the thread shown. Silent on the first render and when another conversation
- * is shown: only what happens in front of the user is spoken.
+ * is shown: only what happens in front of the user is spoken. `aktiv` false: the thread is not on screen.
  */
-export function useTraadMelding(traad: BarTraad, tekster: BarTekster): TraadMelding {
+export function useTraadMelding(traad: BarTraad, tekster: BarTekster, aktiv = true): TraadMelding {
   const [melding, settMelding] = useState<TraadMelding>({ tekst: "", nr: 0 });
   const sist = useRef<string | null>(null);
   const tur = traad.turer.at(-1);
@@ -32,11 +32,13 @@ export function useTraadMelding(traad: BarTraad, tekster: BarTekster): TraadMeld
   const tekstNaa = useRef(sagt);
   tekstNaa.current = sagt;
   useEffect(() => {
+    // The thread is hidden (the answer works in the background): nothing is said, and showing it again is silent too.
+    if (!aktiv) { sist.current = null; return; }
     const forrige = sist.current;
     sist.current = nokkel;
     if (forrige === null || forrige.split("\u0001")[0] !== nokkel.split("\u0001")[0]) return;
     if (forrige === nokkel) return;
     settMelding((m) => ({ tekst: tekstNaa.current, nr: m.nr + 1 }));
-  }, [nokkel]);
+  }, [nokkel, aktiv]);
   return melding;
 }

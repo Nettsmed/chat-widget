@@ -346,7 +346,7 @@ export function AiBar<K>(props: AiBarProps<K>) {
   const flate = useApen({ smal, refs, snarveier, onApenEndret: props.onApenEndret, startApen });
   const { mobil, apen, apne } = flate;
   const { sett, stopp, jobber, traad: { id, turer } } = samtale;
-  const traadMelding = useTraadMelding(samtale.traad, tekster);
+  const traadMelding = useTraadMelding(samtale.traad, tekster, lager ? apen : true);
   useHandtak(props.ref, felt, flate, samtale);
   useLagerFlate(lager, flate, id);
   useLayoutEffect(() => { if (apen) sett(id); }, [apen, id, jobber, sett]);
