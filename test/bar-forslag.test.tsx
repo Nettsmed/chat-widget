@@ -87,6 +87,21 @@ describe("suggestions in a sheet with little room", () => {
 });
 
 describe("the focus trap", () => {
+  it("without checkVisibility at all it still leaves out what a hidden parent hides", () => {
+    vi.stubGlobal("Element", Element);
+    const orig = Element.prototype.checkVisibility;
+    // @ts-expect-error a browser that lacks the method
+    delete Element.prototype.checkVisibility;
+    try {
+      const rot2 = document.createElement("div");
+      rot2.innerHTML = `<div style="display:none"><div><button id="skjult">a</button></div></div><button id="synlig">b</button>`;
+      document.body.append(rot2);
+      expect(fokuserbare(rot2).map((e) => e.id)).toEqual(["synlig"]);
+    } finally {
+      if (orig) Element.prototype.checkVisibility = orig;
+    }
+  });
+
   it("leaves out what is hidden with visibility, so a hidden suggestion is never the trap's first stop", () => {
     const rot2 = document.createElement("div");
     rot2.innerHTML = `<div style="visibility:hidden"><button id="skjult">a</button></div><button id="synlig">b</button>`;

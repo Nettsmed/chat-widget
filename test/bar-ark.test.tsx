@@ -1000,13 +1000,16 @@ describe("the status capsule", () => {
   it("is not cut by a share of the pill, and drops the clock before the word on a narrow pill", () => {
     const css = readFileSync("bar/bar.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(css).not.toMatch(/\.cw-bar-capsule\s*\{[^}]*max-width:\s*58%/);
-    expect(css).toMatch(/@container \(max-width: 175px\)\s*\{[^@]*\.cw-bar-capsule \.cw-bar-ref\s*\{[^}]*display:\s*none/);
+    // The clock wraps out of the capsule when it does not fit beside the word, so the word is never the one lost.
+    expect(css).toMatch(/\.cw-bar-capsule\s*\{[^}]*flex-wrap:\s*wrap[^}]*overflow:\s*hidden/);
   });
 
-  it("hides the placeholder beside a capsule when the pill is narrow, so it is whole or gone", () => {
+  it("shows the placeholder beside a capsule whole or not at all, by wrapping and not by a container", () => {
     const css = readFileSync("bar/bar.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    expect(css).toMatch(/\.cw-bar-pill-shell\s*\{[^}]*container-type:\s*inline-size/);
-    expect(css).toMatch(/@container \(max-width: 340px\)\s*\{[^@]*:has\(\.cw-bar-capsule\)[^{]*cw-bar-pill span\s*\{[^}]*display:\s*none/);
+    // A container would give a pill that sits in a shrink-to-fit parent no width (innebygd): none may be used.
+    expect(css).not.toMatch(/container-type/);
+    expect(css).not.toMatch(/@container/);
+    expect(css).toMatch(/:has\(\.cw-bar-capsule\) \.cw-bar-pill\s*\{[^}]*flex-wrap:\s*wrap[^}]*overflow:\s*hidden/);
   });
 
   it("an answer that ends in the open sheet, or is stopped, leaves none", async () => {
@@ -1208,11 +1211,19 @@ describe("the pill's short text", () => {
     expect(pille()!.querySelector(".cw-bar-pill-kort")?.textContent).toBe("Spør AI");
   });
 
-  it("is as before without one: the long text only, no extra name", () => {
+  it("is as before without one: the long text only, and the same name", () => {
     oppsett({ tekster: { mobilPille: "Skriv eller spør" } });
     expect(pille()!.querySelectorAll("span")).toHaveLength(1);
     expect(pille()!.textContent).toBe("Skriv eller spør");
-    expect(pille()!.hasAttribute("aria-label")).toBe(false);
+    expect(pille()!.getAttribute("aria-label")).toBe("Skriv eller spør");
+  });
+
+  it("always has its name: a narrow pill with a capsule hides the text, the name stays", async () => {
+    const { ref } = oppsett();
+    await spor("Hva er neste steg?");
+    act(() => ref.current!.lukk());
+    expect(kapsel()).not.toBeNull();
+    expect(pille()!.getAttribute("aria-label")).toBe("Skriv eller spør");
   });
 
   it("swaps them by CSS under 360px, with no script", () => {
@@ -1411,5 +1422,34 @@ describe("no desktop frame on a phone", () => {
     expect(ark()).toBeNull();
     expect(en("style")).toBeNull();
     feil.mockRestore();
+  });
+});
+
+describe("the capsule for a screen reader", () => {
+  const sr = () => vert.querySelector(".cw-bar-sr");
+
+  it("says the finished or failed state once in a polite live region, and not every tick of the clock", async () => {
+    vi.useFakeTimers();
+    const { ref, slutt } = oppsett();
+    await spor("Hva er neste steg?");
+    act(() => ref.current!.lukk());
+    expect(sr()!.getAttribute("role")).toBe("status");
+    expect(sr()!.textContent).toBe("");
+    const tekster: string[] = [];
+    new MutationObserver(() => tekster.push(sr()!.textContent ?? "")).observe(sr()!, { childList: true, characterData: true, subtree: true });
+    act(() => vi.advanceTimersByTime(3000));
+    expect(tekster).toEqual([]);
+    await slutt[0]!({ type: "ferdig" });
+    await act(async () => {});
+    expect(sr()!.textContent).toBe("Ferdig: Hva er neste steg?");
+  });
+
+  it("says «Feilet» for a failed answer", async () => {
+    const { ref, slutt } = oppsett();
+    await spor("Hva er neste steg?");
+    act(() => ref.current!.lukk());
+    await slutt[0]!({ type: "feil", melding: "x" });
+    await act(async () => {});
+    expect(sr()!.textContent).toBe("Feilet: Hva er neste steg?");
   });
 });
