@@ -349,3 +349,116 @@ describe("11. on screen needs a visible tab", () => {
     expect(tur0(lager).ferdigUtenSyn).toBe(true);
   });
 });
+
+// ---------- second review ----------
+
+describe("a. an answer that ends in a hidden tab is not marked read, with a real bar", () => {
+  let rot: Root;
+  let vert: HTMLDivElement;
+  beforeEach(() => { vert = document.createElement("div"); document.body.append(vert); rot = createRoot(vert); });
+  afterEach(() => { act(() => rot.unmount()); vert.remove(); });
+  const tolk = (t: string) => (t.trim() ? { slag: "ai" as const, tekst: t.trim() } : { slag: "tom" as const });
+  async function skriv(tekst: string) {
+    const felt = vert.querySelector<HTMLTextAreaElement>("textarea")!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+    await act(async () => { setter?.call(felt, tekst); felt.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(async () => {
+      felt.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+  }
+
+  it("hidden, then «ferdig»: no onLest, unread, held; visible again: onLest once, still held; a reload is held", async () => {
+    const { send, kanaler } = lagSend();
+    const onLest = vi.fn();
+    const lager = lagSamtaleLager({ onLest });
+    await act(async () => rot.render(
+      <SamtaleLeverandor lager={lager}><AiBar tolkKommando={tolk} send={send} kontekst={K} /></SamtaleLeverandor>,
+    ));
+    await skriv("Spørsmål");
+    kanaler[0]!.push({ type: "data", navn: "forslag", verdi: { rader: [1] } });
+    await tick();
+    synlighet("hidden");
+    kanaler[0]!.push(ferdig);
+    await tick();
+    const s = lager.les().samtaler[0]!;
+    expect(onLest).not.toHaveBeenCalled();
+    expect([s.lest, s.traad.turer[0]!.ferdigUtenSyn]).toEqual([false, true]);
+    // What the server knows now (it was never told «read») handed to a new store after a reload.
+    const nytt = lagSamtaleLager();
+    nytt.leggInn([jobbTilSamtale({
+      id: s.id, sporsmal: "Spørsmål", turId: s.traad.turer[0]!.id, status: "done", start: s.start,
+      tekst: s.traad.turer[0]!.tekst, data: s.traad.turer[0]!.data, lest: onLest.mock.calls.length > 0,
+    })]);
+    expect(nytt.les().samtaler[0]!.traad.turer[0]!.ferdigUtenSyn).toBe(true);
+    await act(async () => synlighet("visible"));
+    expect(onLest).toHaveBeenCalledTimes(1);
+    expect(lager.les().samtaler[0]!.lest).toBe(true);
+    expect(lager.les().samtaler[0]!.traad.turer[0]!.ferdigUtenSyn).toBe(true);
+    lager.avslutt();
+  });
+});
+
+describe("b. «not read» across the jobs of one conversation", () => {
+  const q = (n: number, lest: boolean) =>
+    jobbTilSamtale({ id: "c1", sporsmal: `Q${n}`, turId: `m${n}`, status: "done", start: n * 10, tekst: `A${n}`, lest });
+  const lest = (lager: SamtaleLager) => lager.les().samtaler[0]!.lest;
+
+  it("unread if any finished job is unread, in any order, and the same poll twice says the same", () => {
+    for (const jobber of [[q(1, false), q(2, true)], [q(2, true), q(1, false)]]) {
+      const lager = lagSamtaleLager();
+      lager.leggInn(jobber);
+      expect(lest(lager)).toBe(false);
+      lager.leggInn(jobber);
+      expect(lest(lager)).toBe(false);
+    }
+  });
+
+  it("all read is read", () => {
+    const lager = lagSamtaleLager();
+    lager.leggInn([q(1, true), q(2, true)]);
+    expect(lest(lager)).toBe(true);
+  });
+
+  it("read on screen here, then an older poll that only repeats the same turns: still read", () => {
+    const onLest = vi.fn();
+    const lager = lagSamtaleLager({ onLest });
+    lager.leggInn([q(1, false), q(2, true)]);
+    lager.apne("c1");
+    lager.settSynlig("c1");
+    expect(lest(lager)).toBe(true);
+    lager.leggInn([q(1, false), q(2, true)]);
+    expect(lest(lager)).toBe(true);
+  });
+});
+
+describe("c. a stream that ended but never closes, and another tab starts a job", () => {
+  it("Stopp stops that job and calls onStopp", async () => {
+    const { send, kanaler } = lagSend(true);
+    const onStopp = vi.fn();
+    const lager = lagSamtaleLager({ onStopp });
+    lager.sporr("c1", "Q1", { send, kontekst: K });
+    kanaler[0]!.push(ferdig);
+    await tick();
+    lager.leggInn([jobbTilSamtale({
+      id: "c1", sporsmal: "Q2", turId: "m2", status: "running", start: Date.now() + 1000,
+    })]);
+    expect(lager.les().samtaler[0]!.status).toBe("kjorer");
+    lager.stopp("c1");
+    expect(onStopp).toHaveBeenCalledWith({ samtaleId: "c1", turId: "m2" });
+    expect(lager.les().samtaler[0]!.traad.turer.at(-1)!.tilstand).toBe("stoppet");
+  });
+});
+
+describe("d. the newest job of a turn decides, by start", () => {
+  const j = (n: number, status: "failed" | "running") =>
+    jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", jobbId: `J${n}`, status, start: n * 10 });
+  it("failed J1 and running J2: running, in either order and twice", () => {
+    for (const jobber of [[j(1, "failed"), j(2, "running")], [j(2, "running"), j(1, "failed")]]) {
+      const lager = lagSamtaleLager();
+      lager.leggInn(jobber);
+      lager.leggInn(jobber);
+      const s = lager.les().samtaler[0]!;
+      expect([s.status, s.traad.turer.length, s.traad.turer[0]!.tilstand]).toEqual(["kjorer", 1, "strommer"]);
+    }
+  });
+});
