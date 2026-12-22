@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { avgrensStrom } from "../strom";
 import type { BarHendelse } from "../types";
-import { erAbortError } from "../useBarSamtale";
+import { erAbortError } from "../kjor";
 import type { InlineTekster } from "./tekster";
 import type {
   InlineBestilling, InlineEkstra, InlineForslag, InlineHandling, InlineMarkering, InlineNyRunde, InlineSend, InlineSlag,

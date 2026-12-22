@@ -2,11 +2,11 @@
 // One answer can run per conversation (`BarTraad.id`); showing another conversation never stops it.
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { medJobb, uten, type BarJobb } from "./jobber";
-import { avgrensStrom, erSlutt } from "./strom";
+import { erAbortError, lagAvbrudd, lesStrom, type AvbruddArsak } from "./kjor";
 import {
-  erAktiv, feilet, medHendelse, medTur, nyTur, ryddTraad, stoppet, tilHistorikk, TOM_TRAAD,
-  type BarTraad, type BarTur,
+  erAktiv, medTur, nyTur, ryddTraad, stoppet, TOM_TRAAD, type BarTraad, type BarTur,
 } from "./traad";
+import type { Samtale } from "./samtaler";
 import type { KontekstElement, Send } from "./types";
 
 type Valg<K> = {
@@ -34,14 +34,14 @@ export type BarSamtale = {
   /** Stops the answer of `samtaleId`, or of the conversation shown. An ended one leaves the capsule. */
   stopp: (samtaleId?: string) => void;
   provIgjen: (turId: string) => void;
+  /** With a conversation store: shows another conversation (the capsule of one that is not shown). */
+  velg?: (samtaleId: string) => void;
+  /** With a conversation store: every conversation, for the status pills. */
+  samtaler?: readonly Samtale[];
 };
 
 let teller = 0;
 const nyId = () => `tur-${Date.now().toString(36)}-${(teller++).toString(36)}`;
-
-/** An error named `AbortError` (what `fetch` throws on abort) is a quiet stop. */
-export const erAbortError = (e: unknown) =>
-  typeof e === "object" && e !== null && (e as { name?: unknown }).name === "AbortError";
 
 type SamtaleId = string | undefined;
 /** A running answer, and its conversation as it stands now. */
@@ -110,37 +110,6 @@ function useTraadTilstand(
 
 type Tilstand = ReturnType<typeof useTraadTilstand>;
 
-type Lesing<K> = Valg<K> & {
-  turId: string;
-  tekst: string;
-  kontekstListe: readonly KontekstElement[] | undefined;
-  signal: AbortSignal;
-  naa: BarTraad;
-  oppdater: (f: Endring) => void;
-};
-
-/** Runs `send` for one turn and folds its events into the thread. Never throws; abort is a quiet stop. */
-async function lesStrom<K>(
-  { send, kontekst, feilUtenSlutt, turId, tekst, kontekstListe, signal, naa, oppdater }: Lesing<K>,
-) {
-  const endre = (f: (t: BarTur) => BarTur) => oppdater((t) => medTur(t, turId, f));
-  let slutt = false;
-  try {
-    const historikk = tilHistorikk(naa, turId);
-    const melding = { tekst, historikk, ...(kontekstListe ? { kontekstListe } : {}) };
-    for await (const h of avgrensStrom(send(melding, kontekst, signal))) {
-      if (signal.aborted) break;
-      endre((t) => medHendelse(t, h));
-      slutt = erSlutt(h);
-    }
-    if (!slutt && !signal.aborted) endre((t) => feilet(t, feilUtenSlutt));
-  } catch (e) {
-    // The thrown message never reaches the user: it can carry provider or internal detail.
-    if (signal.aborted || erAbortError(e)) endre(stoppet);
-    else endre((t) => feilet(t, feilUtenSlutt));
-  }
-}
-
 /** The jobs as state: started, ended with what the turn became, and seen. */
 function useJobber() {
   const [jobber, settJobber] = useState<readonly BarJobb[]>([]);
@@ -189,10 +158,10 @@ function useKjoring<K>(
   }, [aktive, naa, oppdater, slutt, start]);
 
   /** Exactly this conversation: a thread without an id has the key `undefined`. */
-  const stoppI = useCallback((id: SamtaleId) => {
+  const stoppI = useCallback((id: SamtaleId, arsak: AvbruddArsak = "stopp") => {
     const a = aktive.current.get(id);
     if (!a) return sett(id);
-    a.ctrl.abort();
+    a.ctrl.abort(lagAvbrudd(arsak));
     // Before the run is forgotten: a conversation that is not shown has its thread only there.
     oppdater(id, (t) => medTur(t, a.turId, stoppet));
     aktive.current.delete(id);
@@ -234,7 +203,7 @@ export function useBarSamtale<K>(valg: Valg<K>): BarSamtale {
     const kart = aktive.current;
     return () => {
       // Through the bar's own state too: React can hide the bar and show it again with that state (Activity).
-      for (const id of [...kart.keys()]) stoppNaa.current(id);
+      for (const id of [...kart.keys()]) stoppNaa.current(id, "avmontert");
     };
   }, []);
 

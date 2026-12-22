@@ -12,13 +12,15 @@ import { erAktiv, type BarDataDel, type BarTraad, type BarTur } from "./traad";
 import { useStaINederst } from "./useStaINederst";
 
 /** Draws an app-defined `data` part. `nestenKommando` true: show it, but hold any action until the user confirms. */
-export type RenderData = (del: BarDataDel, info: { tur: BarTur; nestenKommando: boolean }) => ReactNode;
+export type RenderData = (del: BarDataDel, info: { tur: BarTur; nestenKommando: boolean; ferdigUtenSyn: boolean }) => ReactNode;
 
 type Props = {
   traad: BarTraad;
   tekster: BarTekster;
   renderData?: RenderData | undefined;
   provIgjen: (turId: string) => void;
+  /** With a conversation store: hides the thread and leaves the running answer running. */
+  skjul?: (() => void) | undefined;
 };
 
 function Statuser({ tur, tekster }: { tur: BarTur; tekster: BarTekster }) {
@@ -46,7 +48,7 @@ function Svar({ tur, tekster, renderData, provIgjen }: { tur: BarTur } & Omit<Pr
         </div>
       ) : null}
       {renderData ? tur.data.map((d, i) => (
-        <div key={i} className="cw-bar-data" data-navn={d.navn}>{renderData(d, { tur, nestenKommando })}</div>
+        <div key={i} className="cw-bar-data" data-navn={d.navn}>{renderData(d, { tur, nestenKommando, ferdigUtenSyn: tur.ferdigUtenSyn === true })}</div>
       )) : null}
       {tur.tilstand === "stoppet" ? <div className="cw-bar-stopped">{tekster.stoppet}</div> : null}
       {tur.tilstand === "feil" ? (
@@ -63,7 +65,7 @@ function Svar({ tur, tekster, renderData, provIgjen }: { tur: BarTur } & Omit<Pr
   );
 }
 
-export function Traad({ traad, tekster, renderData, provIgjen }: Props) {
+export function Traad({ traad, tekster, renderData, provIgjen, skjul }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const { visNyttSvar, tilBunns } = useStaINederst(ref, traad);
   const antall = traad.turer.length;
@@ -84,6 +86,11 @@ export function Traad({ traad, tekster, renderData, provIgjen }: Props) {
           </div>
         ))}
       </div>
+      {skjul && traad.turer.some(erAktiv) ? (
+        <div className="cw-bar-bg">
+          <button type="button" className="cw-bar-button" onClick={skjul}>{tekster.skjulJobb}</button>
+        </div>
+      ) : null}
       {visNyttSvar ? (
         <button type="button" className="cw-bar-jump" onClick={tilBunns}><PilNedIkon />{tekster.nyttSvar}</button>
       ) : null}
