@@ -60,9 +60,11 @@ for (const [width, height, touch] of STORRELSER) {
   await page.goto(`${base}?jobber=5`, { waitUntil: "networkidle" });
   await page.locator(".cw-bar-statuspill-flere").click();
   krev("«+N» shows all five", (await page.locator(".cw-bar-statuspill").count()) === 5, null);
-  await page.locator(".cw-bar-statuspill").nth(4).click();
+  const siste = page.locator(".cw-bar-statuspill").nth(4);
+  const pillTittel = await siste.getAttribute("title");
+  await siste.click();
   const tittel = await page.locator(".cw-bar-thread").textContent();
-  krev("a pill opens its conversation", tittel.includes("Gå gjennom innkomne saker"), tittel);
+  krev("a pill opens its conversation", tittel.includes(pillTittel), { pillTittel, tittel });
   krev("it is not a pill while on screen", (await page.locator(".cw-bar-statuspill").count()) === 4, null);
   await page.getByRole("button", { name: "Skjul, la den jobbe" }).click();
   krev("hide leaves it running, as a pill", (await page.locator(".cw-bar-statuspill").count()) === 5, null);
@@ -92,6 +94,32 @@ for (const [width, height, touch] of STORRELSER) {
   krev("the finished one stays as a pill with ✓",
     (await page.locator(".cw-bar-statuspill-ok").count()) === 1, null);
   await page.close();
+}
+
+// The toast in an open phone sheet covers neither the field, Send, the chips, «Skjul, la den jobbe» nor the sheet's header.
+for (const [width, height] of [[390, 844], [320, 568]]) {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.goto(`${base}?jobber=2`, { waitUntil: "networkidle" });
+  await page.evaluate(() => window.demoLager.apne("jobb-0"));
+  await page.evaluate(() => {
+    const s = window.demoLager.les().samtaler.find((x) => x.id === "jobb-1");
+    const t = s.traad.turer[0];
+    window.demoLager.leggInn([{ id: "jobb-1", start: s.start, traad: { id: "jobb-1", turer: [{ ...t, tilstand: "ferdig", tekst: "Svar" }] } }]);
+  });
+  await page.locator(".cw-bar-varsel-boks").waitFor();
+  await page.waitForTimeout(600); // the sheet has settled
+  const r = await page.evaluate(() => {
+    const boks = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+    const rammer = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    const toast = boks(document.querySelector(".cw-bar-varsel-boks"));
+    const mal = [".cw-bar-composer", ".cw-bar-bg", ".cw-bar-sheet-head"].flatMap((v) =>
+      [...document.querySelectorAll(v)].map((el) => [v, boks(el)]));
+    return { toast, dekker: mal.filter(([, b]) => rammer(toast, b)).map(([v]) => v), inne: toast[1] >= 0 && toast[3] <= innerHeight };
+  });
+  krev(`${width}x${height} the toast covers nothing in the open sheet`, r.dekker.length === 0 && r.inne, r);
+  if (mappe) await page.screenshot({ path: `${mappe}/bakgrunn-toast-ark-${width}x${height}.png` });
+  await ctx.close();
 }
 
 // Reduced motion: the dot does not pulse.
