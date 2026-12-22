@@ -995,7 +995,9 @@
 /* Start chips: at the bottom of the empty thread, next to the field they fill. */
 .cw-bar-start {
   margin-top: auto;
-  flex: none;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 8px;
