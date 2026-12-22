@@ -372,8 +372,14 @@ export function AiBar<K>(props: AiBarProps<K>) {
     <Traad key={id} traad={samtale.traad} tekster={tekster} renderData={props.renderData}
       provIgjen={samtale.provIgjen} skjul={lager ? flate.lukk : undefined} varselOppe={mobil && varselOppe} />
   ) : null;
-  // The pressed pill or «Åpne» goes away: on the desktop the focus follows into the field (the sheet takes it itself).
-  const visSamtale = (sid: string) => { lager?.apne(sid); if (!mobil) flate.fokuser(); };
+  // The pressed pill or «Åpne» goes away: on the desktop the focus follows into the field.
+  // On the phone the sheet takes the focus when it opens; one that is open already must take it back, as the pressed
+  // button is gone.
+  const visSamtale = (sid: string) => {
+    lager?.apne(sid);
+    if (!mobil) flate.fokuser();
+    else if (apen) refs.ark.current?.focus({ preventScroll: true });
+  };
   const varsel = lager ? <Varsel lager={lager} tekster={tekster} apen={apen} apne={visSamtale} oppe={settVarselOppe} /> : null;
   const piller = lager ? (
     <Statuspiller piller={pillerFra(samtale.samtaler ?? [], apen ? id ?? null : null)} tekster={tekster}
