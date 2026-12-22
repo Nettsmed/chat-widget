@@ -564,6 +564,11 @@
   padding: 12px 16px;
 }
 
+/* The toast is up under the open sheet's header: the thread starts below it (toast 7px + 62px high, and a gap). */
+.cw-bar[data-flate="mobil"] .cw-bar-thread[data-varsel="true"] {
+  padding-top: 88px;
+}
+
 .cw-bar-turn {
   display: flex;
   flex-direction: column;
@@ -1228,6 +1233,168 @@
   max-height: 60px;
 }
 
+/* ---------- background conversations ---------- */
+
+/* «Skjul, la den jobbe»: under the thread while the answer runs. */
+.cw-bar-bg {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+}
+
+/* The status pills over the bar (desktop): a dot, the title and the clock while it runs; a ✓ when it is done. */
+.cw-bar-statuspiller {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px 0;
+}
+
+.cw-bar-statuspill,
+.cw-bar-statuspill-flere {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface-sunk);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+}
+
+.cw-bar-statuspill[data-status="ferdig"] {
+  background: var(--primary-soft);
+  border-color: color-mix(in srgb, var(--primary) 30%, transparent);
+}
+
+.cw-bar-statuspill-tittel {
+  min-width: 0;
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cw-bar-statuspill small {
+  flex: none;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.cw-bar-statuspill-ok {
+  display: inline-flex;
+  flex: none;
+  color: var(--primary);
+}
+
+.cw-bar-statuspill-feil {
+  flex: none;
+  color: var(--danger);
+}
+
+.cw-bar-statuspill-flere {
+  font-family: var(--font-mono);
+  color: var(--ink-muted);
+}
+
+@media (hover: hover) {
+  .cw-bar-statuspill:hover,
+  .cw-bar-statuspill-flere:hover {
+    background: var(--primary-soft);
+  }
+}
+
+@media (pointer: coarse) {
+  .cw-bar-statuspill,
+  .cw-bar-statuspill-flere {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  .cw-bar-statuspiller {
+    gap: 8px;
+  }
+}
+
+/* The toast for an answer that ended off screen. The region stands empty before its text; it takes no room and no touch. */
+.cw-bar-varsel {
+  position: relative;
+  height: 0;
+  pointer-events: none;
+}
+
+.cw-bar-varsel-boks {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 8px;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  font-size: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-block);
+  box-shadow: var(--shadow-raised);
+  pointer-events: auto;
+  animation: cw-bar-tone 0.2s ease-out;
+}
+
+.cw-bar-varsel-boks > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cw-bar-varsel-boks[data-status="feil"] > span {
+  color: var(--danger);
+}
+
+.cw-bar-varsel-boks .cw-bar-link {
+  flex: none;
+  min-height: 32px;
+  padding: 0 10px;
+}
+
+.cw-bar[data-flate="mobil"] .cw-bar-varsel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  z-index: 70;
+}
+
+.cw-bar[data-flate="mobil"] .cw-bar-varsel-boks {
+  bottom: 0;
+}
+
+/* The sheet is open: its bottom is the chips, the field and «Skjul, la den jobbe». The toast goes under the header. */
+.cw-bar[data-flate="mobil"] .cw-bar-varsel[data-apen="true"] {
+  top: calc(env(safe-area-inset-top) + 86px);
+  bottom: auto;
+}
+
+.cw-bar[data-flate="mobil"] .cw-bar-varsel[data-apen="true"] .cw-bar-varsel-boks {
+  top: 0;
+  bottom: auto;
+}
+
+@media (pointer: coarse) {
+  .cw-bar-varsel-boks .cw-bar-link,
+  .cw-bar-bg .cw-bar-button {
+    min-height: 44px;
+  }
+}
+
 @keyframes cw-bar-puls {
   50% {
     opacity: 0.25;
@@ -1256,6 +1423,7 @@
   .cw-bar-sheet,
   .cw-bar-scrim,
   .cw-bar-dot,
+  .cw-bar-varsel-boks,
   .cw-bar-caret,
   .cw-bar-steps li[data-aktiv]::before,
   .cw-bar-ctx-chip[data-ny],

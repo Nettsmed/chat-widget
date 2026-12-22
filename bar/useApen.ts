@@ -18,6 +18,8 @@ type Valg = {
   refs: BarRefs;
   snarveier: boolean;
   onApenEndret: ((apen: boolean) => void) | undefined;
+  /** With a conversation store: the mobile sheet was open when the bar mounted (a new layout, the same sheet). */
+  startApen?: boolean | undefined;
 };
 
 /** On the desktop the caret stays where it is. */
@@ -31,15 +33,15 @@ function fokuserBarfelt(felt: HTMLTextAreaElement | null, mobil: boolean) {
  * form the bar has: an open sheet stays one when the phone turns past the breakpoint, and the form follows the width
  * once it closes. iOS keeps reporting a keyboard that is gone when a field goes away with the focus in it.
  */
-export function useApen({ smal, refs, snarveier, onApenEndret }: Valg) {
+export function useApen({ smal, refs, snarveier, onApenEndret, startApen }: Valg) {
   const [mobil, settMobil] = useState(smal);
-  const [apen, settApen] = useState(!smal);
+  const [apen, settApen] = useState(startApen ?? !smal);
   // Into the mobile layout the bar is a pill. Set while rendering, so no frame shows an open sheet.
   if (smal !== mobil && !(mobil && apen)) {
     settMobil(smal);
     if (smal) settApen(false);
   }
-  useApenVarsel(apen, mobil, onApenEndret);
+  useApenVarsel(apen, mobil, onApenEndret, startApen === true && smal);
   const skalFokusere = useRef(false);
   const apne = useCallback(() => settApen(true), []);
   const fokuser = useCallback(() => {
@@ -104,11 +106,19 @@ function useFokusvakt(mobil: boolean, refs: BarRefs) {
  * Tells the app (`onApenEndret`) when `apen` changes, never on mount. The mobile switch closes the bar right after
  * hydration; that close is not reported while the app has heard nothing yet. The latest callback is held in a ref.
  */
-function useApenVarsel(apen: boolean, mobil: boolean, onApenEndret: ((apen: boolean) => void) | undefined) {
+function useApenVarsel(
+  apen: boolean, mobil: boolean, onApenEndret: ((apen: boolean) => void) | undefined, apentVedStart = false,
+) {
   const varsle = useRef(onApenEndret);
   varsle.current = onApenEndret;
   const sist = useRef(apen);
   const varslet = useRef(false);
+  // A sheet that starts open is news at mount: the app has heard nothing about it.
+  useEffect(() => {
+    if (!apentVedStart) return;
+    varslet.current = true;
+    varsle.current?.(true);
+  }, [apentVedStart]);
   useEffect(() => {
     if (sist.current === apen) return;
     sist.current = apen;

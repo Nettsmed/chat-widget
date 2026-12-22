@@ -32,3 +32,12 @@ export {
 
 // The inline card for marked text in an editor (docs/bar-contract.md § The inline card).
 export * from "./inline";
+
+// Conversations that run in the background (docs/bar-contract.md § Background conversations).
+export { avbruddArsak, type AvbruddArsak } from "./kjor";
+export {
+  jobbTilSamtale, lagSamtaleLager,
+  type JobbStatus, type Samtale, type SamtaleInn, type SamtaleLager, type SamtaleOversikt, type SamtaleStatus,
+  type SamtaleValg, type SamtaleVarsel, type Sporring,
+} from "./samtaler";
+export { SamtaleLeverandor, useSamtaleLager } from "./SamtaleLeverandor";

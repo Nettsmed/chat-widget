@@ -41,6 +41,19 @@ export type BarTekster = {
   kapselFeil: string;
   /** The status capsule when several answers run: «2 jobber». */
   kapselFlere: string;
+  /** A conversation store: the thread's button that hides the sheet or thread and leaves the answer running. */
+  skjulJobb: string;
+  /** The toast when an answer ended off screen; `{tittel}` is the conversation's title. */
+  varselFerdig: string;
+  varselFeil: string;
+  varselApne: string;
+  /** The status pills over the bar: the group's name, and the accessible names (`{tittel}`, `{n}` the rest). */
+  pillerTittel: string;
+  pillJobber: string;
+  pillFerdig: string;
+  pillFeil: string;
+  pillerFlere: string;
+  pillerFaerre: string;
   /** Context chips: the list's accessible name, and the label of the thread's list of what a question had. */
   kontekstTittel: string;
   /** The ✕ of a chip. `{label}` is the chip's text. */
@@ -82,6 +95,16 @@ export const STANDARD_TEKSTER: BarTekster = {
   kapselFerdig: "Ferdig",
   kapselFeil: "Feilet",
   kapselFlere: "jobber",
+  skjulJobb: "Skjul, la den jobbe",
+  varselFerdig: "Ferdig: {tittel}",
+  varselFeil: "Feilet: {tittel}",
+  varselApne: "Åpne",
+  pillerTittel: "Samtaler som jobber",
+  pillJobber: "Jobber: {tittel}",
+  pillFerdig: "Ferdig: {tittel}",
+  pillFeil: "Feilet: {tittel}",
+  pillerFlere: "+{n}, vis {n} til",
+  pillerFaerre: "+{n}, vis færre",
   kontekstTittel: "Kontekst",
   kontekstFjern: "Fjern {label}",
   kontekstFlere: "+{n}, vis {n} til",

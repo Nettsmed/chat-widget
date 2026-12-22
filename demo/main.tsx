@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  AiBar, KontekstTast, erKontekstTast, erMac, useErMobil, useKontekstRad,
-  type AiBarHandle, type KontekstElement, type RenderData,
+  AiBar, KontekstTast, erKontekstTast, erMac, jobbTilSamtale, lagSamtaleLager, useErMobil, useKontekstRad,
+  type AiBarHandle, type SamtaleLager, type KontekstElement, type RenderData,
 } from "../bar";
 import "../bar/bar.css";
 import { lagSend, RADER, SCENARIOER, tolkKommando, type DemoKontekst, type Oppgave, type Scenario } from "./data";
@@ -18,6 +18,34 @@ const STARTFORSLAG = FORSLAG_ANTALL
 
 /** `?mobil=960` tries another breakpoint, as an app sets with `mobilBredde`. */
 const MOBIL_BREDDE = Number(new URLSearchParams(location.search).get("mobil")) || 760;
+
+/**
+ * `?jobber=3` runs the bar on a conversation store with three answers that run in the background (`&ferdig=1` adds one
+ * that ended unread). Without it the bar is controlled by the demo's own thread, as before.
+ */
+const JOBBER = Number(new URLSearchParams(location.search).get("jobber")) || 0;
+const FERDIG = Number(new URLSearchParams(location.search).get("ferdig")) || 0;
+const TITLER = [
+  "Oppsummer kvartalsmøtet", "Finn ledige rom neste uke", "Sammenlign tilbudene fra tre leverandører",
+  "Skriv svar til henvendelsen om prislisten", "Gå gjennom innkomne saker fra uke 51",
+];
+
+/** The demo's own store, seeded the way an app hands jobs back after a reload. */
+function lagDemoLager(): SamtaleLager {
+  const lager = lagSamtaleLager();
+  const naa = Date.now();
+  lager.leggInn([
+    ...Array.from({ length: JOBBER }, (_, i) => jobbTilSamtale({
+      id: `jobb-${i}`, sporsmal: TITLER[i % TITLER.length]!, turId: `m-${i}`, status: "running",
+      start: naa - (i + 1) * 47_000,
+    })),
+    ...Array.from({ length: FERDIG }, (_, i) => jobbTilSamtale({
+      id: `ferdig-${i}`, sporsmal: `Utkast til referat ${i + 1}`, turId: `f-${i}`, status: "done", tekst: "Ferdig.",
+      start: naa - 300_000, lest: false,
+    })),
+  ]);
+  return lager;
+}
 
 const START: Oppgave = {
   id: "TSK-22683", navn: "Prototype felles AI-UI/UX: Utsikt først, så felles kode", status: "Next action",
@@ -115,6 +143,12 @@ function Demo() {
   const bar = useRef<AiBarHandle>(null);
   const mobil = useErMobil(MOBIL_BREDDE);
   const samtaler = useSamtaler();
+  const lager = useMemo(() => {
+    const l = JOBBER || FERDIG ? lagDemoLager() : null;
+    // For the probes: they start a second conversation without a ☰ menu.
+    (window as { demoLager?: SamtaleLager | null }).demoLager = l;
+    return l;
+  }, []);
   const [nylige, settNylige] = useState(false);
   const { alle, status } = samtaler;
   const venter = alle.filter((t) => status(t) === "Ferdig, ikke lest").length;
@@ -155,14 +189,13 @@ function Demo() {
           onFjernKontekst={(id) => settValgteIder((v) => v.filter((x) => x !== id))}
           renderData={renderData}
           ref={bar}
-          traad={samtaler.traad}
-          onTraadEndret={samtaler.lagre}
+          {...(lager ? { samtaler: lager } : { traad: samtaler.traad, onTraadEndret: samtaler.lagre })}
           onVelgSamtale={samtaler.velg}
           onApenEndret={samtaler.apenEndret}
           startforslag={STARTFORSLAG}
           feltVerktoy={mobil ? <Dikter bar={bar} /> : null}
           arkVenstre={<MenyKnapp antall={venter} onClick={() => { bar.current?.lukk(); settNylige(true); }} />}
-          arkHoyre={<NyKnapp onClick={() => { samtaler.ny(); bar.current?.fokuser(); }} />}
+          arkHoyre={<NyKnapp onClick={() => { if (lager) lager.ny(); else samtaler.ny(); bar.current?.fokuser(); }} />}
         />
         {nylige ? (
           <Nylige samtaler={samtaler} bar={bar} lukk={() => settNylige(false)} />

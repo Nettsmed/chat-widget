@@ -7,7 +7,7 @@ import { kapselFor, kortTittel, mmss, type BarJobb, type KapselTilstand } from "
 import type { BarTekster } from "./tekster";
 
 /** Time since `start`, once a second. */
-function Klokke({ start }: { start: number }) {
+export function Klokke({ start }: { start: number }) {
   const [naa, settNaa] = useState(() => Date.now());
   useEffect(() => {
     settNaa(Date.now());

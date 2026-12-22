@@ -1,7 +1,7 @@
 "use client";
 // The page behind the open sheet stands still. `overflow: hidden` on the page is not enough on iOS, so a touch that
 // has nothing to scroll in the sheet is stopped as well.
-import { useEffect, type RefObject } from "react";
+import { useLayoutEffect, type RefObject } from "react";
 import { fokuserFelt } from "./fokus";
 import { lasRetning } from "./sveip";
 
@@ -122,7 +122,9 @@ function fokuserUtenRulling(ark: HTMLElement): () => void {
 
 /** Locks the page while the sheet is mounted, and holds its place. Two fingers (zoom) are left alone. */
 export function useSideLas(ark: RefObject<HTMLElement | null>) {
-  useEffect(() => {
+  // A layout effect: its cleanup runs before the layout effects of the same commit, so a card opened in the handler
+  // that closes the sheet (AiInline) no longer sees the lock.
+  useLayoutEffect(() => {
     const el = ark.current;
     if (!el) return;
     const losVindu = lasVindu();

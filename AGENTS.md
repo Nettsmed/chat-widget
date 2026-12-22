@@ -24,6 +24,8 @@ the contract changed first.
   and the finished answer once.
 - Behind the bar's open sheet the inline card takes no focus, moves no page and does not open on ⌘J. One page lock
   (`data-cw-bar-las`) holds for any number of sheets.
+- Hiding or unmounting the bar, a new conversation and a page change never abort a running answer when the bar has a
+  store; only Stopp does (`avbruddArsak`). An event of one conversation never lands in another.
 - Every export of `./bar` stays; an existing assert is never weakened to make a change pass.
 
 Checks: `npm run typecheck`, `npm test` and `npm run probes` (every `demo/*-probe.mjs`, in a real browser). CI runs all

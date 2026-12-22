@@ -2,13 +2,19 @@
 // The dashboard AI bar: field, hint line, thread and Stop on desktop; a pill and a near full-height sheet on mobile.
 // Driven only by the contract (docs/bar-contract.md): the app's `tolkKommando` and `send`.
 import {
-  useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref,
+  useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent,
+  type ReactNode, type Ref,
 } from "react";
 import { flushSync } from "react-dom";
 import { Ark, Startbrikker, type Startforslag } from "./Ark";
-import type { BarJobb } from "./jobber";
+import { kapselFor, type BarJobb } from "./jobber";
 import { Hint, Komponist, type Utfall } from "./Komponist";
 import { Pille } from "./Pille";
+import { useSamtaleLager } from "./SamtaleLeverandor";
+import type { SamtaleLager } from "./samtaler";
+import { pillerFra, Statuspiller } from "./Statuspiller";
+import { Varsel } from "./Varsel";
+import { useLagerSamtale } from "./useLagerSamtale";
 import { STANDARD_TEKSTER, type BarTekster } from "./tekster";
 import { Traad, type RenderData, type RenderTekst } from "./TraadVisning";
 import type { BarTraad } from "./traad";
@@ -33,6 +39,10 @@ export type AiBarHandle = {
   lukk(): void;
   /** Stops the answer of that conversation (`BarTraad.id`), or of the one shown. */
   stopp(samtaleId?: string): void;
+  /** The conversation shown (`BarTraad.id`); `undefined` for a thread without an id. */
+  samtaleId(): string | undefined;
+  /** What the capsule shows now: the state and how many answers it tells about; null when it shows nothing. */
+  kapsel(): { tilstand: "jobber" | "ferdig" | "feil"; antall: number } | null;
 };
 
 export type AiBarProps<K> = {
@@ -70,6 +80,11 @@ export type AiBarProps<K> = {
    * `traad`. The sheet opens in the same tap.
    */
   onVelgSamtale?: (samtaleId: string) => void;
+  /**
+   * The conversation store (docs/bar-contract.md § Background conversations), when it is not given by a
+   * `SamtaleLeverandor` above. With it the answers outlive the bar; `traad` and `onTraadEndret` are not used.
+   */
+  samtaler?: SamtaleLager;
   /**
    * Controlled thread: the app owns it and its storage. Give `onTraadEndret` with it. With `BarTraad.id` it can also
    * report a conversation that is not shown: store by `id`, and keep showing the one the user chose.
@@ -157,11 +172,11 @@ function useFelt<K>(
 
   const endreTekst = (ny: string) => { sett(ny); settUtfall(null); settVenter(false); };
   const sporr = (q: string, nesten: boolean): boolean => {
-    if (samtale.strommer) {
+    // Busy is the conversation's own answer: if it says no, nothing was sent and the field keeps the text.
+    if (samtale.strommer || !samtale.sporr(q, nesten, kontekstListe && kopierKontekst(kontekstListe))) {
       settVenter(true);
       return false;
     }
-    samtale.sporr(q, nesten, kontekstListe && kopierKontekst(kontekstListe));
     endreTekst("");
     return true;
   };
@@ -198,6 +213,26 @@ function useFelt<K>(
   return { tekst, endreTekst, leggTilTekst, utfor, hint };
 }
 
+/**
+ * With a store: what is on screen goes to it (the shown conversation while the thread or sheet is open), the open
+ * sheet is kept in it, and an `apne(id)` from the app opens the bar.
+ */
+function useLagerFlate(lager: SamtaleLager | null, flate: ReturnType<typeof useApen>, id: string | undefined) {
+  const { apen, mobil, apne } = flate;
+  useEffect(() => {
+    if (!lager) return;
+    lager.settSynlig(apen && id !== undefined ? id : null);
+  }, [lager, apen, id]);
+  useEffect(() => () => lager?.settSynlig(null), [lager]);
+  useEffect(() => lager?.settApen(mobil && apen), [lager, mobil, apen]);
+  const bedt = useSyncExternalStore(lager?.abonner ?? (() => () => {}), () => lager?.les().apen ?? false, () => false);
+  const forrige = useRef(bedt);
+  useEffect(() => {
+    if (bedt && !forrige.current && !apen) apne();
+    forrige.current = bedt;
+  }, [bedt, apen, apne]);
+}
+
 /** The bar's own elements, one stable object. */
 function useRefs(): BarRefs {
   const rot = useRef<HTMLDivElement>(null);
@@ -215,7 +250,10 @@ function mobilFlate<K>(props: AiBarProps<K>, d: {
   const { tekster, refs, samtale, felt, flate } = d;
   if (!flate.apen) {
     const apneJobb = (jobb: BarJobb) => {
-      if (jobb.samtaleId !== undefined && jobb.samtaleId !== samtale.traad.id) props.onVelgSamtale?.(jobb.samtaleId);
+      if (jobb.samtaleId !== undefined && jobb.samtaleId !== samtale.traad.id) {
+        samtale.velg?.(jobb.samtaleId);
+        props.onVelgSamtale?.(jobb.samtaleId);
+      }
       samtale.sett(jobb.samtaleId);
       flate.apne();
     };
@@ -240,11 +278,20 @@ function mobilFlate<K>(props: AiBarProps<K>, d: {
 /** What the app gets through `ref`. */
 function useHandtak(
   ref: Ref<AiBarHandle> | undefined, felt: Pick<ReturnType<typeof useFelt>, "endreTekst" | "leggTilTekst">,
-  { fokuser, apne, lukk }: ReturnType<typeof useApen>, stopp: BarSamtale["stopp"],
+  { fokuser, apne, lukk }: ReturnType<typeof useApen>, samtale: BarSamtale,
 ) {
   const { endreTekst: settTekst, leggTilTekst } = felt;
-  useImperativeHandle(ref, () => ({ settTekst, leggTilTekst, fokuser, apne, lukk, stopp }),
-    [settTekst, leggTilTekst, fokuser, apne, lukk, stopp]);
+  const naa = useRef(samtale);
+  naa.current = samtale;
+  const { stopp } = samtale;
+  useImperativeHandle(ref, () => ({
+    settTekst, leggTilTekst, fokuser, apne, lukk, stopp,
+    samtaleId: () => naa.current.traad.id,
+    kapsel: () => {
+      const k = kapselFor(naa.current.jobber);
+      return k ? { tilstand: k.jobb.tilstand, antall: k.antall } : null;
+    },
+  }), [settTekst, leggTilTekst, fokuser, apne, lukk, stopp]);
 }
 
 /**
@@ -278,10 +325,17 @@ function fjernSiste(
 
 export function AiBar<K>(props: AiBarProps<K>) {
   const tekster = { ...STANDARD_TEKSTER, ...props.tekster };
-  const samtale = useBarSamtale({
+  const fraLeverandor = useSamtaleLager();
+  const lager = props.samtaler ?? fraLeverandor;
+  const egen = useBarSamtale({
     send: props.send, kontekst: props.kontekst, traad: props.traad, onTraadEndret: props.onTraadEndret,
     kontekstGitt: props.kontekstListe !== undefined, feilUtenSlutt: tekster.feilUtenSlutt,
   });
+  const fraLager = useLagerSamtale(lager, {
+    send: props.send, kontekst: props.kontekst, feilUtenSlutt: tekster.feilUtenSlutt,
+    kontekstGitt: props.kontekstListe !== undefined,
+  });
+  const samtale = fraLager ?? egen;
   const kontekstListe = props.kontekstListe;
   const felt = useFelt({
     tolkKommando: props.tolkKommando, kontekst: props.kontekst, kontekstListe, samtale, tekster,
@@ -292,11 +346,14 @@ export function AiBar<K>(props: AiBarProps<K>) {
   const hydrert = useErHydrert();
   const refs = useRefs();
   const snarveier = props.snarveier ?? true;
-  const flate = useApen({ smal, refs, snarveier, onApenEndret: props.onApenEndret });
+  // The store's open sheet at mount: a new layout shows the same sheet. Read once, so it is news only at mount.
+  const [startApen] = useState(() => (lager?.les().apen && smal ? true : undefined));
+  const flate = useApen({ smal, refs, snarveier, onApenEndret: props.onApenEndret, startApen });
   const { mobil, apen, apne } = flate;
   const { sett, stopp, jobber, traad: { id, turer } } = samtale;
-  const traadMelding = useTraadMelding(samtale.traad, tekster);
-  useHandtak(props.ref, felt, flate, stopp);
+  const traadMelding = useTraadMelding(samtale.traad, tekster, lager ? apen : true);
+  useHandtak(props.ref, felt, flate, samtale);
+  useLagerFlate(lager, flate, id);
   useLayoutEffect(() => { if (apen) sett(id); }, [apen, id, jobber, sett]);
 
   const { send, stoppOgFokuser } = knapper(refs, mobil, () => felt.utfor(false), apne, stopp);
@@ -315,9 +372,24 @@ export function AiBar<K>(props: AiBarProps<K>) {
       verktoy={props.feltVerktoy} visSnarvei={snarveier && !mobil}
       tekster={tekster} hint={felt.hint} traadMelding={traadMelding} />
   );
+  const [varselOppe, settVarselOppe] = useState(false);
   const traad = turer.length > 0 ? (
     <Traad key={id} traad={samtale.traad} tekster={tekster} renderData={props.renderData}
-      renderTekst={props.renderTekst} provIgjen={samtale.provIgjen} />
+      renderTekst={props.renderTekst} provIgjen={samtale.provIgjen}
+      skjul={lager ? flate.lukk : undefined} varselOppe={mobil && varselOppe} />
+  ) : null;
+  // The pressed pill or «Åpne» goes away: on the desktop the focus follows into the field.
+  // On the phone the sheet takes the focus when it opens; one that is open already must take it back, as the pressed
+  // button is gone.
+  const visSamtale = (sid: string) => {
+    lager?.apne(sid);
+    if (!mobil) flate.fokuser();
+    else if (apen) refs.ark.current?.focus({ preventScroll: true });
+  };
+  const varsel = lager ? <Varsel lager={lager} tekster={tekster} apen={apen} apne={visSamtale} oppe={settVarselOppe} /> : null;
+  const piller = lager ? (
+    <Statuspiller piller={pillerFra(samtale.samtaler ?? [], apen ? id ?? null : null)} tekster={tekster}
+      apne={visSamtale} />
   ) : null;
   return (
     <div ref={refs.rot} className={["cw-bar", props.className].filter(Boolean).join(" ")}
@@ -326,7 +398,8 @@ export function AiBar<K>(props: AiBarProps<K>) {
       {/* The server cannot know the width: a phone hides the desktop bar until React has taken over. */}
       {hydrert ? null : <style>{`@media ${mobilSporring(bredde)}{.cw-bar[data-hydrert]{display:none}}`}</style>}
       {mobil ? mobilFlate(props, { tekster, refs, samtale, felt, flate, traad, komponist })
-        : <>{apen ? traad : null}{komponist}</>}
+        : <>{varsel}{apen ? traad : null}{piller}{komponist}</>}
+      {mobil ? varsel : null}
     </div>
   );
 }

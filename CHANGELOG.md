@@ -4,6 +4,55 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-22
+
+Background conversations [TSK-22702]. All new props and exports are optional or additive: an app that gives no store sees
+the same calls and the same bar as in 0.22.0. See docs/bar-contract.md § Background conversations.
+
+### Added
+- A conversation store above the bar: `lagSamtaleLager({ onStopp, onApnet, onLest, onMistet })`, `SamtaleLeverandor`
+  and `useSamtaleLager`, or `AiBar`'s `samtaler` prop. Running answers, the shown conversation and the open sheet live in
+  it, so hiding the bar, unmounting it or changing the page between layouts stops nothing.
+- `Samtale` (`id`, `tittel`, `status` `kjorer | ferdig | feil | stoppet`, `lest`, `start`, `traad`), `leggInn` to hand
+  conversations back after a reload, a poll or a change in another tab, and `jobbTilSamtale` for a job with the states
+  `running | done | failed | stopped`.
+- `send` gets `samtaleId`, `turId` and `jobbId` with a store; `avbruddArsak(signal)` tells Stopp (`"stopp"`) from a
+  torn-down bar or store (`"avmontert"`). Hiding and unmounting abort nothing.
+- Desktop: up to three status pills over the bar (dot, title, clock, then ✓), the rest in «+N» (running first, then the newest first); the toast «Ferdig: … Åpne»
+  for 6 seconds when an answer ends off screen; the conversation is marked not read, the turn gets `ferdigUtenSyn`
+  (also in `RenderData`'s `info`). Phone: the capsule reads «N jobber».  In the open phone sheet the thread starts below the toast.
+- «Skjul, la den jobbe» under a running answer; only Stopp ends it.
+- `onMistet`: a lost stream leaves the turn running while the app polls, instead of failing it.
+- `AiBarHandle.samtaleId()` and `kapsel()`. `onApenEndret(true)` is called at mount when the sheet starts open (it does,
+  with a store, after a remount).
+- `BarTekster`: `skjulJobb`, `varselFerdig`, `varselFeil`, `varselApne`, `pillerTittel`, `pillJobber`, `pillFerdig`,
+  `pillFeil`, `pillerFlere`, `pillerFaerre`.
+- `leggInn` merges per turn id and never removes a turn it does not mention (one entry per job works, newest first too);
+  `jobbTilSamtale` takes `jobbId` and `data`; `onStopp` and `onMistet` carry `jobbId`. `onLest` is also called when an answer
+  ends on screen. «On screen» needs a visible browser tab (what is suggested while the user is away waits for «Kjør»).
+  Every local end off screen (also Stopp and an aborted `send`) gives the hold mark. `BarSamtale.sporr` returns whether the
+  question was taken, so a question that was not taken is never cleared from the field.
+- Read follows the same rule as the hold mark (a visible tab); «not read» is kept per turn, so the jobs of one
+  conversation can be handed in in any order; the newest job of a turn decides.
+- Demo: `?jobber=1|3|5` (and `&ferdig=1`) runs the bar on a store; `demo/bakgrunn-probe.mjs`.
+
+### Changed
+- With a store, a toast in an open phone sheet sits under the sheet's header (it covered the chips and «Skjul, la den
+  jobbe»); on the desktop the focus goes to the field after a press on a status pill or «Åpne».
+- «Prøv igjen» stops only a held Enter or Space; a held Tab, arrow or PageDown goes through. With a store, the live status
+  region says nothing for a thread that is hidden.
+- An unmounting bar without a store aborts with the reason `"avmontert"`, and Stopp with `"stopp"` (the behaviour is the
+  same, the reason is new).
+
+### Fixed
+- Context chips: the chips that fold into «+N» are measured with their `hidden` attribute off. An app's CSS reset that
+  makes `[hidden]` `display: none !important` (Tailwind's) made them measure 0 wide, so too many chips were shown and
+  squeezed to «T…» with their ✕ over the next chip. This was in 0.21.0 too. `demo/brikker-probe.mjs`, `?lange=N`.
+- The desktop toast stands above the open thread, no longer over its last lines or a proposal's buttons.
+- «Åpne» in the toast with the phone's sheet already open puts the focus in the sheet (it was on the body).
+- An inline card opened in the handler that closes the sheet gets its focus and scroll (the sheet's page lock is
+  released in a layout effect cleanup).
+
 ## [0.22.0] - 2026-12-22
 
 One new optional prop [TSK-22712]: an app that does not give it sees the same bar as in 0.21.1.

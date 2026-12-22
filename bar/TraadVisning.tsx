@@ -3,16 +3,18 @@
 // and the error line with «Prøv igjen». Stays at the bottom while streaming; scrolled up, it stays put and offers
 // «Nytt svar». Not a live region: the answer would be read again on every chunk. The status region of the field row
 // (`useTraadMelding`) says what a screen reader needs.
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject, type ReactNode } from "react";
 import { MessageText } from "../src/MessageText";
-import { SendteBrikker } from "./KontekstBrikker";
+import { SendteBrikker, ikkeGjenta } from "./KontekstBrikker";
 import { PilNedIkon } from "./ikoner";
 import type { BarTekster } from "./tekster";
 import { erAktiv, type BarDataDel, type BarTraad, type BarTur } from "./traad";
 import { useStaINederst } from "./useStaINederst";
 
 /** Draws an app-defined `data` part. `nestenKommando` true: show it, but hold any action until the user confirms. */
-export type RenderData = (del: BarDataDel, info: { tur: BarTur; nestenKommando: boolean }) => ReactNode;
+export type RenderData = (
+  del: BarDataDel, info: { tur: BarTur; nestenKommando: boolean; ferdigUtenSyn: boolean },
+) => ReactNode;
 
 /**
  * Draws an answer's text in place of the package's own markdown. Whatever it returns is all that is drawn, also
@@ -26,6 +28,10 @@ type Props = {
   renderData?: RenderData | undefined;
   renderTekst?: RenderTekst | undefined;
   provIgjen: (turId: string) => void;
+  /** With a conversation store: hides the thread and leaves the running answer running. */
+  skjul?: (() => void) | undefined;
+  /** The toast is up over the top of the open sheet: the thread starts below it. */
+  varselOppe?: boolean | undefined;
 };
 
 function Statuser({ tur, tekster }: { tur: BarTur; tekster: BarTekster }) {
@@ -53,7 +59,9 @@ function Svar({ tur, tekster, renderData, renderTekst, provIgjen }: { tur: BarTu
         </div>
       ) : null}
       {renderData ? tur.data.map((d, i) => (
-        <div key={i} className="cw-bar-data" data-navn={d.navn}>{renderData(d, { tur, nestenKommando })}</div>
+        <div key={i} className="cw-bar-data" data-navn={d.navn}>
+          {renderData(d, { tur, nestenKommando, ferdigUtenSyn: tur.ferdigUtenSyn === true })}
+        </div>
       )) : null}
       {tur.tilstand === "stoppet" ? <div className="cw-bar-stopped">{tekster.stoppet}</div> : null}
       {tur.tilstand === "feil" ? (
@@ -61,7 +69,7 @@ function Svar({ tur, tekster, renderData, renderTekst, provIgjen }: { tur: BarTu
           <span>{tur.feil}</span>
           {tur.kanProvesIgjen === false ? null : (
             <button type="button" className="cw-bar-button" onClick={() => provIgjen(tur.id)}
-              onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }}>
+              onKeyDown={ikkeGjenta}>
               {tekster.provIgjen}
             </button>
           )}
@@ -71,15 +79,37 @@ function Svar({ tur, tekster, renderData, renderTekst, provIgjen }: { tur: BarTu
   );
 }
 
-export function Traad({ traad, tekster, renderData, renderTekst, provIgjen }: Props) {
+/**
+ * The padding the toast needs comes and goes with it. A thread the user has scrolled keeps its place: the scroll
+ * position moves with the padding.
+ */
+function useRomForVarsel(ref: RefObject<HTMLElement | null>, oppe: boolean) {
+  const gitt = useRef(0); // the room given while the toast is up
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (oppe && gitt.current === 0) {
+      gitt.current = parseFloat(getComputedStyle(el).paddingTop) - 12; // beyond the thread's own 12px
+      if (el.scrollTop > 0) el.scrollTop += gitt.current;
+    } else if (!oppe && gitt.current > 0) {
+      if (el.scrollTop > 0) el.scrollTop -= gitt.current;
+      gitt.current = 0;
+    }
+  }, [ref, oppe]);
+}
+
+export function Traad({
+  traad, tekster, renderData, renderTekst, provIgjen, skjul, varselOppe = false,
+}: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const { visNyttSvar, tilBunns } = useStaINederst(ref, traad);
+  useRomForVarsel(ref, varselOppe);
   const antall = traad.turer.length;
   // A new question always follows again, like the widget's send.
   useEffect(() => { if (antall > 0) tilBunns(); }, [antall, tilBunns]);
   return (
     <div className="cw-bar-thread-wrap">
-      <div ref={ref} className="cw-bar-thread" role="log" aria-label={tekster.arkTittel} aria-live="off">
+      <div ref={ref} className="cw-bar-thread" data-varsel={varselOppe ? "true" : undefined} role="log" aria-label={tekster.arkTittel} aria-live="off">
         {traad.turer.map((tur) => (
           <div key={tur.id} className="cw-bar-turn">
             {tur.kontekst?.length ? (
@@ -93,6 +123,11 @@ export function Traad({ traad, tekster, renderData, renderTekst, provIgjen }: Pr
           </div>
         ))}
       </div>
+      {skjul && traad.turer.some(erAktiv) ? (
+        <div className="cw-bar-bg">
+          <button type="button" className="cw-bar-button" onClick={skjul}>{tekster.skjulJobb}</button>
+        </div>
+      ) : null}
       {visNyttSvar ? (
         <button type="button" className="cw-bar-jump" onClick={tilBunns}><PilNedIkon />{tekster.nyttSvar}</button>
       ) : null}

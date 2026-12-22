@@ -120,6 +120,29 @@ describe("a card and the bar's sheet", () => {
     Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   });
 
+  it("a card opened in the handler that closes the sheet gets its focus and its scroll", async () => {
+    medArk();
+    const rull = vi.fn();
+    Element.prototype.scrollIntoView = rull;
+    tegn(svar, {}, true);
+    await act(async () => $<HTMLButtonElement>(".cw-bar-pill")!.click());
+    expect($(".cw-bar-sheet")).not.toBeNull();
+    expect(document.querySelector("[data-cw-bar-las]")).not.toBeNull();
+    (document.activeElement as HTMLElement | null)?.blur();
+    rull.mockClear();
+    await act(async () => {
+      $<HTMLButtonElement>(".cw-bar-sheet-head .cw-bar-icon[aria-label]:last-of-type")!.click();
+      ref.current!.apne();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect($(".cw-bar-sheet")).toBeNull();
+    expect(document.querySelector("[data-cw-bar-las]")).toBeNull();
+    expect(kort()).not.toBeNull();
+    expect(kort()?.contains(document.activeElement)).toBe(true);
+    expect(rull).toHaveBeenCalled();
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
   it("⌘J does not open the card while a sheet is open, and does when none is", async () => {
     medArk();
     tegn(svar, {}, true);
