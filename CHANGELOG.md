@@ -30,6 +30,7 @@ and no command runs before Enter. See docs/bar-contract.md (§ The stream, § Th
 - A slow undo that finishes late no longer unprotects the line of a newer change whose undo still runs.
 - Esc on Send in «Be om endring» goes back one step and does not close the card.
 - An error left in the hint line by a command is cleared when the chips change afterwards.
+- With a kept draft, the caret stands after the text when the focus goes to the field after the last chip was removed.
 - `.cw-bar-icon` is `position: relative`. The tag-guard job in CI has `permissions: contents: read`.
 
 ## [0.20.0] - 2026-12-22

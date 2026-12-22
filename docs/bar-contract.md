@@ -114,7 +114,7 @@ onFjernKontekst?: (id: string) => void;
   question being answered keeps its chips whatever the app does to the list meanwhile, and a new conversation
   (`BarTraad.id`) keeps the list: it is the app's.
 - **Layout.** The chips share the field's row on a computer (at most half of it) and have a row of their own in the
-  sheet. The field keeps at least 9rem. One row of chips shows as many as fit, in order, and at least the first (it
+  sheet. The field keeps at least 9rem, and 6rem in the lowest sheet (a phone on its side over the keyboard), where the chips have 30% of the row and the field and the tools must all fit a 320px phone. One row of chips shows as many as fit, in order, and at least the first (it
   shrinks to what is left, its label ends in an ellipsis and the `title` holds the whole text); the rest fold into
   «+N», which opens all of them wrapped above the field: three rows in the field and in the sheet, two over a
   keyboard, and never more rows than the sheet has room for (at least one, so a phone on its side keeps the field in

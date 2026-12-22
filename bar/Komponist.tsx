@@ -3,6 +3,7 @@
 import {
   useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject,
 } from "react";
+import { fokuserFelt } from "./fokus";
 import { KontekstBrikker } from "./KontekstBrikker";
 import { useKontekstMelding } from "./kontekst";
 import { SendIkon, StoppIkon } from "./ikoner";
@@ -113,7 +114,7 @@ export function Komponist(p: Props) {
   const liste = p.kontekstListe ?? INGEN;
   const melding = useKontekstMelding(liste, p.tekster);
   const fokus = {
-    felt: () => p.feltRef.current?.focus({ preventScroll: true }),
+    felt: () => fokuserFelt(p.feltRef.current, { preventScroll: true }),
     komponist: () => komponist.current?.focus({ preventScroll: true }),
     feltHarFokus: () => document.activeElement === p.feltRef.current,
   };

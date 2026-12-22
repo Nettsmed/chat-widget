@@ -264,6 +264,30 @@ describe("the hint line when the chips change", () => {
   });
 });
 
+describe("a kept draft and the focus after a chip goes", () => {
+  it("the caret stands after the draft: typing «X» gives «mitt utkastX», not «Xmitt utkast»", async () => {
+    telefon();
+    const A: KontekstElement = { id: "a", label: "Rad A" };
+    const ref = { current: null as AiBarHandle | null };
+    let liste = [A];
+    const tegnListe = () => act(() => rot.render(
+      <AiBar tolkKommando={tolk} send={() => strom()} kontekst={KONTEKST} kontekstListe={liste} ref={ref}
+        onFjernKontekst={(id) => { liste = liste.filter((k) => k.id !== id); tegnListe(); }} />));
+    tegnListe();
+    await act(async () => en(".cw-bar-pill")!.click());
+    skriv("mitt utkast");
+    act(() => ref.current!.lukk());
+    act(() => ref.current!.apne());
+    expect(felt().value).toBe("mitt utkast");
+    const fjern = [...vert.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.getAttribute("aria-label") === "Fjern Rad A")!;
+    act(() => fjern.focus());
+    await act(async () => fjern.click());
+    expect(document.activeElement).toBe(felt());
+    expect([felt().selectionStart, felt().selectionEnd]).toEqual([11, 11]);
+  });
+});
+
 describe("what had no test", () => {
   it("Send clicked on a command runs it and sends nothing", async () => {
     kjorMock.mockClear();
