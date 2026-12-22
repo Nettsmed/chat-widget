@@ -48,7 +48,8 @@ export function maal() {
   return {
     vv: { left: vv.offsetLeft, top: vv.offsetTop, width: vv.width, height: vv.height, scale: vv.scale },
     layout: { width: document.documentElement.clientWidth, height: innerHeight },
-    scrollY: scrollY + document.querySelector(".demo-view").scrollTop, // only one of the two can scroll
+    // Only one of the two can scroll. The inner one is missing until the demo has rendered.
+    scrollY: scrollY + (document.querySelector(".demo-view")?.scrollTop ?? 0),
     side: boks(".demo-props"),
     fast: boks(".fast"),
     pille: boks(".cw-bar-pill"),

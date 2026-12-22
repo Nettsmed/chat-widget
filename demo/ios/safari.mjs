@@ -198,7 +198,8 @@ async function sjekkRulling() {
     opp.ark !== null && opp.rull.top < nede.rull.top - 40, rund({ for: nede.rull, etter: opp.rull, ark: opp.ark }));
   await tilToppen();
   const topp = await iRo();
-  await dra(140, -110, { steg: 12, ms: 30, hvil: 200 });
+  const hoyde = topp.traad.bottom - topp.traad.top; // from inside the thread, however short the sheet is
+  await dra(hoyde - 15, 30 - hoyde, { steg: 12, ms: 30, hvil: 200 });
   const ned = await iRo();
   sjekk("finger up from the top scrolls the thread, the sheet stays",
     ned.ark !== null && topp.rull.top <= 0 && ned.rull.top > 40,
