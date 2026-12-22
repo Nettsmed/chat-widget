@@ -43,8 +43,8 @@ export type AiBarProps<K> = {
   kontekstChip?: ReactNode;
   /**
    * The app's context chips (a row, a task): one chip per item, each with ✕. The app owns the list: the bar never
-   * adds or drops an item. The full list goes to `tolkKommando` (third argument) and to `send` (`kontekstListe`), and the
-   * thread shows it above the question. More than fit fold into «+N». Backspace in an empty field asks for the last
+   * adds or drops an item. The full list goes to `tolkKommando` (third argument) and to `send` (`kontekstListe`),
+   * and the thread shows it above the question. More than fit fold into «+N». Backspace in an empty field asks for the last
    * one to go.
    */
   kontekstListe?: readonly KontekstElement[];
@@ -123,7 +123,9 @@ function useVenter(id: string | undefined) {
 }
 
 /** The field's text, the hint state, and what Enter and ⌘⏎ do. A command never runs before Enter. */
-function useFelt<K>({ tolkKommando, kontekst, kontekstListe, samtale, tekster, onTekstEndret }: Felt<K>) {
+function useFelt<K>(
+  { tolkKommando, kontekst, kontekstListe, samtale, tekster, onTekstEndret }: Felt<K>,
+) {
   const { tekst, tekstNaa, sett } = useTekst(onTekstEndret);
   const [utfall, settUtfall] = useState<Utfall | null>(null);
   const [venter, settVenter] = useVenter(samtale.traad.id);

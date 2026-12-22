@@ -117,7 +117,7 @@ export function Komponist(p: Props) {
   return (
     <div className="cw-bar-input">
       {p.hint}
-      <div ref={komponist} className="cw-bar-composer" tabIndex={-1}
+      <div ref={komponist} className="cw-bar-composer" tabIndex={p.kontekstListe ? -1 : undefined}
         data-kontekst-apen={apen && liste.length > 0 ? "true" : undefined}>
         <KontekstBrikker chip={p.kontekstChip} liste={liste} onFjern={p.onFjernKontekst} tekster={p.tekster}
           fokus={fokus} apen={apen} settApen={settApen} />

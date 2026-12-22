@@ -54,7 +54,9 @@ export function useNyeIder(ider: readonly string[]): ReadonlySet<string> {
     const for_ = forrige.current;
     forrige.current = naa;
     if (!for_) return;
-    for (const id of for_) if (!naa.has(id)) clearTimeout(tidtakere.current.get(id));
+    const borte = [...for_].filter((id) => !naa.has(id));
+    for (const id of borte) { clearTimeout(tidtakere.current.get(id)); tidtakere.current.delete(id); }
+    if (borte.length) settNy((s) => new Set([...s].filter((x) => !borte.includes(x))));
     const lagt = ider.filter((id) => !for_.has(id));
     if (lagt.length === 0) return;
     settNy((s) => new Set([...s, ...lagt]));

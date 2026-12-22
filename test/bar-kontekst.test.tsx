@@ -423,7 +423,9 @@ describe("context chips: command and question", () => {
     });
     skriv("første");
     await enter();
-    tegnPaNytt({ kontekstListe: [A, B], traad: { id: "t2", turer: [] }, onTraadEndret: (t) => lagret.set(t.id ?? "", t) });
+    tegnPaNytt({
+      kontekstListe: [A, B], traad: { id: "t2", turer: [] }, onTraadEndret: (t) => lagret.set(t.id ?? "", t),
+    });
     expect(navn(brikker())).toEqual(["Rad A", "Rad B"]);
     skriv("andre");
     await enter();
@@ -439,7 +441,9 @@ describe("context chips: command and question", () => {
       yield { type: "ferdig" };
     };
     const lagret: BarTraad[] = [];
-    const { send, tegnPaNytt } = tegn({ kontekstListe: [A], onTraadEndret: (t) => lagret.push(t), traad: { turer: [] } }, treg);
+    const { send, tegnPaNytt } = tegn(
+      { kontekstListe: [A], onTraadEndret: (t) => lagret.push(t), traad: { turer: [] } }, treg,
+    );
     skriv("hva haster?");
     await enter();
     tegnPaNytt({ kontekstListe: [A, B], onFjernKontekst: vi.fn(), traad: lagret.at(-1) ?? { turer: [] },
@@ -505,6 +509,8 @@ describe("the stylesheet for chips", () => {
   });
 
   it("keeps the field usable: a minimum width, so chips never squeeze it to nothing", () => {
-    expect(css).toMatch(/\.cw-bar-field-slot\s*\{[^}]*min-width:\s*\d+(px|rem|ch)/);
+    const medBrikker = /\.cw-bar-composer:has\(\.cw-bar-ctx\) \.cw-bar-field-slot\s*\{[^}]*min-width:\s*\d+(px|rem|ch)/;
+    expect(css).toMatch(medBrikker);
+    expect(css).toMatch(/\.cw-bar-field-slot\s*\{[^}]*min-width:\s*0/);
   });
 });

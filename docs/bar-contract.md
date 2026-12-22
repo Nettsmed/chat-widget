@@ -126,6 +126,9 @@ const rad = useKontekstRad(kontekstListe);          // from `@nettsmed/chat-widg
 </div>
 ```
 
+  `KontekstTast` reads its texts from the `tekster` prop (`<KontekstTast tekster={tekster} />`): pass the same
+  object as to `AiBar` to translate «fjern». Ids in `kontekstListe` must be unique.
+
   `data-blink` is on the row for 1.2 s after it became a chip. The key is the app's: `KontekstTast` only draws text
   (`tast` changes it) and the app binds the keydown, picks the row (the one under the pointer, else the focused one)
   and adds or removes it in `kontekstListe`.

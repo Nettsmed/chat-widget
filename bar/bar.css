@@ -367,6 +367,11 @@
   position: relative;
   display: flex;
   flex: 1;
+  min-width: 0;
+}
+
+/* Chips never squeeze the field to nothing. Only when there are chips: a bar without them is as it was. */
+.cw-bar-composer:has(.cw-bar-ctx) .cw-bar-field-slot {
   min-width: 9rem;
 }
 
