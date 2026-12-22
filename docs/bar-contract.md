@@ -62,7 +62,15 @@ not change what they claim.
   path (not a new query or hash) the page moves freely until the next touch. An app that scrolls the page itself does
   it after the sheet has closed. An inner scroller of the app's is not styled; the sheet and scrim stop the touches.
   Do not set `overflow` on `<html>` yourself while the sheet is open: a `<body>` with a height then jumps to its top.
-- **Capsule:** with the sheet hidden, the pill shows an answer that runs, and one that ended until it is opened.
+- **Capsule:** with the sheet hidden, the pill shows an answer that runs, and one that ended until it is opened. It says
+  the state in one word: `kapselJobber` with the clock («Jobber 0:12»), `kapselFerdig`, `kapselFeil`; with several
+  running, `N` + `kapselFlere`. The question is in its accessible name («Ferdig: Hva er neste steg?») and in the
+  sheet, never cut into the capsule. It is not capped at a share of the pill. On a pill narrower than 175px the clock
+  goes, not the word; beside a capsule on a pill narrower than 340px the placeholder is hidden, so it is whole or gone.
+  The pill is a size container (`container-type: inline-size`): its width comes from its parent.
+- **Pill text:** `tekster.mobilPille` is the pill's text and its accessible name. `tekster.mobilPilleKort` (optional) is
+  shown instead on a screen under 360px, by CSS (both are in the markup, so nothing flashes). Without it the pill is
+  as before.
 - **Focus:** Tab stays in the open sheet. Focus the app moves elsewhere (its own popover) is left alone. On close the
   focus returns to the pill (the bar itself, if the phone lies on its side), unless the app has moved it.
 - **Slots:** `feltVerktoy` (field row, before Send), `arkVenstre` and `arkHoyre` (head). Class `cw-bar-icon` gives a button
