@@ -10,7 +10,7 @@ import type { BarJobb } from "./jobber";
 import { Hint, Komponist, type Utfall } from "./Komponist";
 import { Pille } from "./Pille";
 import { STANDARD_TEKSTER, type BarTekster } from "./tekster";
-import { Traad, type RenderData } from "./TraadVisning";
+import { Traad, type RenderData, type RenderTekst } from "./TraadVisning";
 import type { BarTraad } from "./traad";
 import { useApen, type BarRefs } from "./useApen";
 import { useBarSamtale, type BarSamtale } from "./useBarSamtale";
@@ -53,6 +53,11 @@ export type AiBarProps<K> = {
   onFjernKontekst?: (id: string) => void;
   /** Draws `data` parts. Without it they are not shown. */
   renderData?: RenderData;
+  /**
+   * Draws every answer's text instead of the package's own markdown: while it streams, finished, stopped, failed and
+   * read from storage, on desktop and in the sheet. For an app with its own rule for links and images in model text.
+   */
+  renderTekst?: RenderTekst;
   /** The app's own control in the field row, before Send: the mic. Class `cw-bar-icon` gives the bar's button look. */
   feltVerktoy?: ReactNode;
   /** The app's own controls in the mobile sheet's head: left of the title, and between the title and ✕. */
@@ -312,7 +317,7 @@ export function AiBar<K>(props: AiBarProps<K>) {
   );
   const traad = turer.length > 0 ? (
     <Traad key={id} traad={samtale.traad} tekster={tekster} renderData={props.renderData}
-      provIgjen={samtale.provIgjen} />
+      renderTekst={props.renderTekst} provIgjen={samtale.provIgjen} />
   ) : null;
   return (
     <div ref={refs.rot} className={["cw-bar", props.className].filter(Boolean).join(" ")}

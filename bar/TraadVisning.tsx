@@ -14,10 +14,17 @@ import { useStaINederst } from "./useStaINederst";
 /** Draws an app-defined `data` part. `nestenKommando` true: show it, but hold any action until the user confirms. */
 export type RenderData = (del: BarDataDel, info: { tur: BarTur; nestenKommando: boolean }) => ReactNode;
 
+/**
+ * Draws an answer's text in place of the package's own markdown. Whatever it returns is all that is drawn, also
+ * nothing: the package never falls back to its own renderer, so no link or image of its own can appear.
+ */
+export type RenderTekst = (tekst: string, info: { tur: BarTur }) => ReactNode;
+
 type Props = {
   traad: BarTraad;
   tekster: BarTekster;
   renderData?: RenderData | undefined;
+  renderTekst?: RenderTekst | undefined;
   provIgjen: (turId: string) => void;
 };
 
@@ -34,14 +41,14 @@ function Statuser({ tur, tekster }: { tur: BarTur; tekster: BarTekster }) {
   );
 }
 
-function Svar({ tur, tekster, renderData, provIgjen }: { tur: BarTur } & Omit<Props, "traad">) {
+function Svar({ tur, tekster, renderData, renderTekst, provIgjen }: { tur: BarTur } & Omit<Props, "traad">) {
   const nestenKommando = tur.nestenKommando ?? false;
   return (
     <div className="cw-bar-message" data-rolle="assistent" data-tilstand={tur.tilstand}>
       <Statuser tur={tur} tekster={tekster} />
       {tur.tekst ? (
         <div className="cw-bar-svar" data-strommer={tur.tilstand === "strommer" ? "true" : undefined}>
-          <MessageText text={tur.tekst} tone="bot" />
+          {renderTekst ? renderTekst(tur.tekst, { tur }) : <MessageText text={tur.tekst} tone="bot" />}
           {tur.tilstand === "strommer" ? <span className="cw-bar-caret" aria-hidden="true" /> : null}
         </div>
       ) : null}
@@ -64,7 +71,7 @@ function Svar({ tur, tekster, renderData, provIgjen }: { tur: BarTur } & Omit<Pr
   );
 }
 
-export function Traad({ traad, tekster, renderData, provIgjen }: Props) {
+export function Traad({ traad, tekster, renderData, renderTekst, provIgjen }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const { visNyttSvar, tilBunns } = useStaINederst(ref, traad);
   const antall = traad.turer.length;
@@ -81,7 +88,8 @@ export function Traad({ traad, tekster, renderData, provIgjen }: Props) {
                 <div className="cw-bar-message" data-rolle="bruker">{tur.sporsmal}</div>
               </div>
             ) : <div className="cw-bar-message" data-rolle="bruker">{tur.sporsmal}</div>}
-            <Svar tur={tur} tekster={tekster} renderData={renderData} provIgjen={provIgjen} />
+            <Svar tur={tur} tekster={tekster} renderData={renderData} renderTekst={renderTekst}
+              provIgjen={provIgjen} />
           </div>
         ))}
       </div>

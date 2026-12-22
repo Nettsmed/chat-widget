@@ -38,6 +38,25 @@ on `ai` 6 and an app on `ai` 7 can both import it. A route handler that only wri
 `@nettsmed/chat-widget/bar/stream`, which has no React in its import graph. The widget (`.`) and `./server` stay on `ai ^6`; this contract does
 not change what they claim.
 
+## Answer text drawn by the app
+
+The package draws an answer as markdown, where a link to any host can be clicked and an image becomes a link. An app
+with a stricter rule for model text gives its own renderer:
+
+```ts
+type RenderTekst = (tekst: string, info: { tur: BarTur }) => ReactNode;
+// AiBar prop, optional
+renderTekst?: RenderTekst;
+```
+
+- It draws the text of every answer in the thread: while it streams (called again with the whole text so far on every
+  chunk), finished, stopped, failed, and in a thread read from storage; on desktop and in the mobile sheet.
+- The package's own renderer is then never run for an answer. What `renderTekst` returns is all that is drawn, also
+  when it returns nothing: there is no fallback. The app is responsible for what its markup can load or link to.
+- The caret, the status lines, the error line, «Stoppet», `data` parts and what a screen reader hears are the
+  package's, as without the prop. The question is always plain text.
+- `ChatWidget` and `AiInline` do not have it.
+
 ## The mobile sheet
 
 - **Hide:** a drag down from the grabber, the head, or the thread when it is at its top. Let go at 96 px or more, or at
@@ -192,7 +211,7 @@ Without `id` the bar has one conversation, as before 0.17.
 
 | Export | What |
 |---|---|
-| `@nettsmed/chat-widget/bar` | Types (`Tolking`, `GrepUtfall`, `BarMelding`, `BarUtsending`, `BarHendelse`, `KontekstElement`, `TolkKommando<K>`, `Send<K>`), `useKontekstRad`, `KontekstTast`, helpers `fraUiMeldingsDeler`, `tilNdjson`, `fraNdjson`, `avgrensStrom`, `erBarHendelse`, and `BAR_TOKENS` |
+| `@nettsmed/chat-widget/bar` | Types (`Tolking`, `GrepUtfall`, `BarMelding`, `BarUtsending`, `BarHendelse`, `KontekstElement`, `TolkKommando<K>`, `Send<K>`, `RenderData`, `RenderTekst`), `useKontekstRad`, `KontekstTast`, helpers `fraUiMeldingsDeler`, `tilNdjson`, `fraNdjson`, `avgrensStrom`, `erBarHendelse`, and `BAR_TOKENS` |
 | `@nettsmed/chat-widget/bar/stream` | The stream helpers and types of the row above without the UI: `tilNdjson`, `fraNdjson`, `fraUiMeldingsDeler`, `avgrensStrom`, `erBarHendelse`, `erSlutt`, `BAR_TOKENS`. Reaches no React, `react-markdown` or CSS (`test/bar-framework-free.test.ts`): for a route handler or a server action |
 | `@nettsmed/chat-widget/bar/kontrakt-test` | `barKontrakt` and `barTokens` for the app's own vitest run (needs `vitest`) |
 | `@nettsmed/chat-widget/bar` (inline) | `AiInline`, its types (`InlineMarkering<M>`, `InlineHandling`, `InlineSend<M>`, `InlineUtfall` …), `FRI_HANDLING`, `STANDARD_INLINE_TEKSTER`, `ordDiff` |
