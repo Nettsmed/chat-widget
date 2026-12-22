@@ -559,3 +559,44 @@ describe("the hold marks survive every hand-in", () => {
     lager.avslutt();
   });
 });
+
+describe("the hold rule fails closed", () => {
+  const tur = (lager: SamtaleLager) => lager.les().samtaler[0]!.traad.turer[0]!;
+
+  it("A: a turn the user stopped stays stopped when a late «done» comes, and gets no mark", () => {
+    const onStopp = vi.fn();
+    const lager = lagSamtaleLager({ onStopp });
+    lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "running", start: 1 })]);
+    lager.stopp("c1");
+    lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "done", start: 1, tekst: "sent svar" })]);
+    expect([tur(lager).tilstand, tur(lager).ferdigUtenSyn, tur(lager).tekst]).toEqual(["stoppet", undefined, "sent svar"]);
+    expect(lager.les().samtaler[0]!.status).toBe("stoppet");
+  });
+
+  it("B: an ended turn we never saw, with `lest` not given, is held", () => {
+    const lager = lagSamtaleLager();
+    lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "done", start: 1, tekst: "x" })]);
+    expect(tur(lager).ferdigUtenSyn).toBe(true);
+    expect(lager.les().samtaler[0]!.lest).toBe(true);
+  });
+
+  it("an explicit `lest: true` lets it act, and never takes a mark off a later one", () => {
+    const lager = lagSamtaleLager();
+    lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "done", start: 1, tekst: "x", lest: true })]);
+    expect(tur(lager).ferdigUtenSyn).toBeUndefined();
+    const lager2 = lagSamtaleLager();
+    lager2.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "done", start: 1, tekst: "x" })]);
+    lager2.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "done", start: 1, tekst: "x", lest: true })]);
+    expect(lager2.les().samtaler[0]!.traad.turer[0]!.ferdigUtenSyn).toBe(true);
+  });
+
+  it("a poll that sees the answer end while its conversation is on screen does not hold it", () => {
+    const lager = lagSamtaleLager();
+    lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "running", start: 1 })]);
+    lager.settSynlig("c1");
+    lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "done", start: 1, tekst: "x" })]);
+    expect(tur(lager).ferdigUtenSyn).toBeUndefined();
+    lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "done", start: 1, tekst: "x", lest: false })]);
+    expect(tur(lager).ferdigUtenSyn).toBeUndefined();
+  });
+});
