@@ -89,7 +89,7 @@ function lagSkjerm(native) {
     if (!await til(kryss, ms)) return "none";
     const borte = await til(async () => {
       const el = await kryss();
-      if (el) await native("POST", `/element/${el}/click`, {});
+      if (el) await native("POST", `/element/${el}/click`, {}).catch(() => {}); // it may be on its way out already
       return !el;
     }, 60_000);
     if (!borte) throw new DriverFeil("Safari's first-run tip did not close");
