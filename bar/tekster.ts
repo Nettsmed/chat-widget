@@ -41,6 +41,21 @@ export type BarTekster = {
   kapselFeil: string;
   /** The status capsule when several answers run: «2 jobber». */
   kapselFlere: string;
+  /** Context chips: the list's accessible name, and the label of the thread's list of what a question had. */
+  kontekstTittel: string;
+  /** The ✕ of a chip. `{label}` is the chip's text. */
+  kontekstFjern: string;
+  /** The «+N» button: `{n}` chips are folded; and the same button when they are all shown. */
+  kontekstFlere: string;
+  /** The arrow that closes the opened list; `{n}` is the number of chips. */
+  kontekstFaerre: string;
+  /** Said to a screen reader when the list changes by one chip (`{label}`) or by several (`{n}`). */
+  kontekstLagtTil: string;
+  kontekstFjernet: string;
+  kontekstFlereLagtTil: string;
+  kontekstFlereFjernet: string;
+  /** The row hint of a chosen row: «⌘E fjern». */
+  kontekstTastFjern: string;
 };
 
 export const STANDARD_TEKSTER: BarTekster = {
@@ -67,4 +82,13 @@ export const STANDARD_TEKSTER: BarTekster = {
   kapselFerdig: "Ferdig",
   kapselFeil: "Feilet",
   kapselFlere: "jobber",
+  kontekstTittel: "Kontekst",
+  kontekstFjern: "Fjern {label}",
+  kontekstFlere: "+{n}, vis {n} til",
+  kontekstFaerre: "Vis færre, {n} totalt",
+  kontekstLagtTil: "Lagt til {label}",
+  kontekstFjernet: "Fjernet {label}",
+  kontekstFlereLagtTil: "{n} lagt til",
+  kontekstFlereFjernet: "{n} fjernet",
+  kontekstTastFjern: "fjern",
 };

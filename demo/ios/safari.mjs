@@ -296,7 +296,7 @@ async function aapneSide(sporring) {
   await s.apne(`${demo.url}?${sporring}`);
   if (!await til(async () => (await les()).pille)) throw new Error("the demo never showed the pill");
   const indre = sporring.includes("indre"); // the document itself has nothing to scroll there
-  await s.side((y, i) => { i ? document.querySelector(".demo-view").scrollTop = y : scrollTo(0, y); }, RULL, indre);
+  await s.side((y, i) => { i ? document.querySelector(".demo-scroll").scrollTop = y : scrollTo(0, y); }, RULL, indre);
   if (!await til(async () => Math.abs((await les()).scrollY - RULL) <= 1)) {
     throw new Error(`the page stands at ${(await les()).scrollY}, not where it was put`);
   }

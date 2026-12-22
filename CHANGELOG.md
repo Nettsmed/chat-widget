@@ -4,6 +4,48 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-22
+
+All new props are optional [TSK-22702]: an app that gives none sees the same calls and the same bar as in 0.19.0. See docs/bar-contract.md § Context chips.
+
+### Added
+- Context chips: `kontekstListe` (`KontekstElement[]`: `{ id, label }`) and `onFjernKontekst(id)`. One chip per item, each with ✕ and the accessible name «Fjern {label}»; a new chip flashes once (a still mark with `prefers-reduced-motion`); chips that do not fit fold into «+N», which opens the rest; Backspace in an empty field asks for the last one to go. The app owns the list: the bar never adds or drops an item, so the chips always name what a command or a question is about. `kontekstChip` works as before.
+- The full list goes to the app: `tolkKommando(tekst, kontekst, kontekstListe)` and `send({ tekst, historikk, kontekstListe })`, both only when the app gave `kontekstListe`. The turn keeps the list (`BarTur.kontekst`), the thread shows it above the question, and a retry sends the same list.
+- For the app's own rows: `useKontekstRad(liste)` (the marks `data-cw-rad`, `data-valgt`, `data-blink`) and `KontekstTast` (the key hint, «⌘E» and «fjern» for a chosen row), both drawn by bar.css. Type `KontekstElement`, `RadMerke`.
+- `BarTekster`: `kontekstTittel`, `kontekstFjern`, `kontekstFlere`, `kontekstFaerre`, `kontekstLagtTil`, `kontekstFjernet`, `kontekstFlereLagtTil`, `kontekstFlereFjernet`, `kontekstTastFjern`.
+- `barKontrakt`: a `tolk` example can carry `kontekstListe`.
+
+### Changed
+- With chips the field has a minimum width of 9rem: chips and tools no longer squeeze it below that. A bar without
+  `kontekstListe` is unchanged.
+- A repeated Enter in the field never sends or runs a command (a held key that began on a ✕ or a suggestion moved the
+  focus to the field); a repeated Enter or Space on a chip's ✕ or «+N» is ignored.
+- «+N» names itself with the visible «+N» («+3, vis 3 til»); a tap on it, or on a ✕, does not take the focus from
+  the field, so the keyboard stays up. A new status message is announced even when its text is the same as the last.
+- Suggestions of an empty sheet are shown whole with their label, or hidden together when the body has no room.
+  Opened chips wrap over the full width in whole rows, also on a phone on its side.
+- The opened chip box takes at most the room the sheet has, in whole rows and at least one, so a phone on its side
+  over a keyboard keeps the field in view (checked from 90 to 190px visible). A shadow on its edge says there is more
+  to scroll to. The closing arrow stands outside the scrolling box, shows the number of chips and is named
+  `kontekstFaerre` («Vis færre, {n} totalt»: the default text now has `{n}`); the focus follows the toggle.
+- A held Enter no longer toggles the list through the focus moving between «+N» and the arrow; closing the list gives
+  the focus to «+N» when it shows (else the field) and never leaves it on the body. A command typed over the opened
+  list keeps the hint line in view: the box gives way, and closes when not even one row fits with the hint.
+- `KontekstTast` shows «⌘E» on a Mac and «Ctrl+E» elsewhere when the app gives no `tast` (the server renders «Ctrl+E»);
+  `useKontekstTast()` gives the same for `aria-keyshortcuts`. A slow removal no longer pulls the focus from a field
+  the user went to meanwhile. With chips, the inline bar wraps the field below them in a narrow window instead of
+  pushing Send out (the chips have a row of their own under 500px, and Send stays on the field's row). The edge of an
+  opened box with more chips fades softly instead of showing a line; a folded row has no such mark.
+- In a low sheet over a keyboard the chips no longer push the field and Send off a narrow phone (the narrow-bar row is
+  for the inline bar only; the field's minimum is 6rem there). A chip that takes the focus after a removal and then
+  folds into «+N» hands the focus to «+N».
+- `erKontekstTast` returns false for a keydown without `key`. A slow removal of the last chip also leaves the focus
+  alone. When the list closes itself with the focus on the arrow, the focus goes to «+N» or the field.
+- The status line keeps its `role="status"` node: only the text inside it is replaced, so screen readers announce it.
+- `erKontekstTast(event)`: the key rule for the app's rows (⌘E on a Mac, Ctrl+E elsewhere, no repeat, not in another
+  text field; a checkbox, radio, range or button is no text field, and the target is read from `composedPath()`).
+  `erMac()`.
+
 ## [0.19.0] - 2026-12-22
 
 All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile sheet and § Several conversations.

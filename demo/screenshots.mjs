@@ -85,6 +85,22 @@ async function kjorArk(browser, base) {
   await page.close();
 }
 
+/** 1, 3 and 8 context chips at 1280 and 390 px: the sheet is open on the phone, the bar is the desktop's own. */
+async function kjorKontekst(browser, base) {
+  for (const [bredde, hoyde] of [[1280, 800], [390, 844]]) {
+    for (const antall of [1, 3, 8]) {
+      const page = await browser.newPage({ viewport: { width: bredde, height: hoyde }, hasTouch: bredde < 760 });
+      await page.goto(`${base}?chips=${antall}`, { waitUntil: "networkidle" });
+      if (bredde < 760) {
+        await page.locator(".cw-bar-pill").tap();
+        await page.waitForTimeout(400);
+      }
+      await bilde(page, `kontekst-${antall}-${bredde}`);
+      await page.close();
+    }
+  }
+}
+
 async function kjor(browser, base) {
   for (const [bredde, hoyde] of BREDDER) {
     const page = await browser.newPage({ viewport: { width: bredde, height: hoyde }, colorScheme: "light" });
@@ -111,6 +127,7 @@ const browser = await nettleser();
 try {
   await kjor(browser, base);
   await kjorArk(browser, base);
+  await kjorKontekst(browser, base);
   await inlineBilder(browser, base, out);
 } finally {
   await browser.close();

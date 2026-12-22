@@ -1,9 +1,13 @@
 "use client";
 // The field with its hint line: the app's context chip, the text field, and Send (Stop while a stream runs).
-import { useCallback, useLayoutEffect, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import {
+  useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject,
+} from "react";
+import { KontekstBrikker } from "./KontekstBrikker";
+import { useKontekstMelding } from "./kontekst";
 import { SendIkon, StoppIkon } from "./ikoner";
 import type { BarTekster } from "./tekster";
-import type { Tolking } from "./types";
+import type { KontekstElement, Tolking } from "./types";
 
 /** What the last command run gave, shown in the hint line until the next keystroke. */
 export type Utfall =
@@ -55,6 +59,9 @@ type Props = {
   onStopp: () => void;
   strommer: boolean;
   kontekstChip?: ReactNode;
+  /** The app's context chips, one per item, and what ✕ and Backspace ask the app to remove. */
+  kontekstListe?: readonly KontekstElement[] | undefined;
+  onFjernKontekst?: ((id: string) => void) | undefined;
   /** The app's own control in the field row (a mic), before Send. */
   verktoy?: ReactNode;
   visSnarvei: boolean;
@@ -92,14 +99,31 @@ function useFeltHoyde(feltRef: Props["feltRef"], tekst: string) {
   }, [feltRef, tilpass]);
 }
 
+/** One shared empty list, so an app without chips gives the hooks below the same value on every render. */
+const INGEN: readonly KontekstElement[] = [];
+
 export function Komponist(p: Props) {
   useFeltHoyde(p.feltRef, p.tekst);
   const tom = !p.tekst.trim();
+  const komponist = useRef<HTMLDivElement>(null);
+  const [apen, settApen] = useState(false);
+  const liste = p.kontekstListe ?? INGEN;
+  const melding = useKontekstMelding(liste, p.tekster);
+  const fokus = {
+    felt: () => p.feltRef.current?.focus({ preventScroll: true }),
+    komponist: () => komponist.current?.focus({ preventScroll: true }),
+    feltHarFokus: () => document.activeElement === p.feltRef.current,
+  };
   return (
     <div className="cw-bar-input">
       {p.hint}
-      <div className="cw-bar-composer">
-        {p.kontekstChip ? <span className="cw-bar-chip-slot">{p.kontekstChip}</span> : null}
+      <div ref={komponist} className="cw-bar-composer" tabIndex={p.kontekstListe ? -1 : undefined}
+        data-kontekst-apen={apen && liste.length > 0 ? "true" : undefined}>
+        <KontekstBrikker chip={p.kontekstChip} liste={liste} onFjern={p.onFjernKontekst} tekster={p.tekster}
+          fokus={fokus} apen={apen} settApen={settApen} />
+        {p.kontekstListe ? (
+          <span className="cw-bar-sr" role="status"><span key={melding.nr}>{melding.tekst}</span></span>
+        ) : null}
         <span className="cw-bar-field-slot">
           <textarea
             ref={p.feltRef}

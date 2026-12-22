@@ -30,3 +30,12 @@ export const GnistIkon = () => (
     <path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z" />
   </svg>
 );
+
+export const OppIkon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" {...STREK}><path d="M3 10l5-5 5 5" /></svg>
+);
+
+/** The ✕ of a chip: smaller than the sheet's own. */
+export const SmaaLukkIkon = () => (
+  <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" {...STREK}><path d="M8 2 2 8M2 2l6 6" /></svg>
+);

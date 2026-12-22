@@ -98,6 +98,14 @@
   max-width: 40%;
 }
 
+/* With a list the chips get half the row: three short ones fit beside the field. */
+.cw-bar-chip-slot:has(.cw-bar-ctx) {
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 50%;
+}
+
 .cw-bar-chip {
   display: inline-flex;
   align-items: center;
@@ -115,11 +123,309 @@
   border-radius: var(--radius-pill);
 }
 
+/* ---------- context chips ---------- */
+
+/* The composer takes the focus when the chip that had it goes away after a touch: a ring, but no keyboard. */
+.cw-bar-composer:focus {
+  outline: none;
+}
+
+.cw-bar-ctx {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cw-bar-ctx-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 16rem;
+  height: 30px;
+  padding: 0 2px 0 12px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface-sunk);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+}
+
+/* A chip with no ✕ (the app gave no `onFjernKontekst`) keeps the same padding on both sides. */
+.cw-bar-ctx-chip:not(:has(.cw-bar-ctx-x)) {
+  padding-right: 12px;
+}
+
+.cw-bar-ctx-label {
+  min-width: 2ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cw-bar-ctx-x {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  border-radius: var(--radius-pill);
+}
+
+/* The touch area is larger than the mark: 30px tall in the field, 36px and up in the sheet. */
+.cw-bar-ctx-x::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+}
+
+@media (hover: hover) {
+  .cw-bar-ctx-x:hover {
+    background: var(--line);
+    color: var(--ink);
+  }
+}
+
+.cw-bar-ctx-x:active {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.cw-bar-ctx-extra {
+  display: flex;
+  flex: none;
+}
+
+.cw-bar-ctx-more,
+.cw-bar-ctx-close {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--ink-muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+}
+
+.cw-bar-ctx-close {
+  flex: none;
+  gap: 4px;
+  min-width: 44px;
+}
+
+/* A finger needs 44px: the pill stays small, its hit area does not. */
+.cw-bar-ctx-close::before {
+  content: "";
+  position: absolute;
+  inset: -7px -4px;
+}
+
+.cw-bar-ctx-more:hover,
+.cw-bar-ctx-close:hover {
+  color: var(--ink);
+  background: var(--surface-sunk);
+}
+
+/* A hidden item stays in the row so it can be measured; `display` on the class would otherwise beat `hidden`. */
+.cw-bar-ctx-chip[hidden],
+.cw-bar-ctx-extra[hidden] {
+  display: none;
+}
+
+/* Measuring (bar/KontekstBrikker.tsx): every chip shown at its own width, in one row. Set and removed in one frame. */
+.cw-bar-ctx[data-maal] {
+  flex-wrap: nowrap;
+}
+
+.cw-bar-ctx[data-maal] .cw-bar-ctx-chip {
+  flex: none;
+}
+
+.cw-bar-ctx[data-maal] .cw-bar-ctx-chip[hidden],
+.cw-bar-ctx[data-maal] .cw-bar-ctx-extra[hidden] {
+  display: inline-flex;
+}
+
+/* «+N» open: all chips, wrapped, the field's row moved below them. */
+.cw-bar-composer[data-kontekst-apen] {
+  flex-wrap: wrap;
+}
+
+.cw-bar-composer[data-kontekst-apen] .cw-bar-chip-slot {
+  flex: 0 0 100%;
+  align-items: flex-start;
+  max-width: 100%;
+}
+
+.cw-bar-composer[data-kontekst-apen] .cw-bar-ctx {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Rows of 30px and a 6px gap: the box is three whole rows high and a scroll stops at a row, so none is cut. */
+.cw-bar-ctx[data-apen] {
+  flex-wrap: wrap;
+  max-height: calc(3 * 30px + 2 * 6px + 4px);
+  padding: 2px;
+  margin: -2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y proximity;
+  scroll-padding: 2px;
+}
+
+.cw-bar-ctx[data-apen] .cw-bar-ctx-chip {
+  scroll-snap-align: start;
+}
+
+/*
+ * More chips above or below what the box shows: they fade out at that edge. A zero-height item sticks to the edge of
+ * the scrolling box and its blurred shadow, in the surface colour, lies over the chips (the contract has no gradient).
+ */
+.cw-bar-ctx[data-apen][data-mer-under]::after,
+.cw-bar-ctx[data-apen][data-mer-over]::before {
+  content: "";
+  position: sticky;
+  flex: 0 0 100%;
+  height: 0;
+  pointer-events: none;
+  box-shadow: 0 0 8px 8px var(--surface);
+}
+
+.cw-bar-ctx[data-apen][data-mer-under]::after {
+  bottom: 0;
+  margin-top: -6px;
+}
+
+.cw-bar-ctx[data-apen][data-mer-over]::before {
+  top: 0;
+  margin-bottom: -6px;
+}
+
+@keyframes cw-bar-ny {
+  from {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+  }
+}
+
+.cw-bar-ctx-chip[data-ny],
+.cw-bar-ctx-more[data-ny] {
+  animation: cw-bar-ny 1.2s ease-out;
+}
+
+/* What a thread shows above a question: the chips it was sent with. */
+.cw-bar-sent {
+  align-self: flex-end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+  max-width: 85%;
+}
+
+.cw-bar-sent .cw-bar-message[data-rolle="bruker"] {
+  max-width: 100%;
+}
+
+.cw-bar-sent-ctx {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cw-bar-sent-chip,
+.cw-bar-sent-more {
+  max-width: 100%;
+  padding: 1px 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  background: var(--surface-sunk);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+}
+
+/* The app's rows (`useKontekstRad`): the key hint on hover and focus, and the mark when a row became a chip. */
+.cw-bar-rad-tast {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+[data-cw-rad]:hover .cw-bar-rad-tast,
+[data-cw-rad]:focus-within .cw-bar-rad-tast {
+  display: inline-flex;
+}
+
+/* A touch screen has no hover and no ⌘E. */
+@media (hover: none) {
+  [data-cw-rad] .cw-bar-rad-tast {
+    display: none;
+  }
+}
+
+@keyframes cw-bar-rad {
+  from {
+    background-color: var(--primary-soft);
+  }
+}
+
+[data-cw-rad][data-blink] {
+  animation: cw-bar-rad 1.2s ease-out;
+}
+
+/* Chips and tools never squeeze the field below what a sentence can be typed in. */
 .cw-bar-field-slot {
   position: relative;
   display: flex;
   flex: 1;
   min-width: 0;
+}
+
+/* Chips never squeeze the field to nothing. Only when there are chips: a bar without them is as it was. */
+.cw-bar-composer:has(.cw-bar-ctx) .cw-bar-field-slot {
+  min-width: 9rem;
+}
+
+/* In a narrow bar (bar/KontekstBrikker.tsx marks it) the chips have a row of their own, as in the sheet: sharing one
+   with the field would push the key hint and Send onto a row of their own. */
+.cw-bar-composer:has(.cw-bar-ctx) {
+  flex-wrap: wrap;
+}
+
+.cw-bar-composer[data-smal] .cw-bar-chip-slot:has(.cw-bar-ctx) {
+  flex: 0 0 100%;
+  max-width: 100%;
 }
 
 .cw-bar-field {
@@ -529,7 +835,7 @@
   margin-block: 18px;
 }
 
-/* A state change for a screen reader: said once, by the polite region the pill holds. */
+/* Read by a screen reader, never drawn: the pill's status region and the chips' (a change is said once). */
 .cw-bar-sr {
   position: absolute;
   width: 1px;
@@ -792,6 +1098,33 @@
   max-width: 100%;
 }
 
+/* Rows of 38px here: three of them. */
+.cw-bar-sheet-foot .cw-bar-ctx[data-apen] {
+  max-height: calc(3 * 38px + 2 * 6px + 4px);
+}
+
+/* A finger presses here: the chip is 38px tall and its ✕ at least 36px square. */
+.cw-bar-sheet-foot .cw-bar-ctx-chip,
+.cw-bar-sheet-foot .cw-bar-ctx-more,
+.cw-bar-sheet-foot .cw-bar-ctx-close {
+  height: 38px;
+}
+
+.cw-bar-sheet-foot .cw-bar-ctx-chip {
+  padding-left: 14px;
+}
+
+.cw-bar-sheet-foot .cw-bar-ctx-x {
+  min-width: 36px;
+  min-height: 36px;
+  margin-left: 0;
+}
+
+.cw-bar-sheet-foot .cw-bar-ctx-more,
+.cw-bar-sheet-foot .cw-bar-ctx-close {
+  min-width: 44px;
+}
+
 /* The keyboard covers the home indicator. */
 .cw-bar-sheet[data-tastatur] .cw-bar-sheet-foot {
   padding-bottom: 0;
@@ -852,6 +1185,44 @@
   max-width: 30%;
 }
 
+/* In a row that does not wrap the chips (30%), the field and the tools must all fit a 320px phone: 6rem for the field. */
+.cw-bar-sheet[data-lav] .cw-bar-composer:has(.cw-bar-ctx) .cw-bar-field-slot {
+  min-width: 6rem;
+}
+
+/* Open «+N» on its side: the chips wrap over the full width and the field has its row below, as in a portrait sheet. */
+.cw-bar-sheet[data-lav] .cw-bar-composer[data-kontekst-apen] {
+  flex-wrap: wrap;
+}
+
+.cw-bar-sheet[data-lav] .cw-bar-composer[data-kontekst-apen] .cw-bar-chip-slot {
+  flex: 0 0 100%;
+  max-width: 100%;
+}
+
+/*
+ * On its side over a keyboard with the chips opened: 80px is all the sheet has at the lowest, and a row of chips (38px)
+ * and the field (38px) must both fit. The room around them is what gives (bar/KontekstBrikker.tsx lowers the rows).
+ */
+.cw-bar-sheet[data-lav] .cw-bar-input:has(.cw-bar-composer[data-kontekst-apen]) {
+  padding: 2px 10px;
+}
+
+.cw-bar-sheet[data-lav] .cw-bar-composer[data-kontekst-apen] {
+  gap: 2px;
+  padding: 2px 4px 2px 8px;
+}
+
+.cw-bar-sheet[data-lav] .cw-bar-composer[data-kontekst-apen] .cw-bar-field {
+  min-height: 32px;
+  padding: 4px 0;
+}
+
+/* Over a keyboard the box gives way to the field: two whole rows, the rest by scrolling. */
+.cw-bar-sheet[data-tastatur] .cw-bar-ctx[data-apen] {
+  max-height: calc(2 * 38px + 6px + 4px);
+}
+
 .cw-bar-sheet[data-lav] .cw-bar-field {
   max-height: 60px;
 }
@@ -885,7 +1256,21 @@
   .cw-bar-scrim,
   .cw-bar-dot,
   .cw-bar-caret,
-  .cw-bar-steps li[data-aktiv]::before {
+  .cw-bar-steps li[data-aktiv]::before,
+  .cw-bar-ctx-chip[data-ny],
+  .cw-bar-ctx-more[data-ny],
+  [data-cw-rad][data-blink] {
     animation: none;
+  }
+
+  /* No movement, but the mark stays for the same moment: a still colour in place of the fade. */
+  .cw-bar-ctx-chip[data-ny],
+  .cw-bar-ctx-more[data-ny] {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+  }
+
+  [data-cw-rad][data-blink] {
+    background-color: var(--primary-soft);
   }
 }
