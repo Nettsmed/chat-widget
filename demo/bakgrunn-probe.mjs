@@ -122,6 +122,55 @@ for (const [width, height] of [[390, 844], [320, 568]]) {
   await ctx.close();
 }
 
+// The thread starts below the toast while it is up: the first question of a short thread is not under it, and a
+// thread the user has scrolled does not move when the toast comes or goes.
+for (const [width, height] of [[390, 844], [320, 568]]) {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.goto(`${base}?jobber=2`, { waitUntil: "networkidle" });
+  await page.evaluate(() => window.demoLager.apne("jobb-0"));
+  await page.waitForTimeout(600);
+  const ende = () => page.evaluate(() => {
+    const s = window.demoLager.les().samtaler.find((x) => x.id === "jobb-1");
+    window.demoLager.leggInn([{ id: "jobb-1", start: s.start, traad: { id: "jobb-1", turer: [{ ...s.traad.turer[0], tilstand: "ferdig", tekst: "Svar" }] } }]);
+  });
+  const maal = () => page.evaluate(() => {
+    const r = (el) => el.getBoundingClientRect();
+    const boks = document.querySelector(".cw-bar-varsel-boks");
+    const forste = document.querySelector(".cw-bar-thread .cw-bar-message[data-rolle='bruker']");
+    return { toppen: boks ? r(boks).bottom : null, spm: r(forste).top };
+  });
+  await ende();
+  await page.locator(".cw-bar-varsel-boks").waitFor();
+  await page.waitForTimeout(300);
+  const m = await maal();
+  krev(`${width}x${height} the first question of a short thread is below the toast`, m.spm >= m.toppen, m);
+  await page.waitForTimeout(6300);
+  // A long thread, scrolled a little from the bottom: nothing moves when the toast comes.
+  await page.evaluate(() => {
+    const s = window.demoLager.les().samtaler.find((x) => x.id === "jobb-0");
+    const t = s.traad.turer[0];
+    const turer = Array.from({ length: 14 }, (_, i) => ({ ...t, id: `l-${i}`, sporsmal: `Spørsmål ${i}`, tilstand: "ferdig", tekst: `Svar ${i}` }));
+    window.demoLager.leggInn([{ id: "jobb-0", start: s.start, traad: { id: "jobb-0", turer } }]);
+  });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { const t = document.querySelector(".cw-bar-thread"); t.scrollTop = t.scrollTop - 120; });
+  await page.waitForTimeout(300);
+  const foer = await page.evaluate(() => document.querySelector(".cw-bar-turn:nth-child(10)").getBoundingClientRect().top);
+  await page.evaluate(() => {
+    const s = window.demoLager.les().samtaler.find((x) => x.id === "jobb-1");
+    window.demoLager.leggInn([{ id: "jobb-1", start: s.start + 1, traad: { id: "jobb-1", turer: [{ ...s.traad.turer[0], id: "n", tilstand: "ferdig", tekst: "Nytt" }] } }]);
+  });
+  await page.locator(".cw-bar-varsel-boks").waitFor().catch(() => {});
+  await page.waitForTimeout(300);
+  const med = await page.evaluate(() => document.querySelector(".cw-bar-turn:nth-child(10)").getBoundingClientRect().top);
+  krev(`${width}x${height} a scrolled thread does not move when the toast comes`, Math.abs(med - foer) <= 1, { foer, med });
+  await page.waitForTimeout(6300);
+  const etter = await page.evaluate(() => document.querySelector(".cw-bar-turn:nth-child(10)").getBoundingClientRect().top);
+  krev(`${width}x${height} nor when it goes`, Math.abs(etter - foer) <= 1, { foer, etter });
+  await ctx.close();
+}
+
 // Focus after a press: the pressed pill and «Åpne» go away, so the focus must go to the conversation, not to the page.
 const ender = () => {
   const s = window.demoLager.les().samtaler.find((x) => x.id === "jobb-1");
