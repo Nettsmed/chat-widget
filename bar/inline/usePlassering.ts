@@ -32,13 +32,24 @@ export const plasserKort: Plasser = (el, rekt, rot) => {
  * `innerHeight`. Where it starts depends on the browser when the keyboard has panned the page: Chrome measures from
  * the layout, Safari on iOS from what shows. `pageTop` and the document's own place give the answer for both.
  */
-export function synligDel(): { topp: number; bunn: number } {
+function maalSynlig(): { topp: number; bunn: number; vinduBunn: number } {
   const vv = window.visualViewport;
-  if (!vv || Math.abs(vv.scale - 1) >= 0.01) return { topp: 0, bunn: window.innerHeight };
+  if (!vv || Math.abs(vv.scale - 1) >= 0.01) {
+    return { topp: 0, bunn: window.innerHeight, vinduBunn: window.innerHeight };
+  }
   const side = document.documentElement;
   const marg = Number.parseFloat(getComputedStyle(side).marginTop) || 0; // an admin bar's room, for one
   const topp = Math.max(0, (vv.pageTop ?? 0) + side.getBoundingClientRect().top - marg) || 0;
-  return { topp, bunn: topp + Math.min(window.innerHeight, vv.height) };
+  // `vinduBunn`: where the window's own foot (what an app's fixed bar sits on) lies in the same coordinates. Chrome counts
+  // from the layout, so it stays at `innerHeight` (`offsetTop` equals `topp`); Safari on iOS counts from what shows, so
+  // the pan moves it up.
+  const pan = (vv.offsetTop ?? 0) - topp;
+  return { topp, bunn: topp + Math.min(window.innerHeight, vv.height), vinduBunn: window.innerHeight - pan };
+}
+
+export function synligDel(): { topp: number; bunn: number } {
+  const { topp, bunn } = maalSynlig();
+  return { topp, bunn };
 }
 
 /** What scrolls `el`: a pane, the window, or nothing (a fixed panel). */
@@ -113,9 +124,9 @@ export const plasserPille = (mobil: boolean, bunnOpptatt = 0): Plasser => (el, r
   const luft = mobil ? MENY + 6 : 6;
   const over = rekt.top - hoyde - luft;
   const under = rekt.bottom + luft;
-  const del = synligDel();
+  const del = maalSynlig();
   const overst = del.topp + KANT;
-  const grense = bunnOpptatt > 0 ? Math.min(del.bunn, window.innerHeight - bunnOpptatt) : del.bunn;
+  const grense = bunnOpptatt > 0 ? Math.min(del.bunn, del.vinduBunn - bunnOpptatt) : del.bunn;
   const sted = (bunn: number) => {
     const nederst = (bunn > 0 ? grense : del.bunn) - KANT - hoyde;
     let topp = mobil || over < KANT ? under : over;

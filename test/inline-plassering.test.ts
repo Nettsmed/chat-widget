@@ -112,6 +112,32 @@ describe("plasserPille with an app bar at the foot (bunnOpptatt)", () => {
     }
   });
 
+  it("on iOS Safari rects count from what shows: a bar fixed to the window's foot has moved up by the pan", () => {
+    // Window 735, the keyboard leaves 439 visible, the page is panned 289: the bar (115) stands at 735 - 289 - 115 = 331.
+    vi.stubGlobal("innerHeight", 735);
+    vi.stubGlobal("visualViewport", { height: 439, scale: 1, offsetTop: 289, pageTop: 289 });
+    const dok = document.documentElement;
+    const side = vi.spyOn(dok, "getBoundingClientRect").mockReturnValue(new DOMRect(0, -289, 0, 0));
+    try {
+      const rekt = { top: 260, bottom: 280 };
+      const y = topp(rekt, true, 115);
+      expect(y + HOYDE).toBeLessThanOrEqual(331 - 8);
+      // Without the bar it is under the text, where the bar now stands.
+      expect(topp(rekt, true, 0)).toBeGreaterThan(331 - HOYDE);
+    } finally { side.mockRestore(); }
+  });
+
+  it("in Chrome the same pan counts from the layout, and the bar stays at the window's foot", () => {
+    vi.stubGlobal("innerHeight", 735);
+    vi.stubGlobal("visualViewport", { height: 439, scale: 1, offsetTop: 289, pageTop: 289 });
+    // Chrome: the document's own place is 0, pageTop gives the visible part's top (289 to 728); the bar is at 620 to 735.
+    const side = vi.spyOn(document.documentElement, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 0, 0));
+    try {
+      const rekt = { top: 560, bottom: 580 };
+      expect(topp(rekt, true, 115) + HOYDE).toBeLessThanOrEqual(620 - 8);
+    } finally { side.mockRestore(); }
+  });
+
   it("an omitted or zero bunnOpptatt leaves every placement as it was", () => {
     vi.stubGlobal("innerHeight", 714);
     vi.stubGlobal("visualViewport", { height: 404, scale: 1 });

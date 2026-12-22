@@ -196,7 +196,7 @@ Rules for the app:
 - An app with its own bar at the foot of the window passes `bunnOpptatt`: the px of the window's foot that the bar
   covers, measured by the app. The pill then stays above them, over the text with the phone's menu room when under it
   would land on the bar. With the keyboard up, the limit is the higher of the keyboard's top and the bar's top: the bar
-  lies under the keys and takes no room from them. The pill is placed again when the value changes. It never moves onto
+  lies under the keys and takes no room from them. The bar is taken to stand at the window's foot as the browser counts it: on iOS Safari, where rects count from what shows, that is higher by the page's pan. The pill is placed again when the value changes. It never moves onto
   the marked text or the phone's Copy and Paste menu to get clear of the bar: with no room for all three, or none above
   the bar at all (a bar as tall as the window), it stands where it would without the bar. Default 0: nothing changes.
 
