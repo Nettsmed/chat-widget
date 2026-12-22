@@ -18,7 +18,8 @@
   },
   "include": [
     "src/**/*.ts", "src/**/*.tsx", "server/**/*.ts", "bar/**/*.ts", "bar/**/*.tsx",
-    "demo/**/*.ts", "demo/**/*.tsx", "test/bar.test.tsx", "test/bar-kontekst.test.tsx", "test/bar-forslag.test.tsx", "test/bar-kontekst-review.test.tsx"
+    "demo/**/*.ts", "demo/**/*.tsx", "test/bar.test.tsx", "test/bar-kontekst.test.tsx", "test/bar-forslag.test.tsx", "test/bar-kontekst-review.test.tsx",
+    "test/inline.test.tsx"
   ],
   "exclude": ["node_modules"]
 }

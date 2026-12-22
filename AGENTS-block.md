@@ -21,6 +21,8 @@ The dashboard AI bar is `AiBar` from `@nettsmed/chat-widget/bar` (`github:Nettsm
 10. **Fill the slots, never patch the CSS.** Mic in `feltVerktoy`, own buttons in `arkVenstre` and `arkHoyre`, start
     chips in `startforslag`, context items in `kontekstListe` (+ `onFjernKontekst`; the app owns the list, the bar
     never changes it, and a command gets it as `tolkKommando`'s third argument). Several conversations: give every thread an `id` and never remount the bar to switch.
+11. **AI in a text editor is `AiInline`.** Never a second inline panel. The document changes only in `godta` and in an
+    `ekstra` action's `kjor`; return `angre` from both.
 
 Wire the contract test once (paths relative to the repo root):
 

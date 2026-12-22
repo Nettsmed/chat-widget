@@ -29,3 +29,6 @@ export {
   medHendelse, ryddTraad, tilHistorikk, TOM_TRAAD,
   type BarDataDel, type BarTraad, type BarTur, type BarTurTilstand,
 } from "./traad";
+
+// The inline card for marked text in an editor (docs/bar-contract.md § The inline card).
+export * from "./inline";

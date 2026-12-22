@@ -1,9 +1,11 @@
-// Light screenshots of the demo at 1440 and 390 px, one per scenario, into docs/screenshots/. Starts its own Vite
+// Light screenshots of the demo at 1440 and 390 px, one per scenario, into docs/screenshots/, and of the inline card
+// at 1280 and 390 px (inline-screenshots.mjs). Starts its own Vite
 // server. Uses Playwright's Chromium (`npx playwright install chromium`) and falls back to the system Chrome.
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { createServer } from "vite";
+import { inlineBilder } from "./inline-screenshots.mjs";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const out = fileURLToPath(new URL("../docs/screenshots/", import.meta.url));
@@ -126,6 +128,7 @@ try {
   await kjor(browser, base);
   await kjorArk(browser, base);
   await kjorKontekst(browser, base);
+  await inlineBilder(browser, base, out);
 } finally {
   await browser.close();
   await server.close();
