@@ -15,6 +15,7 @@ import { logMessage } from "./turso";
 import { resolveAccessContext as defaultResolveAccessContext } from "./access-context";
 import { resolveChatModel } from "./model";
 import { sendGenerationEvent } from "./posthog";
+import { runBackground } from "./scheduler";
 import { checkSpendCap, recordUsage } from "./spendcap";
 import type {
   AfterTurnContext,
@@ -420,6 +421,10 @@ export function createChatHandler(cfg: ChatHandlerConfig) {
         cfg.onStreamError?.(error);
       },
     });
+
+    // A visitor who closes the chat stops reading, and then nothing pulls the model's stream to its end: `onFinish`
+    // never runs and the tokens are never counted. Read it to the end here too, whoever else reads it.
+    runBackground(Promise.resolve(result.consumeStream()));
 
     const onError = (error: unknown) => {
       const msg = error instanceof Error ? error.message : String(error);

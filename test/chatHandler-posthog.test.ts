@@ -50,6 +50,7 @@ const fetchMock = vi.fn();
 beforeEach(() => {
   streamText.mockReset();
   streamText.mockImplementation(() => ({
+    consumeStream: async () => {},
     toUIMessageStreamResponse: () => new Response("ok", { status: 200 }),
   }));
   fetchMock.mockReset();

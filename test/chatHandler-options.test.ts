@@ -62,6 +62,7 @@ function lastStreamArgs() {
 beforeEach(() => {
   streamText.mockReset();
   streamText.mockImplementation(() => ({
+    consumeStream: async () => {},
     toUIMessageStreamResponse: (opts?: { headers?: Record<string, string> }) =>
       new Response("ok", { status: 200, headers: opts?.headers }),
   }));
