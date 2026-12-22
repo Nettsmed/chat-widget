@@ -27,6 +27,13 @@ export const RADER: Oppgave[] = [
   ["TSK-108", "Planlegg årsmøtet, inkludert innkalling, saksliste, lokale og servering for alle som kommer"],
 ].map(([id, navn]) => ({ id: id!, navn: navn!, status: "Next action", review: "–", pri: "Middels" }));
 
+/** `?lange=N` adds N rows with the long titles an app has (`TSK-2000 · …`): the chips must hold up for each of them. */
+const LANGE = Number(new URLSearchParams(typeof location === "undefined" ? "" : location.search).get("lange")) || 0;
+RADER.push(...Array.from({ length: LANGE }, (_, i) => ({
+  id: `TSK-${2000 + i}`, navn: "Bestill nytt filter til ventilasjonsanlegget", status: "Next action", review: "–",
+  pri: "Middels",
+})));
+
 const IDAG = new Date(2026, 11, 21);
 const DAGER = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"];
 const kort = (d: Date) => `${DAGER[d.getDay()]?.slice(0, 3)} ${d.getDate()}.${d.getMonth() + 1}.`;
