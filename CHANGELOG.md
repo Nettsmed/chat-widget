@@ -29,7 +29,7 @@ none answers as in 0.24.0. See README § Caps on use and cost.
 
 ### Added
 - `maxOutputTokens`: the most the model may write per step. An answer cut before it had any text shows `errorMessage`.
-- `visitorCap: { tenantKey, sessionTokens?, ipTokens?, windowHours? }`: tokens per chat session and per IP address, 24
+- `visitorCap: { tenantKey, ipTokens, sessionTokens?, windowHours? }`: tokens per IP address and per chat session, 24
   hours from the first use. A new, empty or malformed session id does not get past the IP cap.
 - `spendCap.monthlyTokens`: a cap for the calendar month (UTC) beside the daily one.
 - `checkVisitorCap`, `recordVisitorUsage` and the types `VisitorCapOptions` and `Visitor` from `./server`.
@@ -38,6 +38,7 @@ none answers as in 0.24.0. See README § Caps on use and cost.
 - A turn the visitor leaves (closes the chat, presses Stopp) is counted. Nobody read the model's stream to its end, so
   the tokens were spent and never reached `spendCap`, PostHog, the log or `checkAnswer`. A model now finishes an answer
   nobody reads.
+- A turn where a later step fails counts what the steps before it used. It counted nothing.
 
 ## [0.24.0] - 2026-12-22
 

@@ -54,7 +54,10 @@ export async function alleUnder(tellere: readonly Teller[], now = Date.now()): P
   if (r) {
     try {
       const brukt = await Promise.all(tellere.map((t) => r.get<number>(t.key)));
-      return tellere.every((t, i) => (brukt[i] ?? 0) < t.tokens);
+      const fulle = tellere.filter((t, i) => (brukt[i] ?? 0) >= t.tokens);
+      // A full counter is not used again, so `tell` cannot give it back a lifetime it lost: done here.
+      runBackground(Promise.all(fulle.map((t) => (t.levetid === "forst" ? r.expire(t.key, t.ttlSeconds, "NX") : null))));
+      return fulle.length === 0;
     } catch (err) {
       console.error("[spendcap] check failed (failing closed):", err);
       return false;
