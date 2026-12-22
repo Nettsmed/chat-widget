@@ -1,0 +1,81 @@
+name: iOS Safari
+
+# Opens the demo in Safari in an iOS simulator and drives the bar with real touches and the software keyboard.
+# Not a required check, and nothing in ci.yml waits for it: a simulator that fails to boot never holds a release back.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    # The bar imports from src/, and the version in package.json decides which checks apply.
+    paths: ["bar/**", "demo/**", "src/**", "package.json", "package-lock.json", ".github/workflows/ios-safari.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-safari-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  safari:
+    name: Safari on iOS ${{ matrix.ios }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The runner images and the simulators they ship: https://github.com/actions/runner-images
+        include:
+          - { runner: macos-26, ios: "26.5" }
+          - { runner: xcode-27, ios: "27.2" }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Install Appium in the runner
+        run: |
+          npm install --global appium@4.1.0
+          appium driver install --source=npm appium-xcuitest-driver@13.11.1
+          appium driver run xcuitest download-wda -- --kind=sim --platform=iOS --outdir="$RUNNER_TEMP/wda"
+      - name: Drive the bar in Safari
+        env:
+          IOS: ${{ matrix.ios }}
+          ENHET: iPhone 17
+          UT: ios-safari
+          WDA: ${{ runner.temp }}/wda/WebDriverAgentRunner-Runner.app
+        run: |
+          mkdir -p ios-safari
+          appium --address 127.0.0.1 --port 4723 --log-no-colors > ios-safari/appium.log 2>&1 &
+          curl --silent --fail --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:4723/status
+          node demo/ios/safari.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-safari-${{ matrix.ios }}
+          path: ios-safari/
+
+  webkit:
+    name: Playwright WebKit on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: node demo/ios/webkit.mjs
+        env:
+          UT: ios-webkit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-webkit
+          path: ios-webkit/

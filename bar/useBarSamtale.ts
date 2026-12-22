@@ -36,7 +36,7 @@ let teller = 0;
 const nyId = () => `tur-${Date.now().toString(36)}-${(teller++).toString(36)}`;
 
 /** An error named `AbortError` (what `fetch` throws on abort) is a quiet stop. */
-const erAbortError = (e: unknown) =>
+export const erAbortError = (e: unknown) =>
   typeof e === "object" && e !== null && (e as { name?: unknown }).name === "AbortError";
 
 type SamtaleId = string | undefined;

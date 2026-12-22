@@ -37,6 +37,17 @@ All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile s
 - Scrolling the thread up with a finger now stops it from following the answer.
 - The start suggestions and their label «Forslag» are shown whole or not at all: with a keyboard up and no room for all of them they are hidden together, and the sheet body clips, so they cannot stand over the hint line or show a label with its chips cut away.
 
+## [0.18.0] - 2026-12-21
+
+### Added
+- `AiInline` from `@nettsmed/chat-widget/bar` [TSK-22702]: AI on marked text in any editor. A pill «Spør AI ⌘J», the app's actions with an optional second level and a free instruction, the answer as it streams with Stopp, removed and added words with Godta, Forkast and Prøv igjen, and «Endret i teksten · Angre» for 8 seconds. The card never writes to the document: it calls the app's `godta`, only after the user accepts. See `docs/bar-contract.md` § The inline card.
+- On a phone the pill stands clear of the system's own menu (Copy, Paste), the card stays above the keyboard, and opening it clears the document's selection, so the app must mark the text itself. `onApenEndret(false, { fokus: false })` on close: focusing the editor would open the keyboard and move the page.
+- The card's own keys (Esc, Enter, its ⌘J, the arrows it uses) stop at the card, also in an app whose React root is `document`: one Esc never closes both the card and the page behind it.
+- `angre` can refuse with `{ ok: false, feil }`, and the undo line shows `feil`. A thrown error shows «Kunne ikke angre.», never its own message.
+- `bunnOpptatt?: number` on `AiInline` [TSK-22702]: the px at the window's foot that the app's own bar covers. The pill stays above them, and never moves onto the marked text or the phone's own menu to do so; with no room for all three, or a bar as tall as the window, it stays where it would without the bar. With the keyboard up the limit is the higher of the keyboard's top and the bar's top, and a changed value places the pill again. On iOS Safari, where rects count from what shows, the bar's top moves up with the page's pan. Default 0 changes no placement.
+- `ordDiff(gammel, ny)`: the word diff behind it, pure and without dependencies.
+- `bar.css` imports `inline/inline.css`; it reads the same tokens, so apps change nothing.
+
 ## [0.16.1] - 2026-12-21
 
 ### Fixed

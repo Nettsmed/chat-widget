@@ -5,6 +5,8 @@
  * test/bar-design.test.ts guards this file.
  */
 
+@import "./inline/inline.css";
+
 .cw-bar {
   color: var(--ink);
   font-family: var(--font-sans);
