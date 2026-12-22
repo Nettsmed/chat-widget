@@ -2,10 +2,10 @@
 // scenarios. Nothing here is part of the package.
 import type { BarHendelse, GrepUtfall, KontekstElement, Send, TolkKommando, Tolking } from "../bar";
 
-export type Scenario = "normal" | "treg" | "feil" | "brudd" | "lang";
+export type Scenario = "normal" | "treg" | "feil" | "brudd" | "lang" | "kode";
 export const SCENARIOER: [Scenario, string][] = [
   ["normal", "Normalt"], ["treg", "Tregt verktøy"], ["feil", "Feil før svar"], ["brudd", "Brudd midt i svaret"],
-  ["lang", "Langt svar"],
+  ["lang", "Langt svar"], ["kode", "Kode og forslag"],
 ];
 
 export type Oppgave = { id: string; navn: string; status: string; review: string; pri: string };
@@ -116,6 +116,10 @@ const LANG = `${SVAR}\n\nDetaljer:\n\n- Bunnbaren, S-baren, ⌘J-chatten og oppg
   + "Derfor tar arket nesten hele skjermen på mobil, og tråden står i bunnen mens svaret kommer.\n\n"
   + "Test: rull opp mens dette strømmer. Du blir stående, og «Nytt svar» dukker opp nederst.";
 
+/** A command line far wider than any screen: it must wrap, never be cut at the edge. */
+const KODE = "Kjør denne:\n\n```sh\nnpm run verify -- --base https://eksempel.no/en/ganske/lang/adresse --bredde 390 "
+  + "--bredde 1280 --rapport /tmp/rapport/uke-52.json SLUTT\n```\n\nDa får du en rapport.";
+
 /** Waits `ms`, or rejects with an `AbortError` when the signal aborts (like `fetch`). */
 const vent = (ms: number, signal: AbortSignal) => new Promise<void>((ok, nei) => {
   const t = setTimeout(ok, ms);
@@ -153,11 +157,12 @@ export function lagSend(scenario: () => Scenario): Send<DemoKontekst> {
       yield { type: "feil", melding: "Fikk ikke svar fra modellen (tidsavbrudd).", kanProvesIgjen: true };
       return;
     }
-    yield* ord(sc === "lang" ? LANG : SVAR, sc === "brudd" ? 0.45 : 1, signal);
+    yield* ord(sc === "lang" ? LANG : sc === "kode" ? KODE : SVAR, sc === "brudd" ? 0.45 : 1, signal);
     if (sc === "brudd") {
       yield { type: "feil", melding: "Forbindelsen brøt midt i svaret. Teksten over er det som kom fram." };
       return;
     }
+    if (sc === "kode") yield { type: "data", navn: "forslag", verdi: "Godkjenn" };
     if (sc === "lang") yield { type: "data", navn: "oppgaver", verdi: ["TSK-22683", "TSK-22655", "TSK-22640"] };
     yield { type: "ferdig", id: `svar-${n}` };
   };

@@ -4,6 +4,22 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-22
+
+Findings from the first apps with the bar [TSK-22683] (AR-1427). No prop or export changes.
+
+### Added
+- On a screen without a mouse at desktop width (a tablet) the open thread has a ✕ of 44px. Only Esc closed it before.
+- `demo/svar-probe.mjs` and the demo scenario `?scenario=kode`.
+
+### Fixed
+- A button the app draws with a class of its own in a `data` part or a slot keeps its colour and font. The bar's reset
+  stands outside any CSS layer, so it beat layered classes (Tailwind) and made a filled button unreadable. A button
+  without a class still takes the bar's.
+- `fraUiMeldingsDeler`: two text blocks in one answer (text, a tool, text) have a paragraph break between them. They
+  were glued: «Lager grafen.Grafen under.» Only what is missing is added.
+- A long code line in an answer wraps. It was cut at the edge and made the thread scroll sideways.
+
 ## [0.23.0] - 2026-12-22
 
 Background conversations [TSK-22702]. All new props and exports are optional or additive: an app that gives no store sees

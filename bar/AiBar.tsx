@@ -376,7 +376,8 @@ export function AiBar<K>(props: AiBarProps<K>) {
   const traad = turer.length > 0 ? (
     <Traad key={id} traad={samtale.traad} tekster={tekster} renderData={props.renderData}
       renderTekst={props.renderTekst} provIgjen={samtale.provIgjen}
-      skjul={lager ? flate.lukk : undefined} varselOppe={mobil && varselOppe} />
+      skjul={lager ? flate.lukk : undefined} lukk={mobil ? undefined : flate.lukk}
+      varselOppe={mobil && varselOppe} />
   ) : null;
   // The pressed pill or «Åpne» goes away: on the desktop the focus follows into the field.
   // On the phone the sheet takes the focus when it opens; one that is open already must take it back, as the pressed

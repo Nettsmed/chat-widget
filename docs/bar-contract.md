@@ -33,6 +33,10 @@ The app can drive the field and keep the keys for itself:
 
 The bar holds the latest callbacks, so the app need not memoize them.
 
+A button the app draws inside the bar (a `data` part, a slot) with a class of its own keeps the app's look; one without
+a class takes the bar's font and colour. On a screen without a mouse the open desktop thread has a ✕, since there is no
+Esc.
+
 `./bar` imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/` (`test/bar-framework-free.test.ts`), so an app
 on `ai` 6 and an app on `ai` 7 can both import it. A route handler that only writes or reads the stream imports
 `@nettsmed/chat-widget/bar/stream`, which has no React in its import graph. The widget (`.`) and `./server` stay on `ai ^6`; this contract does
@@ -418,6 +422,7 @@ type BarHendelse =
 
 Rules:
 
+- `fraUiMeldingsDeler` puts a paragraph break between two text blocks (`text-start`), and only what is missing of it.
 - A stream ends with exactly one `ferdig` or one `feil`, and it is the last event. The bar ignores anything after it
   (`avgrensStrom`).
 - When `signal` aborts, the stream ends without `feil` and the bar shows «Stoppet». Ending means the iterator returns;

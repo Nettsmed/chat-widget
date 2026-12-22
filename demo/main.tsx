@@ -58,12 +58,15 @@ const forsteScenario = (): Scenario => {
 };
 
 /** The app draws its own `data` parts; the package only gives them a slot. */
-const renderData: RenderData = (del) => (
+const renderData: RenderData = (del) => (del.navn === "forslag" ? (
+  // A filled button with the app's own class, in a CSS layer as Tailwind's are: the bar must leave its colour alone.
+  <div className="demo-card"><button type="button" className="demo-knapp">{String(del.verdi)}</button></div>
+) : (
   <div className="demo-card">
     <small>{del.navn === "oppgaver" ? "Oppgaver svaret bygger på" : del.navn}</small>
     <ul>{(del.verdi as string[]).map((id) => <li key={id}>{id}</li>)}</ul>
   </div>
-);
+));
 
 const OppgaveVisning = ({ oppgave }: { oppgave: DemoKontekst["oppgave"] }) => (
   <section className="demo-view">

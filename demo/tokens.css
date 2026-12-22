@@ -257,3 +257,14 @@ body {
     padding-bottom: 100px;
   }
 }
+
+/* An app's own button, layered like Tailwind's utilities. */
+@layer app {
+  .demo-knapp {
+    padding: 8px 14px;
+    color: #fff;
+    background: var(--primary);
+    border: 0;
+    border-radius: var(--radius-control);
+  }
+}

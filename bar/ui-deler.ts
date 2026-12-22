@@ -15,7 +15,8 @@ export type UiDelerValg = {
   feilTekst?: (e: unknown) => string;
 };
 
-type Tilstand = { id?: string; tekst: string; stegStart: number };
+/** `nyBlokk`: a text block has begun and none of its text has come. */
+type Tilstand = { id?: string; tekst: string; stegStart: number; nyBlokk: boolean };
 type Svar = { hendelser: BarHendelse[]; slutt?: boolean };
 
 const STOPPET_UTEN_SLUTT = "Svaret stoppet før det var ferdig.";
@@ -25,16 +26,25 @@ function slutt(t: Tilstand): BarHendelse {
   return t.id === undefined ? { type: "ferdig" } : { type: "ferdig", id: t.id };
 }
 
-/** One chunk. Mutates the state (message id, text so far, where the current step began). */
+/** What a new text block needs before it to be a paragraph of its own: text before a tool, and text after it. */
+function skille(t: Tilstand): string {
+  if (!t.nyBlokk || !t.tekst || t.tekst.endsWith("\n\n")) return "";
+  return t.tekst.endsWith("\n") ? "\n" : "\n\n";
+}
+
+/** One chunk. Mutates the state (message id, text so far, where the current step began, a new block). */
 function steg(del: Record<string, unknown>, t: Tilstand, valg: UiDelerValg): Svar {
   const type = str(del.type) ?? "";
   if (type === "start") {
     const id = str(del.messageId);
     if (id !== undefined) t.id = id;
   } else if (type === "start-step") t.stegStart = t.tekst.length;
+  else if (type === "text-start") t.nyBlokk = true;
   else if (type === "text-delta") {
-    const delta = str(del.delta);
-    if (delta === undefined) return { hendelser: [] };
+    const bit = str(del.delta);
+    if (bit === undefined) return { hendelser: [] };
+    const delta = bit ? skille(t) + bit : bit;
+    if (bit) t.nyBlokk = false;
     t.tekst += delta;
     return { hendelser: [{ type: "tekst", delta }] };
   } else if (type === "reset-step") {
@@ -57,14 +67,14 @@ const erAbortError = (e: unknown) =>
   typeof e === "object" && e !== null && (e as { name?: unknown }).name === "AbortError";
 
 /**
- * Maps parsed UI message chunks (`text-delta`, `error`, `finish`, `data-*`, tool steps, `reset-step`, `abort`) to bar
+ * Maps parsed UI message chunks (`text-start`, `text-delta`, `error`, `finish`, `data-*`, tool steps, `reset-step`, `abort`) to bar
  * events. Ends with exactly one `ferdig` or `feil`, except on abort (`abort` chunk, `signal` aborted before a chunk is
  * mapped, or a thrown `AbortError`), which ends silently.
  * A source that ends or throws without a finish gives `feil` with `kanProvesIgjen: true`; on a throw the text comes
  * from `feilTekst` (default generic, never the error's own message).
  */
 export async function* fraUiMeldingsDeler(deler: Kilde<unknown>, valg: UiDelerValg = {}): AsyncGenerator<BarHendelse> {
-  const t: Tilstand = { tekst: "", stegStart: 0 };
+  const t: Tilstand = { tekst: "", stegStart: 0, nyBlokk: false };
   try {
     for await (const del of somIterabel(deler)) {
       if (valg.signal?.aborted) return;
