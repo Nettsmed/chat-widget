@@ -17,14 +17,16 @@ export function Varsel({ lager, tekster }: { lager: SamtaleLager; tekster: BarTe
     return () => clearTimeout(t);
   }, [varsel]);
   const tekst = varsel
-    ? (varsel.v.status === "feil" ? tekster.varselFeil : tekster.varselFerdig).replaceAll("{tittel}", kortTittel(varsel.v.tittel))
+    ? (varsel.v.status === "feil" ? tekster.varselFeil : tekster.varselFerdig)
+      .replaceAll("{tittel}", kortTittel(varsel.v.tittel))
     : "";
   return (
     <div className="cw-bar-varsel" role="status">
       {varsel ? (
         <div key={varsel.nr} className="cw-bar-varsel-boks" data-status={varsel.v.status}>
           <span>{tekst}</span>
-          <button type="button" className="cw-bar-link" onClick={() => { lager.apne(varsel.v.samtaleId); settVarsel(null); }}>
+          <button type="button" className="cw-bar-link"
+            onClick={() => { lager.apne(varsel.v.samtaleId); settVarsel(null); }}>
             {tekster.varselApne}
           </button>
         </div>

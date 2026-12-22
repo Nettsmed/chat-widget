@@ -2,7 +2,8 @@
 // The dashboard AI bar: field, hint line, thread and Stop on desktop; a pill and a near full-height sheet on mobile.
 // Driven only by the contract (docs/bar-contract.md): the app's `tolkKommando` and `send`.
 import {
-  useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type Ref,
+  useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent,
+  type ReactNode, type Ref,
 } from "react";
 import { flushSync } from "react-dom";
 import { Ark, Startbrikker, type Startforslag } from "./Ark";

@@ -83,17 +83,37 @@ const erSlutt = (t: BarTur) => t.tilstand === "ferdig" || t.tilstand === "feil";
 const nyligSlutt = (foer: BarTraad | undefined, inn: BarTraad) =>
   inn.turer.filter((t) => erSlutt(t) && foer?.turer.some((x) => x.id === t.id && erAktiv(x)));
 
-/** `inn` with the turns we hold finished kept finished, and never shorter than ours when it is an older copy. */
+/**
+ * `inn` with the turns we hold finished kept finished, and never shorter than ours when it is an older copy. The hold
+ * marks (`ferdigUtenSyn`, `nestenKommando`) of a turn with the same id survive from either side, whatever the copy's
+ * state or age: one side saying «hold» wins, and the package never takes a mark off.
+ */
 function sammenslatt(inn: BarTraad, eks: BarTraad): BarTraad {
   const lokale = new Map(eks.turer.map((t) => [t.id, t]));
   let turer = inn.turer.map((t) => {
     const l = lokale.get(t.id);
-    return l && erAktiv(t) && !erAktiv(l) ? l : t;
+    if (!l) return t;
+    const base = erAktiv(t) && !erAktiv(l) ? l : t;
+    const holdt = l.ferdigUtenSyn === true || t.ferdigUtenSyn === true;
+    const nesten = l.nestenKommando === true || t.nestenKommando === true;
+    return { ...base, ...(holdt ? { ferdigUtenSyn: true as const } : {}), ...(nesten ? { nestenKommando: true } : {}) };
   });
   if (turer.length < eks.turer.length && turer.every((t) => lokale.has(t.id))) {
     turer = eks.turer.map((l) => turer.find((t) => t.id === l.id) ?? l);
   }
   return { ...inn, turer };
+}
+
+const sistEnded = (eks: Samtale, sist: BarTur | undefined) => {
+  const l = eks.traad.turer.at(-1);
+  return sist !== undefined && l?.id === sist.id && erSlutt(l);
+};
+
+/** The ended turns that are new to us and unmarked, marked: they ended while the user was away. */
+function medUsett(traad: BarTraad, foer: BarTraad | undefined): BarTraad {
+  const ny = (t: BarTur) => erSlutt(t) && !t.ferdigUtenSyn && !foer?.turer.some((x) => x.id === t.id && !erAktiv(x));
+  return traad.turer.some(ny)
+    ? { ...traad, turer: traad.turer.map((t) => (ny(t) ? { ...t, ferdigUtenSyn: true as const } : t)) } : traad;
 }
 
 type Kjoring = { turId: string; ctrl: AbortController };
@@ -203,7 +223,7 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
     provIgjen(id, turId, o) {
       const gammel = finn(id)?.traad.turer.find((t) => t.id === turId);
       if (!gammel || opptatt(id)) return;
-      // The last turn answers in place. An older one asks again at the end, with the whole history, and stays as it was.
+      // The last turn answers in place. An older one asks again at the end, with the whole history.
       const siste = finn(id)!.traad.turer.at(-1)?.id === turId;
       const tur = nyTur(siste ? turId : nyId("tur"), gammel.sporsmal, gammel.nestenKommando ?? false, gammel.kontekst);
       start(id, gammel.sporsmal, { ...o, kontekstListe: gammel.kontekst ?? o.kontekstListe }, (t) => [
@@ -233,12 +253,15 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
         const eks = finn(s.id);
         const traad = eks ? sammenslatt(s.traad, eks.traad) : s.traad;
         const tittel = s.tittel ?? eks?.tittel ?? kortTittel(traad.turer[0]?.sporsmal ?? "");
-        const lest = s.lest ?? eks?.lest ?? true;
+        // Read is read: the same ended turn that we hold read does not become unread by a copy.
+        const sist = traad.turer.at(-1);
+        const lest = (s.lest ?? eks?.lest ?? true) || (eks?.lest === true && sistEnded(eks, sist));
         const r = medNyhet(s.id, tittel, traad, nyligSlutt(eks?.traad, traad), lest);
-        sett({
-          id: s.id, tittel, traad: r.traad, status: statusAv(r.traad), lest: synlig === s.id ? true : r.lest,
-          start: s.start ?? eks?.start ?? Date.now(),
-        });
+        const lestNaaOk = synlig === s.id ? true : r.lest;
+        // An ended turn we meet unread for the first time (the job ended while the page was closed) is marked at once.
+        const ny = lestNaaOk ? r.traad : medUsett(r.traad, eks?.traad);
+        const start = s.start ?? eks?.start ?? Date.now();
+        sett({ id: s.id, tittel, traad: ny, status: statusAv(ny), lest: lestNaaOk, start });
       }
       emit();
     },
@@ -259,15 +282,17 @@ const TILSTAND = { running: "strommer", done: "ferdig", failed: "feil", stopped:
 export function jobbTilSamtale(
   j: {
     id: string; tittel?: string; sporsmal: string; turId: string; status: JobbStatus; tekst?: string; feil?: string;
-    start: number; lest?: boolean;
+    start: number; lest?: boolean; nestenKommando?: boolean;
   },
 ): SamtaleInn {
   const tur: BarTur = {
     id: j.turId, sporsmal: j.sporsmal, statuser: [], tekst: j.tekst ?? "", data: [], tilstand: TILSTAND[j.status],
+    ...(j.nestenKommando ? { nestenKommando: true } : {}),
     ...(j.status === "failed" ? { feil: j.feil ?? STANDARD_TEKSTER.feilUtenSlutt, kanProvesIgjen: true } : {}),
   };
   return {
-    id: j.id, tittel: j.tittel ?? kortTittel(j.sporsmal), start: j.start, ...(j.lest === undefined ? {} : { lest: j.lest }),
+    id: j.id, tittel: j.tittel ?? kortTittel(j.sporsmal), start: j.start,
+    ...(j.lest === undefined ? {} : { lest: j.lest }),
     traad: { id: j.id, turer: [tur] },
   };
 }

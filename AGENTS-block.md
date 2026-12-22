@@ -23,6 +23,11 @@ The dashboard AI bar is `AiBar` from `@nettsmed/chat-widget/bar` (`github:Nettsm
     never changes it, and a command gets it as `tolkKommando`'s third argument). Several conversations: give every thread an `id` and never remount the bar to switch.
 11. **AI in a text editor is `AiInline`.** Never a second inline panel. The document changes only in `godta` and in an
     `ekstra` action's `kjor`; return `angre` from both.
+12. **Answers that run on the server: give the bar a store.** `lagSamtaleLager({ onStopp, onMistet, … })` once, and
+    `<SamtaleLeverandor lager={lager}>` above every layout that has an `AiBar`. `send` gets `samtaleId`, `turId` and
+    `jobbId`; stop the job on `avbruddArsak(signal) === "stopp"` and leave it on `"avmontert"`. After a reload hand the
+    jobs back with `lager.leggInn(jobber.map(jobbTilSamtale))`; the app keeps no copy of the state. A card in an answer
+    that ended off screen (`info.ferdigUtenSyn`) waits for the user's press.
 
 Wire the contract test once (paths relative to the repo root):
 

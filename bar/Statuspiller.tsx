@@ -11,9 +11,11 @@ export const PILLER_SYNLIGE = 3;
 
 /** Running, or ended and not read, and not the conversation on screen: running first, the oldest first. */
 export const pillerFra = (samtaler: readonly Samtale[], paaSkjerm: string | null): readonly Samtale[] =>
-  samtaler.filter((s) => s.id !== paaSkjerm && (s.status === "kjorer" || (!s.lest && (s.status === "ferdig" || s.status === "feil"))))
+  samtaler
+    .filter((s) => s.id !== paaSkjerm && (s.status === "kjorer" || (!s.lest && ENDT.has(s.status))))
     .sort((a, b) => Number(b.status === "kjorer") - Number(a.status === "kjorer") || a.start - b.start);
 
+const ENDT = new Set<string>(["ferdig", "feil"]);
 const NAVN = { kjorer: "pillJobber", ferdig: "pillFerdig", feil: "pillFeil" } as const;
 const fyll = (tekst: string, n: string | number, noekkel = "tittel") => tekst.replaceAll(`{${noekkel}}`, String(n));
 

@@ -1,0 +1,107 @@
+// Browser probe for background conversations (docs/bar-contract.md § Background conversations). Run:
+// node demo/bakgrunn-probe.mjs [folder for screenshots]. Exits 1 when a pill or the capsule is outside the screen, the
+// page scrolls sideways, a touch target is under 44px, the status pills are not three (and «+N»), or the toast, the
+// focus ring, the live region or the reduced motion is wrong.
+import { chromium } from "playwright";
+import { createServer } from "vite";
+import { fileURLToPath } from "node:url";
+
+const server = await createServer({ root: fileURLToPath(new URL(".", import.meta.url)), logLevel: "error",
+  server: { host: "127.0.0.1" } });
+await server.listen();
+const base = server.resolvedUrls.local[0];
+const browser = await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }));
+const mappe = process.argv[2];
+let feil = 0;
+const krev = (navn, ok, verdi) => {
+  if (!ok) feil += 1;
+  process.stdout.write(`${ok ? "ok  " : "FAIL"} ${navn} ${JSON.stringify(verdi)}\n`);
+};
+
+/** [width, height, touch]. 844x390 is a phone on its side: wider than the sheet's limit, still a touch screen. */
+const STORRELSER = [[320, 568, true], [390, 844, true], [768, 1024, true], [844, 390, true], [1280, 800, false],
+  [1920, 1080, false]];
+
+const sjekk = () => {
+  const boks = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, r.height]; };
+  const inne = (b) => b[0] >= -0.5 && b[1] >= -0.5 && b[2] <= innerWidth + 0.5 && b[3] <= innerHeight + 0.5;
+  const piller = [...document.querySelectorAll(".cw-bar-statuspill")];
+  const flere = document.querySelector(".cw-bar-statuspill-flere");
+  const kapsel = document.querySelector(".cw-bar-capsule");
+  const mal = [...piller, ...(flere ? [flere] : []), ...(kapsel ? [kapsel] : [])];
+  return {
+    piller: piller.length, flere: flere?.textContent ?? null, kapsel: kapsel?.textContent ?? null,
+    utenfor: mal.filter((el) => !inne(boks(el))).length,
+    laveste: mal.length ? Math.round(Math.min(...mal.map((el) => boks(el)[4]))) : null,
+    sidelengs: document.documentElement.scrollWidth > innerWidth,
+  };
+};
+
+for (const [width, height, touch] of STORRELSER) {
+  for (const n of [1, 3, 5]) {
+    const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+    await page.goto(`${base}?jobber=${n}`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(sjekk);
+    const mobil = r.kapsel !== null;
+    const venter = mobil ? n > 1 ? `${n} jobber` : "Jobber" : null;
+    const ok = !r.sidelengs && r.utenfor === 0
+      && (mobil ? r.kapsel.startsWith(venter) : r.piller === Math.min(n, 3) && r.flere === (n > 3 ? `+${n - 3}` : null))
+      && (!touch || r.laveste === null || r.laveste >= (mobil ? 40 : 44));
+    krev(`${width}x${height} ${n} jobber`, ok, r);
+    if (mappe) await page.screenshot({ path: `${mappe}/bakgrunn-${width}x${height}-${n}.png` });
+    await page.close();
+  }
+}
+
+// Desktop: «+N» opens the rest, a press opens that conversation, hide leaves it running.
+{
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.goto(`${base}?jobber=5`, { waitUntil: "networkidle" });
+  await page.locator(".cw-bar-statuspill-flere").click();
+  krev("«+N» shows all five", (await page.locator(".cw-bar-statuspill").count()) === 5, null);
+  await page.locator(".cw-bar-statuspill").nth(4).click();
+  const tittel = await page.locator(".cw-bar-thread").textContent();
+  krev("a pill opens its conversation", tittel.includes("Gå gjennom innkomne saker"), tittel);
+  krev("it is not a pill while on screen", (await page.locator(".cw-bar-statuspill").count()) === 4, null);
+  await page.getByRole("button", { name: "Skjul, la den jobbe" }).click();
+  krev("hide leaves it running, as a pill", (await page.locator(".cw-bar-statuspill").count()) === 5, null);
+  // Keyboard: the ring is visible on a pill.
+  await page.locator(".cw-bar-statuspill").first().focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  const ring = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
+  krev("focus ring on a pill", ring === "solid", ring);
+  await page.close();
+}
+
+// A real answer that ends off screen: toast for 6 seconds, in a region that was there before.
+{
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.goto(`${base}?jobber=1&scenario=treg`, { waitUntil: "networkidle" });
+  const fantes = await page.evaluate(() => document.querySelector(".cw-bar-varsel")?.getAttribute("role"));
+  krev("the toast's region is there before its text", fantes === "status", fantes);
+  await page.locator(".cw-bar-field").fill("Hva er neste steg?");
+  await page.keyboard.press("Enter");
+  await page.evaluate(() => window.demoLager.ny());
+  await page.locator(".cw-bar-varsel-boks").waitFor({ timeout: 8000 });
+  const tekst = await page.locator(".cw-bar-varsel").textContent();
+  krev("toast text", /^Ferdig: Hva er neste steg\?Åpne$/.test(tekst), tekst);
+  await page.waitForTimeout(6400);
+  krev("toast gone after 6 s", (await page.locator(".cw-bar-varsel-boks").count()) === 0, null);
+  krev("the finished one stays as a pill with ✓",
+    (await page.locator(".cw-bar-statuspill-ok").count()) === 1, null);
+  await page.close();
+}
+
+// Reduced motion: the dot does not pulse.
+{
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
+  await page.goto(`${base}?jobber=1`, { waitUntil: "networkidle" });
+  const a = await page.evaluate(() => getComputedStyle(document.querySelector(".cw-bar-statuspill .cw-bar-dot")).animationName);
+  krev("reduced motion: no pulse", a === "none", a);
+  await page.close();
+}
+await browser.close();
+await server.close();
+process.exitCode = feil ? 1 : 0;

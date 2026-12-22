@@ -12,7 +12,9 @@ import { erAktiv, type BarDataDel, type BarTraad, type BarTur } from "./traad";
 import { useStaINederst } from "./useStaINederst";
 
 /** Draws an app-defined `data` part. `nestenKommando` true: show it, but hold any action until the user confirms. */
-export type RenderData = (del: BarDataDel, info: { tur: BarTur; nestenKommando: boolean; ferdigUtenSyn: boolean }) => ReactNode;
+export type RenderData = (
+  del: BarDataDel, info: { tur: BarTur; nestenKommando: boolean; ferdigUtenSyn: boolean },
+) => ReactNode;
 
 type Props = {
   traad: BarTraad;
@@ -48,7 +50,9 @@ function Svar({ tur, tekster, renderData, provIgjen }: { tur: BarTur } & Omit<Pr
         </div>
       ) : null}
       {renderData ? tur.data.map((d, i) => (
-        <div key={i} className="cw-bar-data" data-navn={d.navn}>{renderData(d, { tur, nestenKommando, ferdigUtenSyn: tur.ferdigUtenSyn === true })}</div>
+        <div key={i} className="cw-bar-data" data-navn={d.navn}>
+          {renderData(d, { tur, nestenKommando, ferdigUtenSyn: tur.ferdigUtenSyn === true })}
+        </div>
       )) : null}
       {tur.tilstand === "stoppet" ? <div className="cw-bar-stopped">{tekster.stoppet}</div> : null}
       {tur.tilstand === "feil" ? (

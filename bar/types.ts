@@ -52,8 +52,8 @@ export type BarUtsending = {
   historikk: readonly BarMelding[];
   kontekstListe?: readonly KontekstElement[];
   /**
-   * With a conversation store only (docs/bar-contract.md § Background conversations): which conversation the question is
-   * for, the message (`BarTur.id`) and the job (one per question). Left out without a store.
+   * With a conversation store only (docs/bar-contract.md § Background conversations): which conversation the
+   * question is for, the message (`BarTur.id`) and the job (one per question). Left out without a store.
    */
   samtaleId?: string;
   turId?: string;

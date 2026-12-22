@@ -4,6 +4,35 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-22
+
+Background conversations [TSK-22702]. All new props and exports are optional or additive: an app that gives no store sees
+the same calls and the same bar as in 0.21.0. See docs/bar-contract.md § Background conversations.
+
+### Added
+- A conversation store above the bar: `lagSamtaleLager({ onStopp, onApnet, onLest, onMistet })`, `SamtaleLeverandor`
+  and `useSamtaleLager`, or `AiBar`'s `samtaler` prop. Running answers, the shown conversation and the open sheet live in
+  it, so hiding the bar, unmounting it or changing the page between layouts stops nothing.
+- `Samtale` (`id`, `tittel`, `status` `kjorer | ferdig | feil | stoppet`, `lest`, `start`, `traad`), `leggInn` to hand
+  conversations back after a reload, a poll or a change in another tab, and `jobbTilSamtale` for a job with the states
+  `running | done | failed | stopped`.
+- `send` gets `samtaleId`, `turId` and `jobbId` with a store; `avbruddArsak(signal)` tells Stopp (`"stopp"`) from a
+  torn-down bar or store (`"avmontert"`). Hiding and unmounting abort nothing.
+- Desktop: up to three status pills over the bar (dot, title, clock, then ✓), the rest in «+N»; the toast «Ferdig: … Åpne»
+  for 6 seconds when an answer ends off screen; the conversation is marked not read, the turn gets `ferdigUtenSyn`
+  (also in `RenderData`'s `info`). Phone: the capsule reads «N jobber».
+- «Skjul, la den jobbe» under a running answer; only Stopp ends it.
+- `onMistet`: a lost stream leaves the turn running while the app polls, instead of failing it.
+- `AiBarHandle.samtaleId()` and `kapsel()`. `onApenEndret(true)` is called at mount when the sheet starts open (it does,
+  with a store, after a remount).
+- `BarTekster`: `skjulJobb`, `varselFerdig`, `varselFeil`, `varselApne`, `pillerTittel`, `pillJobber`, `pillFerdig`,
+  `pillFeil`, `pillerFlere`, `pillerFaerre`.
+- Demo: `?jobber=1|3|5` (and `&ferdig=1`) runs the bar on a store; `demo/bakgrunn-probe.mjs`.
+
+### Changed
+- An unmounting bar without a store aborts with the reason `"avmontert"`, and Stopp with `"stopp"` (the behaviour is the
+  same, the reason is new).
+
 ## [0.21.0] - 2026-12-22
 
 Review findings of the context chips and the inline card [TSK-22702]. What `send` gets for the last turn is unchanged,

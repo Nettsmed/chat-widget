@@ -18,7 +18,7 @@ export function lagAvbrudd(arsak: AvbruddArsak): Error {
   return e;
 }
 
-/** `"stopp"` or `"avmontert"` once the bar has aborted `signal`; `undefined` before, or for an abort that is not the bar's. */
+/** `"stopp"` or `"avmontert"` once the bar aborted `signal`; `undefined` before, or for another abort. */
 export function avbruddArsak(signal: AbortSignal): AvbruddArsak | undefined {
   if (!signal.aborted) return undefined;
   const arsak = (signal.reason as { arsak?: unknown } | null)?.arsak;
@@ -39,7 +39,7 @@ type Lesing<K> = {
   naa: BarTraad;
   oppdater: (f: (t: BarTraad) => BarTraad) => void;
   ids?: Utsendingsid | undefined;
-  /** A stream that ends or throws without an end event leaves the turn running (the app polls) instead of failing it. */
+  /** A stream that ends or throws without an end event leaves the turn running (the app polls), not failed. */
   beholdVedBrudd?: boolean | undefined;
 };
 

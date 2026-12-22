@@ -210,7 +210,9 @@ const lager = lagSamtaleLager({ onStopp, onApnet, onLest, onMistet });   // `@ne
 <AiBar send={send} … />                                                  // takes the store from the provider, or `samtaler={lager}`
 ```
 
-**The store** (`SamtaleLager`; `lager.les()` is the snapshot `{ samtaler, valgt, apen }`, `lager.abonner(fn)` listens):
+**The store** (`SamtaleLager`; `lager.les()` is the snapshot `{ samtaler, valgt, apen }`, with `apen` true while the mobile sheet
+is open; `lager.abonner(fn)` listens, `lager.abonnerVarsel(fn)` hears each toast). The bar does `sporr`, `provIgjen`, `settApen`
+and `settSynlig` itself; the app does the rest:
 
 | Call | Does |
 |---|---|
@@ -243,18 +245,25 @@ const lager = lagSamtaleLager({ onStopp, onApnet, onLest, onMistet });   // `@ne
   from `start`) and is the app's to poll. For a conversation with a stream here the bar's copy is the newest and the
   handed one is ignored; otherwise the handed one replaces ours, except that a turn we hold finished stays finished if
   the copy shows it running. One that was running and comes back ended, while not on screen, is news like any other
-  (toast, not read). `lest` absent: ours, else `true`. `jobbTilSamtale({ id, tittel?, sporsmal, turId, status, tekst?,
+  (toast, not read). `lest` absent: ours, else `true`. A conversation that is not in the list any more is not dropped; `fjern(id)` does that. `jobbTilSamtale({ id, tittel?, sporsmal, turId, status, tekst?,
   feil?, start, lest? })` builds one from a job with the states `running | done | failed | stopped`.
 - **On screen** means: shown conversation, with the thread (desktop) or the sheet (mobile) open, in a mounted bar.
 - **Not read.** A turn that ends as `ferdig` or `feil` while its conversation is not on screen sets `lest: false` and
-  `BarTur.ferdigUtenSyn: true`. The conversation is read when it is on screen (`onLest(id)`). The mark on the turn is
-  plain data in the thread: it survives a remount and storage, and is never cleared. `RenderData` gets it as
-  `info.ferdigUtenSyn`: a suggestion card holds its action until the user presses it, and the app keeps its own mark of
-  what was pressed.
+  `BarTur.ferdigUtenSyn: true`. So does an ended turn handed in for the first time into a conversation that is not
+  read (the job ended after a reload, or while the browser was closed); one that ended on screen never gets it, also
+  not after a second hand-in (a turn we hold read stays read). The conversation is read when it is on screen
+  (`onLest(id)`).
+- **The hold marks.** `ferdigUtenSyn` is set by the package, and by the app when it hands back a turn that already
+  carries it. `nestenKommando` is set by the reading that sent the turn (`jobbTilSamtale` takes it). The package
+  never takes either off: opening, reading, a retry-free hand-in, an older copy or a copy in any state keeps them, and
+  when two copies of one turn differ, either side saying «hold» wins. A retry is a new answer to the same question and
+  starts without `ferdigUtenSyn` (`nestenKommando` stays). The marks are plain data in the thread: they survive a
+  remount and storage. `RenderData` gets `info.ferdigUtenSyn` and `info.nestenKommando`: a suggestion card holds its
+  action until the user presses it, and the app keeps its own mark of what was pressed.
 - **The toast.** The same event gives the toast «Ferdig: {tittel}» with «Åpne» for 6 s (`feilet` for `feil`), in a
   polite region that stands before its text. «Åpne» is `apne(id)`. A turn that ends on screen gives none.
 - **Status pills (desktop).** Above the field: up to three, one per conversation that runs or ended unread and is not
-  the one on screen: a dot while it runs, the title, the clock, and a ✓ when it is done (a ! when it failed). More fold into «+N»,
+  the one on screen: a dot while it runs, the title, the clock, and a ✓ when it is done (a ! when it failed), the ones that run first. More fold into «+N»,
   which opens the rest in the same shape. A press is `apne(id)`. 44 px tall on touch.
 - **The phone.** The capsule is as in § The mobile sheet, fed from the store; with more than one running it reads
   «N jobber». The stopped answer is not news.
