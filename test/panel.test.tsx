@@ -62,6 +62,8 @@ async function skriv(tekst: string) {
     felt().dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+/** A closed panel has no field: what was written is still there when it opens. */
+const skrivTomt = async () => { await apne(); await skriv(""); await trykk(knapp("Lukk")); };
 const tast = async (el: Element, key: string, o: KeyboardEventInit = {}) => act(async () => {
   el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...o }));
 });
@@ -114,6 +116,44 @@ describe("open and close", () => {
     expect(document.activeElement).toBe(boks());
     await trykk(knapp("Lukk"));
     expect(document.activeElement).toBe(finn(".cw-panel-knapp"));
+  });
+
+  it("Esc works at once when the focus went away with a pressed button, and never reaches the site", async () => {
+    const site = vi.fn();
+    window.addEventListener("keydown", site);
+    await vis();
+    await apne();
+    await act(async () => (document.activeElement as HTMLElement).blur());
+    expect(document.activeElement).toBe(document.body);
+    await tast(document.body, "Escape");
+    expect(boks()).toBeNull();
+    expect(site).not.toHaveBeenCalled();
+    // Closed, or pressed in the site's own field: the key is the site's.
+    await tast(finn(".cw-panel-knapp")!, "Escape");
+    expect(site).toHaveBeenCalledTimes(1);
+    await apne();
+    const sitens = document.body.appendChild(document.createElement("input"));
+    await tast(sitens, "Escape");
+    expect(boks()).not.toBeNull();
+    expect(site).toHaveBeenCalledTimes(2);
+    window.removeEventListener("keydown", site);
+  });
+
+  it("an open sheet stays one when the phone turns, and an open panel when the window shrinks", async () => {
+    for (const foer of [true, false]) {
+      smal = foer;
+      await vis();
+      await apne();
+      await skriv("Halvt skrevet");
+      await act(async () => felt().focus());
+      smal = !foer;
+      await vis({ className: `ny-${foer}` });
+      expect(boks()!.hasAttribute("aria-modal")).toBe(foer);
+      expect(felt().value).toBe("Halvt skrevet");
+      expect(document.activeElement).toBe(felt());
+      await trykk(knapp("Lukk"));
+      await skrivTomt();
+    }
   });
 
   it("Esc that ends an IME composition leaves the panel open", async () => {
@@ -207,6 +247,18 @@ describe("asking", () => {
     await trykk(knapp("Prøv igjen"));
     expect(rute.kall).toHaveLength(2);
     expect(rute.siste().sporsmal).toBe("Er det ledig?");
+    expect(document.activeElement).toBe(felt());
+  });
+
+  it("on a phone «Prøv igjen» leaves the focus in the sheet, and Tab from nowhere comes back to it", async () => {
+    smal = true;
+    await vis();
+    await apne();
+    await spor("Er det ledig?");
+    await rute.siste().gi({ type: "feil", melding: "Nede" });
+    await act(async () => boks()!.focus());
+    await trykk(knapp("Prøv igjen"));
+    expect(document.activeElement).toBe(boks());
   });
 
   it("«Ny samtale» starts over, stops what runs and forgets the old one", async () => {
@@ -218,6 +270,8 @@ describe("asking", () => {
     expect(rute.siste().signal.aborted).toBe(true);
     expect(vert.textContent).toContain("Hei fra gården");
     expect(sessionStorage.getItem(NOKKEL)).not.toContain("Er det ledig?");
+    expect(document.activeElement).toBe(felt());
+    expect(finn(".cw-bar-composer [role=status]")!.textContent).toBe("");
     await spor("Badstua?");
     expect(rute.siste().historikk).toBe(0);
   });
@@ -228,6 +282,8 @@ describe("asking", () => {
     expect(felt().maxLength).toBe(2000);
     await vis({ maksTegn: 90_000 });
     expect(felt().maxLength).toBe(4000);
+    await vis({ kobling: { url: "/x", grenser: { tegnPerMelding: 500 } } });
+    expect(felt().maxLength).toBe(500);
   });
 });
 
@@ -246,6 +302,32 @@ describe("closed while an answer runs", () => {
     await apne();
     await trykk(knapp("Lukk"));
     expect(finn(".cw-panel-knapp")!.dataset.nytt).toBeUndefined();
+  });
+
+  it("one that broke off is not called ready", async () => {
+    await vis();
+    await apne();
+    await spor("Er det ledig?");
+    await rute.siste().gi({ type: "tekst", delta: "Ja, hel" });
+    await trykk(knapp("Lukk"));
+    await rute.siste().slutt();
+    expect(finn(".cw-panel-knapp")!.textContent).toBe("Spør oss, svaret stoppet før det var ferdig");
+    expect(finn(".cw-panel > [role=status]")!.textContent).toBe("Spør gården: svaret stoppet før det var ferdig");
+  });
+
+  it("the news is still there on the next page, and nothing old is read when the panel opens", async () => {
+    await vis();
+    await apne();
+    await spor("Er det ledig?");
+    await trykk(knapp("Lukk"));
+    await rute.siste().gi({ type: "tekst", delta: "Ja" });
+    await rute.siste().gi({ type: "ferdig" });
+    await nySide();
+    expect(finn(".cw-panel-knapp")!.textContent).toBe("Spør oss, svaret er klart");
+    await apne();
+    expect(finn(".cw-bar-composer [role=status]")!.textContent).toBe("");
+    await nySide();
+    expect(finn(".cw-panel-knapp")).toBeNull();
   });
 
   it("the panel taken off the page lets go of the connection", async () => {
@@ -321,6 +403,54 @@ describe("the next page in the same tab", () => {
     expect(vert.textContent).toContain("Åpen.");
   });
 
+  it("a visitor who asks nothing leaves nothing", async () => {
+    await vis();
+    await nySide();
+    await apne();
+    await nySide();
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("the Back button brings this page as it was left, with what was asked since", async () => {
+    await ettSvar();
+    const lagret = JSON.parse(sessionStorage.getItem(NOKKEL)!) as { traad: { turer: object[] } };
+    lagret.traad.turer.push({ ...lagret.traad.turer[0], id: "ny", sporsmal: "Og badstua?", tekst: "Den er åpen." });
+    sessionStorage.setItem(NOKKEL, JSON.stringify(lagret));
+    const vist = async (persisted: boolean) => act(async () => {
+      window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted }));
+    });
+    await vist(false);
+    expect(vert.textContent).not.toContain("Den er åpen.");
+    sessionStorage.setItem(NOKKEL, JSON.stringify(lagret));
+    await vist(true);
+    expect(vert.textContent).toContain("Ja, to hus.");
+    expect(vert.textContent).toContain("Den er åpen.");
+    await spor("Pris?");
+    expect(rute.siste().historikk).toBe(4);
+  });
+
+  it("another key without a new mount is another conversation, and neither is lost", async () => {
+    await vis({ lagring: "en" });
+    await apne();
+    await spor("Free?");
+    await vis({ lagring: "nb" });
+    expect(vert.textContent).not.toContain("Free?");
+    if (finn(".cw-panel-knapp")) await apne();
+    await spor("Ledig?");
+    expect(sessionStorage.getItem("cw-panel:en")).toContain("Free?");
+    expect(sessionStorage.getItem("cw-panel:en")).not.toContain("Ledig?");
+    expect(sessionStorage.getItem("cw-panel:nb")).toContain("Ledig?");
+  });
+
+  it("keeps the 20 newest questions", async () => {
+    const turer = Array.from({ length: 25 }, (_, i) => ({ id: `t${i}`, sporsmal: `nr. ${i}.`, tekst: "x", tilstand: "ferdig", statuser: [], data: [] }));
+    sessionStorage.setItem(NOKKEL, JSON.stringify({ v: 1, okt: "p-12345678", apen: false, traad: { id: "t", turer } }));
+    await vis();
+    await nySide();
+    const igjen = (JSON.parse(sessionStorage.getItem(NOKKEL)!) as { traad: { turer: { id: string }[] } }).traad.turer;
+    expect([igjen.length, igjen[0]!.id, igjen.at(-1)!.id]).toEqual([20, "t5", "t24"]);
+  });
+
   it("keeps each language or panel under its own key, and nothing with `false`", async () => {
     await vis({ lagring: "en" });
     await apne();
@@ -336,12 +466,22 @@ describe("the next page in the same tab", () => {
 
   it.each([
     ["not JSON", "{"], ["another shape", '{"v":1,"okt":"p-1","traad":{"id":"t","turer":[{"id":1}]}}'],
-    ["another version", '{"v":0,"okt":"p-1","traad":{"id":"t","turer":[]}}'], ["null", "null"],
+    ["another version", '{"v":0,"okt":"p-1","traad":{"id":"t","turer":[{"id":"a","sporsmal":"Gammelt","tekst":"x","tilstand":"ferdig","statuser":[],"data":[]}]}}'],
+    ["a state nobody knows", '{"v":1,"okt":"p-1","traad":{"id":"t","turer":[{"id":"a","sporsmal":"Gammelt","tekst":"x","tilstand":"tull","statuser":[],"data":[]}]}}'],
+    ["null", "null"],
   ])("starts empty when the tab holds %s", async (_navn, verdi) => {
     sessionStorage.setItem(NOKKEL, verdi);
     await vis();
     await apne();
     expect(vert.textContent).toContain("Hei fra gården");
+  });
+
+  it("lets nothing unknown through to what draws it", async () => {
+    const tur = { id: "a", sporsmal: "Spurt", tekst: "Svart", tilstand: "feil", feil: {}, statuser: [{}, "Søkte"], data: [null, { navn: 3 }] };
+    sessionStorage.setItem(NOKKEL, JSON.stringify({ v: 1, okt: "p-12345678", apen: true, traad: { id: "t", turer: [tur] } }));
+    await vis({ renderData: (d) => <i>{d.navn}</i> });
+    expect(finn(".cw-bar-steps")!.textContent).toBe("Søkte");
+    expect(vert.querySelector("i")).toBeNull();
   });
 
   it("works in a browser that refuses storage", async () => {
@@ -418,7 +558,7 @@ describe("what the site is told", () => {
     await rute.siste().gi({ type: "ferdig" });
     await spor("Og badstua?");
     await rute.siste().gi({ type: "feil", melding: "Nede" });
-    await spor("Hallo?");
+    await trykk(knapp("Prøv igjen"));
     await trykk(knapp("Stopp"));
     expect(onHendelse.mock.calls).toEqual([["apnet"], ["spurt"], ["svart"], ["spurt"], ["feilet"], ["spurt"]]);
   });
@@ -471,6 +611,25 @@ describe("the languages", () => {
     await spor("«s»");
     await trykk(knapp("«stopp»"));
     expect(fremmed()).toEqual([]);
+    await spor("«s»");
+    await rute.siste().gi({ type: "tekst", delta: "![](https://x.example/a.png)" });
+    expect(vert.textContent).toContain("«bilde»");
+    // Scrolled up while the answer comes: the button down to it shows.
+    const rull = finn(".cw-bar-thread")!;
+    Object.defineProperties(rull, { scrollHeight: { value: 2000 }, clientHeight: { value: 300 } });
+    await act(async () => { await new Promise((r) => setTimeout(r, 80)); }); // the jump to the new question has settled
+    await act(async () => {
+      rull.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true }));
+      rull.scrollTop = 100;
+      rull.dispatchEvent(new Event("scroll"));
+    });
+    await rute.siste().gi({ type: "tekst", delta: "\n\n«s»" });
+    expect(vert.textContent).toContain("«nyttSvar»");
+    expect(fremmed()).toEqual([]);
+    await trykk(knapp("«lukk»"));
+    await rute.siste().gi({ type: "ferdig" });
+    expect(vert.textContent).toContain("«svarKlart»");
+    expect(fremmed().filter((t) => t !== ", ")).toEqual([]);
   });
 
   it("Norwegian and English hold the same texts, none empty and none left in the other language", () => {

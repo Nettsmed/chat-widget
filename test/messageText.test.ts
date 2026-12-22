@@ -104,3 +104,24 @@ describe("MessageText images", () => {
     expect(html).not.toContain("javascript:");
   });
 });
+
+describe("MessageText links", () => {
+  it("a phone number and an e-mail address are links that stay in the tab", () => {
+    const a = render("[Ring](tel:+4799999999) [Skriv](mailto:post@example.com)", { sameOriginTarget: "_top" }).querySelectorAll("a");
+    expect([...a].map((x) => [x.getAttribute("href"), x.getAttribute("target")]))
+      .toEqual([["tel:+4799999999", null], ["mailto:post@example.com", null]]);
+  });
+
+  it("a link that is not allowed is only its text: an empty address would open the page again", () => {
+    for (const farlig of ["javascript:alert(1)", "tel:javascript:x", "vbscript:x"]) {
+      const root = render(`[Trykk](${farlig})`);
+      expect(root.querySelector("a")).toBeNull();
+      expect(root.textContent).toBe("Trykk");
+    }
+  });
+
+  it("an image is a link with the app's own word for it", () => {
+    expect(render("![Kart](https://x.no/k.png)").textContent).toBe("Bilde: Kart");
+    expect(render("![Map](https://x.no/k.png) ![](https://x.no/k.png)", { imageLabel: "Image" }).textContent).toBe("Image: Map Image");
+  });
+});

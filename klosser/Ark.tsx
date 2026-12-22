@@ -96,6 +96,8 @@ type ForslagProps = {
   felt: string;
   tittel: string;
   velg: (tekst: string) => void;
+  /** They stand in something that scrolls, so they always show. Without it they show whole or not at all. */
+  ruller?: boolean;
 };
 
 /**
@@ -119,15 +121,15 @@ function useFarPlass(rad: RefObject<HTMLDivElement | null>) {
 }
 
 /** The chips of an empty thread. A tap fills the field; nothing is sent. */
-export function Startbrikker({ forslag, felt, tittel, velg }: ForslagProps) {
+export function Startbrikker({ forslag, felt, tittel, velg, ruller = false }: ForslagProps) {
   if (forslag.length === 0 || (felt.trim() && !forslag.some((f) => tekstI(f) === felt))) return null;
-  return <Startrad forslag={forslag} tittel={tittel} velg={velg} />;
+  return <Startrad forslag={forslag} tittel={tittel} velg={velg} ruller={ruller} />;
 }
 
 /** Whole or not at all: a label without its chips, or half of them, says nothing. */
-function Startrad({ forslag, tittel, velg }: Omit<ForslagProps, "felt">) {
+function Startrad({ forslag, tittel, velg, ruller }: Omit<ForslagProps, "felt">) {
   const rad = useRef<HTMLDivElement>(null);
-  const passer = useFarPlass(rad);
+  const passer = useFarPlass(rad) || ruller;
   return (
     <div ref={rad} className="cw-bar-start" role="group" aria-label={tittel}
       data-skjult={passer ? undefined : ""} aria-hidden={passer ? undefined : "true"}>

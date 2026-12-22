@@ -1,12 +1,13 @@
 // Browser probe for the guest panel: what jsdom cannot see. Run: node demo/panel-probe.mjs, or with NETTLESER=webkit
 // for the other engine. Exits 1 when, in either look and at any of the widths,
 // - something is wider than the screen, or the page scrolls sideways,
-// - the button is under 44px, or lies over the open panel,
+// - anything to press is under 44px, or the button lies over the open panel,
 // - the field is under 16px (iOS then zooms) or not level with Send,
 // - the text of the button, the greeting or the footer has too little contrast,
 // - Esc does not close and give the focus back, or Tab leaves an open sheet,
 // - Stopp leaves the connection open, or an answer that broke off loses its text,
-// - a new page in the same tab has lost the conversation,
+// - a new page in the same tab has lost the conversation, or a visitor who asked nothing left something in the tab,
+// - Esc needs two presses after «Prøv igjen», or a suggestion on the screen is hidden from a screen reader (zoom),
 // - a phone on its side gets the panel instead of the sheet.
 import { chromium, webkit } from "playwright";
 import { createServer } from "vite";
@@ -47,6 +48,10 @@ const sidelengs = (page) => page.evaluate(() => {
   }).map((e) => e.className);
   return { side: el.scrollWidth - el.clientWidth, ut };
 });
+/** Buttons in the panel that a finger would miss. */
+const smaa = (page) => page.evaluate(() => [...document.querySelectorAll(".cw-panel button")]
+  .map((b) => [b.textContent || b.ariaLabel, b.getBoundingClientRect()])
+  .filter(([, r]) => r.width > 0 && (r.width < 43.5 || r.height < 43.5)).map(([n, r]) => [n, r.width, r.height]));
 const sporr = async (page, tekst) => {
   await page.locator(".cw-bar-field").fill(tekst);
   await page.keyboard.press("Enter");
@@ -81,6 +86,7 @@ async function enFlate(tema, sprak, bredde, hoyde, touch) {
   }
   sjekk(`${navn} empty: nothing sideways`, (await sidelengs(page)).side <= 0 && (await sidelengs(page)).ut.length === 0, await sidelengs(page));
 
+  sjekk(`${navn} empty: everything to press is 44px`, (await smaa(page)).length === 0, await smaa(page));
   // Round with Tab: a sheet keeps the focus.
   if (ark) {
     for (let i = 0; i < 9; i += 1) await page.keyboard.press("Tab");
@@ -96,6 +102,7 @@ async function enFlate(tema, sprak, bredde, hoyde, touch) {
   sjekk(`${navn} the answer grew on the screen`, sist > forst + 40, { forst, sist });
   sjekk(`${navn} answer with a table: nothing sideways`, (await sidelengs(page)).side <= 0 && (await sidelengs(page)).ut.length === 0, await sidelengs(page));
 
+  sjekk(`${navn} answer: everything to press is 44px`, (await smaa(page)).length === 0, await smaa(page));
   await page.keyboard.press("Escape");
   sjekk(`${navn} Esc closes`, await page.locator("[role=dialog]").count() === 0, "open");
   sjekk(`${navn} the button has the focus again`, await page.evaluate(() => document.activeElement.classList.contains("cw-panel-knapp")), "elsewhere");
@@ -126,8 +133,31 @@ async function stoppOgBrudd() {
   const tekst = await page.locator(".cw-bar-svar").innerText();
   sjekk("a broken answer keeps its text", tekst.startsWith("The sauna is by the water"), tekst);
   sjekk("a broken answer can be asked again", await page.locator(".cw-bar-error button").isVisible(), "no button");
+  sjekk("everything to press under a broken answer is 44px", (await smaa(page)).length === 0, await smaa(page));
   const hendelser = await page.evaluate(() => window.demoHendelser);
   sjekk("the site is told, without what was written", JSON.stringify(hendelser) === '["apnet","spurt","feilet"]', hendelser);
+  await page.locator(".cw-bar-error button").click();
+  await page.keyboard.press("Escape");
+  sjekk("one Esc closes after «Prøv igjen»", await page.locator("[role=dialog]").count() === 0, "open");
+  await page.close();
+}
+
+async function zoomOgStille() {
+  // 1280x800 at 200 % zoom. Everything that shows must also be there for a screen reader.
+  const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
+  await page.goto(adresse("sprak=nb"), { waitUntil: "networkidle" });
+  await page.evaluate(() => dispatchEvent(new Event("pagehide")));
+  const lagret = await page.evaluate(() => sessionStorage.length);
+  sjekk("a visitor who asked nothing leaves nothing", lagret === 0, lagret);
+  await page.locator(".cw-panel-knapp").click();
+  for (const f of ["Er det ledig en helg i juni?", "Hvordan fungerer badstua?", "Hvordan kommer vi dit?"]) {
+    const knapp = page.getByRole("button", { name: f });
+    sjekk(`zoom: «${f}» is there for a screen reader`, await knapp.count() === 1, "hidden");
+    if (await knapp.count() === 0) continue;
+    await knapp.scrollIntoViewIfNeeded();
+    const [b, rom] = [await knapp.boundingBox(), await boks(page, ".cw-panel-tom")];
+    sjekk(`zoom: «${f}» can be scrolled to`, b.y >= rom.top - 1 && b.y + b.height <= rom.bottom + 1, { b, rom });
+  }
   await page.close();
 }
 
@@ -138,6 +168,7 @@ try {
     }
   }
   await stoppOgBrudd();
+  await zoomOgStille();
 } finally {
   await browser.close();
   await server.close();

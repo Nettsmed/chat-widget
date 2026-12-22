@@ -34,6 +34,9 @@ function lagSend(kobling: Kobling | Send<null>, tekster: PanelTekster, oktId: ()
   return sendFraRute<null>({ ...rest, tekster, oktId, felter: () => ({ ...side(), ...felter?.() }) });
 }
 
+/** An answer that ended while the panel was closed, and how. */
+export type Nytt = "klart" | "brutt" | null;
+
 export function useGjestesamtale({ kobling, tekster, nokkel, apen, varApen }: Valg) {
   const [lager] = useState(() => lagSamtaleLager());
   const okt = useRef("");
@@ -41,31 +44,47 @@ export function useGjestesamtale({ kobling, tekster, nokkel, apen, varApen }: Va
   const send = useMemo(() => lagSend(kobling, tekster, oktId), [kobling, tekster, oktId]);
   const samtale = useLagerSamtale(lager, { send, kontekst: null, feilUtenSlutt: tekster.brutt })!;
   const { traad, strommer } = samtale;
+  const vist = samtale.samtaler?.find((s) => s.id === traad.id);
+  const lest = vist?.lest !== false;
+  const nytt: Nytt = lest ? null : vist?.status === "feil" ? "brutt" : "klart";
 
-  // Once, after the first render: the server and the browser draw the same closed panel first.
-  const start = useRef({ nokkel, brutt: tekster.brutt, varApen });
-  const lest = useRef(false);
-  useEffect(() => {
-    if (lest.current) return;
-    lest.current = true;
-    const l = start.current.nokkel === null ? null : lesLagret(start.current.nokkel, start.current.brutt);
-    if (!l) return;
+  const siste = useRef({ traad, apen, lest, nokkel, brutt: tekster.brutt, varApen });
+  siste.current = { traad, apen, lest, nokkel, brutt: tekster.brutt, varApen };
+
+  /** What this tab has kept, in place of what is here. */
+  const hentInn = useCallback((): boolean => {
+    const { nokkel: n, brutt } = siste.current;
+    const l = n === null ? null : lesLagret(n, brutt);
+    if (!l) return false;
     okt.current = l.okt;
-    if (l.traad.turer.length > 0) {
-      lager.leggInn([{ id: l.traad.id!, traad: l.traad, lest: true }]);
-      lager.velg(l.traad.id!);
-    }
-    if (l.apen) start.current.varApen();
+    lager.fjern(lager.les().valgt);
+    if (l.traad.turer.length > 0) lager.leggInn([{ id: l.traad.id!, traad: l.traad, lest: l.lest }]);
+    lager.velg(l.traad.id!);
+    return l.apen;
   }, [lager]);
 
-  // Kept when something has ended or opened, and when the page goes away in the middle of an answer.
-  const naa = useRef({ traad, apen });
-  naa.current = { traad, apen };
+  // Once, after the first render: the server and the browser draw the same closed panel first. The Back button can
+  // bring this page as it was left, and the conversation went on elsewhere since.
+  const startet = useRef(false);
+  useEffect(() => {
+    if (!startet.current) {
+      startet.current = true;
+      if (hentInn()) siste.current.varApen();
+    }
+    const tilbake = (e: PageTransitionEvent) => { if (e.persisted) hentInn(); };
+    addEventListener("pageshow", tilbake);
+    return () => removeEventListener("pageshow", tilbake);
+  }, [hentInn]);
+
+  // Kept when something has ended, been read or opened, and when the page goes away in the middle of an answer. A
+  // visitor who has asked nothing leaves nothing.
   const lagre = useCallback(() => {
-    if (nokkel !== null && lest.current) skrivLagret(nokkel, { okt: oktId(), ...naa.current });
-  }, [nokkel, oktId]);
+    const { nokkel: n, ...naa } = siste.current;
+    if (n === null || !startet.current || (naa.traad.turer.length === 0 && !okt.current)) return;
+    skrivLagret(n, { okt: oktId(), traad: naa.traad, apen: naa.apen, lest: naa.lest });
+  }, [oktId]);
   const antall = traad.turer.length;
-  useEffect(() => { if (antall > 0 || okt.current) lagre(); }, [lagre, antall, strommer, apen]);
+  useEffect(lagre, [lagre, antall, strommer, apen, lest]);
   useEffect(() => {
     addEventListener("pagehide", lagre);
     return () => removeEventListener("pagehide", lagre);
@@ -83,6 +102,5 @@ export function useGjestesamtale({ kobling, tekster, nokkel, apen, varApen }: Va
     lager.fjern(lager.les().valgt);
     okt.current = nyOkt();
   }, [lager]);
-  const nytt = samtale.samtaler?.some((s) => !s.lest) ?? false;
   return { ...samtale, nytt, forfra };
 }

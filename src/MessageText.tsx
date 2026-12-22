@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import Markdown from "react-markdown";
+import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { SmartTable } from "./SmartTable";
 import { remarkAutoLinks, type AutoLink } from "./autoLinks";
@@ -18,7 +18,13 @@ type Props = {
   autoLinks?: readonly AutoLink[];
   /** Target for root-relative links (`/x`, not `//x`). Without it the usual rule applies. */
   sameOriginTarget?: "_self" | "_top";
+  /** What an image is called, as it is shown as a link. Default «Bilde». */
+  imageLabel?: string;
 };
+
+/** react-markdown drops `tel:`, and the link then opened the page itself. */
+const urlTransform = (url: string) => (/^tel:[+\d]/i.test(url) ? url : defaultUrlTransform(url));
+const isContact = (href: string) => /^(?:tel|mailto):/i.test(href);
 
 function isRootRelative(href: string | undefined): href is string {
   return !!href && href.startsWith("/") && !href.startsWith("//");
@@ -48,6 +54,7 @@ export function MessageText({
   parentHost,
   autoLinks,
   sameOriginTarget,
+  imageLabel = "Bilde",
 }: Props) {
   const remarkPlugins = useMemo(
     () => (autoLinks?.length ? [remarkGfm, remarkAutoLinks(autoLinks)] : [remarkGfm]),
@@ -59,6 +66,7 @@ export function MessageText({
   return (
     <Markdown
       remarkPlugins={remarkPlugins}
+      urlTransform={urlTransform}
       components={{
         p: ({ children }) => (
           <p className="m-0 leading-[1.55] [&:not(:first-child)]:mt-2">{children}</p>
@@ -79,6 +87,10 @@ export function MessageText({
         ),
         li: ({ children }) => <li className="leading-[1.5]">{children}</li>,
         a: ({ children, href }) => {
+          if (!href) return <span>{children}</span>;
+          if (isContact(href)) {
+            return <a href={href} className={`underline underline-offset-2 ${linkColor} hover:opacity-80`}>{children}</a>;
+          }
           const { target, rel } =
             sameOriginTarget && isRootRelative(href)
               ? { target: sameOriginTarget, rel: "noopener" }
@@ -119,7 +131,7 @@ export function MessageText({
         // (prompt injection via tool data). Images render as a plain link the user has to click.
         img: ({ src, alt }) => {
           const href = typeof src === "string" ? src : undefined;
-          const label = alt?.trim() ? `Bilde: ${alt.trim()}` : "Bilde";
+          const label = alt?.trim() ? `${imageLabel}: ${alt.trim()}` : imageLabel;
           if (!href) return <span>{label}</span>;
           const { target, rel } = resolveLink(href, parentHost, linkTarget);
           return (

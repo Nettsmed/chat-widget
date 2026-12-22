@@ -121,7 +121,7 @@
 /* A question can be a whole sentence: the chip grows to two lines and is never cut. */
 .cw-panel-tom .cw-bar-start .cw-bar-chip {
   height: auto;
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 14px;
   font-size: 15px;
   line-height: 1.35;
@@ -155,9 +155,15 @@
   padding: 11px 0;
 }
 
+/* Everything a finger presses. */
 .cw-panel .cw-bar-icon,
 .cw-panel .cw-bar-send {
   min-width: 44px;
+  min-height: 44px;
+}
+
+.cw-panel .cw-bar-button,
+.cw-panel .cw-bar-jump {
   min-height: 44px;
 }
 
