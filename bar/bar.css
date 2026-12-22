@@ -541,8 +541,8 @@
 .cw-bar-capsule {
   flex: none;
   /* The state in a word («Jobber 0:12»), never a share of the pill. It leaves the pill its ✦ (54px + the margin). The
-     clock wraps out of the capsule's one line when it does not fit beside the word, and the word is cut by an ellipsis
-     before it can wrap itself. */
+     clock wraps out of the capsule's one line when it does not fit beside the word; the mark and the word are the
+     line's first item, so they are cut by an ellipsis and never wrap. */
   max-width: calc(100% - 60px);
   height: 42px;
   margin-right: 6px;
@@ -565,9 +565,12 @@
   flex: none;
 }
 
-.cw-bar-capsule span {
-  max-width: calc(100% - 22px);
-  line-height: 42px;
+.cw-bar-capsule .cw-bar-cap-ord {
+  min-width: 0;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
 
 .cw-bar-capsule small {

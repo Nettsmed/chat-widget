@@ -36,11 +36,13 @@ function Kapsel({ tilstand, tekster, apne }: KapselProps) {
   return (
     <button type="button" className="cw-bar-capsule" data-tilstand={jobb.tilstand} aria-haspopup="dialog"
       aria-label={kapselNavn(tilstand, tekster)} onClick={() => apne(jobb)}>
-      {jobb.tilstand === "jobber" ? <i className="cw-bar-dot" aria-hidden="true" /> : null}
-      {jobb.tilstand === "ferdig" ? <FerdigIkon /> : null}
-      {jobb.tilstand === "feil" ? <b aria-hidden="true">!</b> : null}
-      {/* The state in one word that always fits; the question stays in the accessible name and in the sheet. */}
-      <span>{flere ? kapselTittel(tilstand, tekster) : ord}</span>
+      {/* The mark and the word are one item, the first of the line: it is cut by an ellipsis before it can wrap. */}
+      <span className="cw-bar-cap-ord">
+        {jobb.tilstand === "jobber" ? <i className="cw-bar-dot" aria-hidden="true" /> : null}
+        {jobb.tilstand === "ferdig" ? <FerdigIkon /> : null}
+        {jobb.tilstand === "feil" ? <b aria-hidden="true">!</b> : null}
+        <span>{flere ? kapselTittel(tilstand, tekster) : ord}</span>
+      </span>
       {jobb.tilstand === "jobber" ? <Klokke start={jobb.start} /> : null}
     </button>
   );
