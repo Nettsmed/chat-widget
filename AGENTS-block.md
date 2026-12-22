@@ -18,6 +18,8 @@ The dashboard AI bar is `AiBar` from `@nettsmed/chat-widget/bar` (`github:Nettsm
    `snarveier={false}` and calls `fokuser()` itself.
 9. **Listen, don't poll.** Read open state from `onApenEndret` and the field's text from `onTekstEndret`. An app with
    its own bottom bar passes `pille="innebygd"` and places the bar there.
+10. **AI in a text editor is `AiInline`.** Never a second inline panel. The document changes only in `godta` and in an
+    `ekstra` action's `kjor`; return `angre` from both.
 
 Wire the contract test once (paths relative to the repo root):
 
