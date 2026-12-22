@@ -28,6 +28,13 @@ All new props are optional [TSK-22702]: an app that gives none sees the same cal
   over a keyboard keeps the field in view (checked from 90 to 190px visible). A shadow on its edge says there is more
   to scroll to. The closing arrow stands outside the scrolling box, shows the number of chips and is named
   `kontekstFaerre` («Vis færre, {n} totalt»: the default text now has `{n}`); the focus follows the toggle.
+- A held Enter no longer toggles the list through the focus moving between «+N» and the arrow; closing the list gives
+  the focus to «+N» when it shows (else the field) and never leaves it on the body. A command typed over the opened
+  list keeps the hint line in view: the box gives way, and closes when not even one row fits with the hint.
+- `KontekstTast` shows «⌘E» on a Mac and «Ctrl+E» elsewhere when the app gives no `tast` (the server renders «Ctrl+E»);
+  `useKontekstTast()` gives the same for `aria-keyshortcuts`. A slow removal no longer pulls the focus from a field
+  the user went to meanwhile. With chips, the inline bar wraps the field below them in a narrow window instead of
+  pushing Send out. The edge of a box with more chips fades softly instead of showing a line.
 - The status line keeps its `role="status"` node: only the text inside it is replaced, so screen readers announce it.
 - `erKontekstTast(event)`: the key rule for the app's rows (⌘E on a Mac, Ctrl+E elsewhere, no repeat, not in another
   text field; a checkbox, radio, range or button is no text field, and the target is read from `composedPath()`).

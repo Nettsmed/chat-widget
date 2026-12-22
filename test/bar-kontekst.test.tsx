@@ -234,6 +234,63 @@ describe("context chips: more than fit", () => {
     expect(knapp?.textContent).toContain("5");
   });
 
+  it("a held Enter follows the focus: the repeats on the arrow, and on «+N» again, do not toggle", () => {
+    medBredde(260, 100);
+    tegn({ kontekstListe: fem, onFjernKontekst: vi.fn() });
+    const holdt = () => {
+      const e = new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true });
+      act(() => { document.activeElement?.dispatchEvent(e); });
+      return e.defaultPrevented;
+    };
+    act(() => mer()?.focus());
+    act(() => mer()?.click());                        // the first press: the focus is now on the arrow
+    expect(document.activeElement).toBe(lukkKnapp());
+    expect(holdt()).toBe(true);                       // the repeat lands on the arrow
+    expect(lukkKnapp()).not.toBeNull();
+    act(() => lukkKnapp()?.click());                  // a new press closes; the focus is back on «+N»
+    expect(document.activeElement).toBe(mer());
+    expect(holdt()).toBe(true);
+    expect(lukkKnapp()).toBeNull();
+  });
+
+  it("closing never drops the focus: «+N» when it shows, else the field", () => {
+    const tre = fem.slice(0, 3);
+    // Opened the row is wide (all three fit, no «+N»); closed it is narrow (two fit, «+N» stands).
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("cw-bar-ctx-chip") ? 100 : this.classList.contains("cw-bar-ctx-more") ? 40 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("cw-bar-ctx") ? (this.hasAttribute("data-apen") ? 600 : 260) : 0;
+    });
+    // A browser leaves the focus on the body when it is given to something hidden: jsdom does not, so watch the call.
+    const tilSkjult: string[] = [];
+    const ekte = HTMLElement.prototype.focus;
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, o?: FocusOptions) {
+      if (this.closest("[hidden]")) tilSkjult.push(this.className);
+      ekte.call(this, o);
+    });
+    tegn({ kontekstListe: tre, onFjernKontekst: vi.fn() });
+    act(() => mer()?.focus());
+    act(() => mer()?.click());
+    expect(document.activeElement).toBe(lukkKnapp());
+    act(() => lukkKnapp()?.click());
+    expect(tilSkjult).toEqual([]);
+    expect(mer()).not.toBeNull();
+    expect(document.activeElement).toBe(mer());
+  });
+
+  it("closing with no «+N» to go to puts the focus in the field", () => {
+    medBredde(260, 100);
+    const { tegnPaNytt } = tegn({ kontekstListe: fem, onFjernKontekst: vi.fn() });
+    act(() => mer()?.focus());
+    act(() => mer()?.click());
+    tegnPaNytt({ kontekstListe: fem.slice(0, 2), onFjernKontekst: vi.fn() });
+    act(() => lukkKnapp()?.focus());
+    act(() => lukkKnapp()?.click());
+    expect(mer()).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
   it("the focus follows the toggle: «+N» to the arrow and back, when the button had it", () => {
     medBredde(260, 100);
     tegn({ kontekstListe: fem, onFjernKontekst: vi.fn() });
@@ -298,6 +355,27 @@ describe("context chips: focus after a removal", () => {
     expect(document.activeElement).toBe(fjernKnapp("Rad A"));
     act(() => fjernKnapp("Rad A")?.click());
     expect(document.activeElement).toBe(felt());
+  });
+
+  it("a slow removal does not pull the focus from a field the user went to meanwhile", () => {
+    let fjern: (id: string) => void = () => {};
+    function Treg({ liste }: { liste: KontekstElement[] }) {
+      const [l, settL] = useState(liste);
+      fjern = (id) => settL((x) => x.filter((k) => k.id !== id));
+      return (
+        <>
+          <input id="annet" />
+          <AiBar tolkKommando={() => ({ slag: "tom" })} send={svar} kontekst={KONTEKST} kontekstListe={l}
+            onFjernKontekst={() => {}} />
+        </>
+      );
+    }
+    act(() => rot.render(<Treg liste={[A, B, C]} />));
+    act(() => fjernKnapp("Rad B")?.click());           // the app says yes later, not now
+    const annet = vert.querySelector<HTMLInputElement>("#annet")!;
+    act(() => annet.focus());                         // the user goes on to another field
+    act(() => fjern("b"));                            // and the chip goes after all
+    expect(document.activeElement).toBe(annet);
   });
 
   it("after a touch it does not raise the keyboard: the composer takes the focus, not the field", () => {
@@ -510,7 +588,7 @@ describe("the row hint", () => {
   });
 
   it("KontekstTast draws the key text, hidden from readers, and «fjern» only for a chosen row", () => {
-    act(() => rot.render(<><KontekstTast valgt={false} /><KontekstTast valgt tast="Ctrl E" /></>));
+    act(() => rot.render(<><KontekstTast valgt={false} tast="⌘E" /><KontekstTast valgt tast="Ctrl E" /></>));
     const tegnede = [...vert.querySelectorAll(".cw-bar-rad-tast")];
     expect(tegnede.map((e) => e.textContent?.trim())).toEqual(["⌘E", "Ctrl E fjern"]);
     expect(tegnede.every((e) => e.getAttribute("aria-hidden") === "true")).toBe(true);

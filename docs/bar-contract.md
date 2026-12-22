@@ -135,8 +135,9 @@ onFjernKontekst?: (id: string) => void;
 
 ```tsx
 const rad = useKontekstRad(kontekstListe);          // from `@nettsmed/chat-widget/bar`
-<div {...rad(id)} aria-keyshortcuts={erMac() ? "Meta+E" : "Control+E"}>   {/* data-cw-rad, data-valgt, data-blink */}
-  …<KontekstTast valgt={valgt} />                   {/* «⌘E», «⌘E fjern»: on hover and focus, never on touch */}
+const tast = useKontekstTast();                     // «⌘E» on a Mac, «Ctrl+E» elsewhere; «Ctrl+E» when server-rendered
+<div {...rad(id)} aria-keyshortcuts={tast === "⌘E" ? "Meta+E" : "Control+E"}>   {/* data-cw-rad, data-valgt, … */}
+  …<KontekstTast valgt={valgt} />                   {/* the same key, on hover and focus, never on touch */}
 </div>
 ```
 

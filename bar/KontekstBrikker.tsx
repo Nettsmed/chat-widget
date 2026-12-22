@@ -2,11 +2,11 @@
 // Context chips: the app's list drawn inside the field (each with ✕), what a thread shows a question had, and the key
 // hint for the app's own rows. The list and the removal are the app's; the bar never changes either.
 import {
-  useEffect, useId, useLayoutEffect, useRef, useState,
-  type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject,
+  useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore,
+  type KeyboardEvent, type MouseEvent, type MutableRefObject, type PointerEvent, type ReactNode, type RefObject,
 } from "react";
 import { OppIkon, SmaaLukkIkon } from "./ikoner";
-import { BRIKKE_GAP, fyll, nokler, useNyeIder, velgSynlige } from "./kontekst";
+import { BRIKKE_GAP, erMac, fyll, nokler, useNyeIder, velgSynlige } from "./kontekst";
 import { STANDARD_TEKSTER, type BarTekster } from "./tekster";
 import type { KontekstElement } from "./types";
 
@@ -34,7 +34,7 @@ function merkKant(el: HTMLElement) {
  * The opened box takes the room the sheet has, in whole rows and at least one: a phone on its side over a keyboard
  * leaves little, and the field under the chips must stay on the screen. The CSS caps the rows; this only lowers it.
  */
-function begrensBoks(el: HTMLElement) {
+function begrensBoks(el: HTMLElement): boolean {
   el.style.removeProperty("max-height");
   const ark = el.closest<HTMLElement>(".cw-bar-sheet");
   if (ark && el.hasAttribute("data-apen")) {
@@ -45,12 +45,20 @@ function begrensBoks(el: HTMLElement) {
     const rader = Math.max(1, Math.floor((rom + RAD_GAP) / (rad + RAD_GAP)));
     const hoyde = rader * rad + (rader - 1) * RAD_GAP + RAMME;
     if (hoyde < el.offsetHeight) el.style.maxHeight = `${hoyde}px`;
+    merkKant(el);
+    // The hint says what Enter will do: it goes before chip rows. One row and the field and still no room for it.
+    const hint = ark.querySelector<HTMLElement>(".cw-bar-hint:not([hidden])");
+    return hint !== null && rom < rad;
   }
   merkKant(el);
+  return false;
 }
 
 /** Whether `rad` is wider than the row it stands in, so some chips must fold. Measured with every chip shown. */
-function usePlass(rad: RefObject<HTMLUListElement | null>, noekkel: string, antall: number, apen: boolean) {
+function usePlass(
+  rad: RefObject<HTMLUListElement | null>, noekkel: string, antall: number, apen: boolean,
+  maalt: MutableRefObject<number>, lukk: () => void,
+) {
   const [synlige, settSynlige] = useState(Number.POSITIVE_INFINITY);
   const [bredde, settBredde] = useState(0);
   useLayoutEffect(() => {
@@ -61,17 +69,27 @@ function usePlass(rad: RefObject<HTMLUListElement | null>, noekkel: string, anta
     const pluss = el.querySelector<HTMLElement>(".cw-bar-ctx-more")?.offsetWidth ?? 0;
     const ledig = el.clientWidth;
     el.removeAttribute("data-maal");
-    begrensBoks(el);
-    settSynlige(velgSynlige(bredder, ledig, pluss, BRIKKE_GAP));
+    const trangt = begrensBoks(el);
+    maalt.current = velgSynlige(bredder, ledig, pluss, BRIKKE_GAP);
+    settSynlige(maalt.current);
+    if (trangt) lukk();
   }, [rad, noekkel, apen, bredde]);
   useEffect(() => {
     const komponist = rad.current?.closest(".cw-bar-composer");
     if (!komponist || typeof ResizeObserver === "undefined") return;
+    // The foot grows when the hint line comes (a command typed): the room of the opened box changes with it.
+    const fot = komponist.closest<HTMLElement>(".cw-bar-sheet-foot");
     let sist = komponist.clientWidth;
+    let sistFot = fot?.offsetHeight ?? 0;
     const ro = new ResizeObserver(() => {
-      if (komponist.clientWidth !== sist) { sist = komponist.clientWidth; settBredde(sist); }
+      const hoyde = fot?.offsetHeight ?? 0;
+      if (komponist.clientWidth === sist && hoyde === sistFot) return;
+      sist = komponist.clientWidth;
+      sistFot = hoyde;
+      settBredde((b) => b + 1);
     });
     ro.observe(komponist);
+    if (fot) ro.observe(fot);
     // The sheet's layout (a phone on its side, a keyboard) changes the room of the chips without changing the
     // composer's width: measure again when it says so.
     // Its height (the keyboard) is in its style, which also moves with a scroll: only a changed height counts.
@@ -122,6 +140,9 @@ function useFjerning({ liste, onFjern, fokus, rad, keys, noekkel }: Kobling) {
     if (Date.now() - v.tid > 2000) { ventende.current = null; return; }
     if (keys.includes(v.fjernet)) return;
     ventende.current = null;
+    // The removed ✕ had the focus, so it is on the body now. Anywhere else the user has gone on: leave it.
+    const na = (rad.current?.getRootNode() as Document | ShadowRoot | undefined)?.activeElement;
+    if (na && na !== document.body && !na.classList.contains("cw-bar-composer")) return;
     const brikker = [...(rad.current?.querySelectorAll<HTMLElement>(":scope > .cw-bar-ctx-chip:not([hidden])") ?? [])];
     for (const k of v.nokler) {
       const x = brikker.find((b) => b.dataset.nokkel === k)?.querySelector<HTMLElement>(".cw-bar-ctx-x");
@@ -203,7 +224,8 @@ function Sammenfold({ radId, antall, tekster, fokus, bytt }: {
 }) {
   return (
     <button type="button" className="cw-bar-ctx-close" aria-expanded="true" aria-controls={radId}
-      aria-label={fyll(tekster.kontekstFaerre, { n: antall })} onMouseDown={behold(fokus)} onClick={bytt}>
+      aria-label={fyll(tekster.kontekstFaerre, { n: antall })} onMouseDown={behold(fokus)} onClick={bytt}
+      onKeyDown={ikkeGjenta}>
       <OppIkon />
       <span>{antall}</span>
     </button>
@@ -219,20 +241,28 @@ export function KontekstBrikker(p: BrikkeProps) {
   const noekkel = liste.map((k, i) => `${keys[i]}\u0002${k.label}`).join("\u0001");
   const ny = useNyeIder(keys);
   const antall = liste.length;
-  const synlige = usePlass(rad, noekkel, antall, apen);
+  const maalt = useRef(Number.POSITIVE_INFINITY);
+  const synlige = usePlass(rad, noekkel, antall, apen, maalt, () => settApen(false));
   const fjerning = useFjerning({ liste, onFjern: p.onFjern, fokus, rad, keys, noekkel });
   useEffect(() => { if (apen && antall < 2) settApen(false); }, [apen, antall, settApen]);
-  // The focus follows the toggle when the toggle had it: the button that was pressed goes away with the state.
-  const flytt = useRef(false);
+  // The focus follows the toggle when the toggle had it: the button that was pressed goes away with the state. Closing
+  // waits for the new measure: «+N» is hidden until it says some chips fold; none fold, the focus goes to the field.
+  const flytt = useRef<"" | "tast" | "peker">("");
   useLayoutEffect(() => {
     if (!flytt.current) return;
-    flytt.current = false;
     const mal = rad.current?.parentElement?.querySelector<HTMLElement>(apen ? ".cw-bar-ctx-close" : ".cw-bar-ctx-more");
-    mal?.focus({ preventScroll: true });
-  }, [apen]);
+    if (apen || (mal && !mal.closest("[hidden]"))) {
+      flytt.current = "";
+      mal?.focus({ preventScroll: true });
+    } else if (antall - maalt.current <= 0) {
+      const peker = flytt.current === "peker";
+      flytt.current = "";
+      if (peker) fokus.komponist(); else fokus.felt();
+    }
+  }, [apen, synlige, antall]);
   const bytt = (e: MouseEvent<HTMLButtonElement>) => {
     const rot = e.currentTarget.getRootNode() as Document | ShadowRoot;
-    flytt.current = rot.activeElement === e.currentTarget;
+    flytt.current = rot.activeElement !== e.currentTarget ? "" : e.detail === 0 ? "tast" : "peker";
     settApen(!apen);
   };
   if (antall === 0) return chip ? <span className="cw-bar-chip-slot">{chip}</span> : null;
@@ -272,17 +302,28 @@ export function SendteBrikker({ liste, tekster }: { liste: readonly KontekstElem
   );
 }
 
+const ingenAbonnement = () => () => {};
+
+/**
+ * «⌘E» on a Mac, «Ctrl+E» elsewhere (the key `erKontekstTast` takes). The server renders «Ctrl+E»; the client reads the
+ * platform when it hydrates, so React finds no mismatch.
+ */
+export function useKontekstTast() {
+  return useSyncExternalStore(ingenAbonnement, () => (erMac() ? "⌘E" : "Ctrl+E"), () => "Ctrl+E");
+}
+
 /**
  * The key hint for the app's own row, shown by bar.css while the row (marked with `useKontekstRad`) is hovered or has
  * the focus, never on a touch screen. `valgt` adds «fjern». The app binds the key; `tast` is only the text.
  */
-export function KontekstTast({ valgt, tast = "⌘E", tekster }: {
+export function KontekstTast({ valgt, tast, tekster }: {
   valgt: boolean; tast?: string; tekster?: Partial<BarTekster>;
 }) {
   const t = { ...STANDARD_TEKSTER, ...tekster };
+  const plattform = useKontekstTast();
   return (
     <span className="cw-bar-rad-tast" aria-hidden="true">
-      <kbd className="cw-bar-key">{tast}</kbd>
+      <kbd className="cw-bar-key">{tast ?? plattform}</kbd>
       {valgt ? <span className="cw-bar-rad-tast-fjern"> {t.kontekstTastFjern}</span> : null}
     </span>
   );

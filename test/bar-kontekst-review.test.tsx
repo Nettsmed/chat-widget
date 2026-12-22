@@ -5,7 +5,10 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { readFileSync } from "node:fs";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { AiBar, erKontekstTast, STANDARD_TEKSTER, type KontekstElement, type Send, type TolkKommando } from "../bar";
+import { renderToString } from "react-dom/server";
+import {
+  AiBar, KontekstTast, erKontekstTast, STANDARD_TEKSTER, type KontekstElement, type Send, type TolkKommando,
+} from "../bar";
 import { barKontrakt } from "../bar/kontrakt-test";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -188,6 +191,32 @@ describe("erKontekstTast: the key for the app's own rows", () => {
     const eget = document.createElement("textarea");
     eget.className = "cw-bar-field";
     expect(erKontekstTast(e({ metaKey: true, target: eget }), true)).toBe(true);
+  });
+});
+
+describe("KontekstTast: the key shown follows the platform", () => {
+  const plattform = (p: string) => vi.spyOn(Navigator.prototype, "platform", "get").mockReturnValue(p);
+  const tekst = () => {
+    const div = document.createElement("div");
+    act(() => createRoot(div).render(<KontekstTast valgt={false} />));
+    return div.querySelector("kbd")?.textContent;
+  };
+
+  it("says Ctrl+E on Windows and ⌘E on a Mac when the app gives no key", () => {
+    plattform("Win32");
+    expect(tekst()).toBe("Ctrl+E");
+    plattform("MacIntel");
+    expect(tekst()).toBe("⌘E");
+  });
+
+  it("renders the same on the server whatever the platform, so hydration finds no mismatch", () => {
+    plattform("MacIntel");
+    expect(renderToString(<KontekstTast valgt={false} />)).toContain("Ctrl+E");
+  });
+
+  it("a key the app gives wins", () => {
+    plattform("MacIntel");
+    expect(renderToString(<KontekstTast valgt={false} tast="F2" />)).toContain("F2");
   });
 });
 

@@ -293,17 +293,28 @@
   scroll-snap-align: start;
 }
 
-/* More chips above or below what the box shows: an edge in the ink, as a scroll bar would be on a desktop. */
-.cw-bar-ctx[data-mer-under] {
-  box-shadow: inset 0 -7px 6px -6px var(--ink-muted);
+/*
+ * More chips above or below what the box shows: they fade out at that edge. A zero-height item sticks to the edge of
+ * the scrolling box and its blurred shadow, in the surface colour, lies over the chips (the contract has no gradient).
+ */
+.cw-bar-ctx[data-mer-under]::after,
+.cw-bar-ctx[data-mer-over]::before {
+  content: "";
+  position: sticky;
+  flex: 0 0 100%;
+  height: 0;
+  pointer-events: none;
+  box-shadow: 0 0 8px 8px var(--surface);
 }
 
-.cw-bar-ctx[data-mer-over] {
-  box-shadow: inset 0 7px 6px -6px var(--ink-muted);
+.cw-bar-ctx[data-mer-under]::after {
+  bottom: 0;
+  margin-top: -6px;
 }
 
-.cw-bar-ctx[data-mer-over][data-mer-under] {
-  box-shadow: inset 0 7px 6px -6px var(--ink-muted), inset 0 -7px 6px -6px var(--ink-muted);
+.cw-bar-ctx[data-mer-over]::before {
+  top: 0;
+  margin-bottom: -6px;
 }
 
 @keyframes cw-bar-ny {
@@ -415,6 +426,11 @@
 /* Chips never squeeze the field to nothing. Only when there are chips: a bar without them is as it was. */
 .cw-bar-composer:has(.cw-bar-ctx) .cw-bar-field-slot {
   min-width: 9rem;
+}
+
+/* In a narrow bar the chips and the field cannot share a row without pushing Send out: the field wraps below. */
+.cw-bar-composer:has(.cw-bar-ctx) {
+  flex-wrap: wrap;
 }
 
 .cw-bar-field {

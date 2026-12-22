@@ -137,6 +137,59 @@ async function lavTrinn() {
   }
 }
 
+/** A command typed over the opened list: the hint line says what Enter does, so it stays in view or the list closes. */
+async function skrevetTrinn() {
+  for (const [w, h] of [[844, 390], [740, 360]]) {
+    for (let vh = 90; vh <= 190; vh += 10) {
+      const side = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+      await side.addInitScript(FALSK_TASTATUR);
+      await apne(side, `?chips=8${w === 844 ? "&mobil=960" : ""}`);
+      await side.locator(".cw-bar-field").focus();
+      await side.evaluate((x) => window.tastatur(x), h - vh);
+      await side.waitForTimeout(250);
+      const mer = side.locator(".cw-bar-ctx-more:visible");
+      if (await mer.count()) { await mer.dispatchEvent("click"); await side.waitForTimeout(200); }
+      await side.keyboard.type("w fre");
+      await side.waitForTimeout(300);
+      const r = await side.evaluate(() => {
+        const hint = document.querySelector(".cw-bar-hint:not([hidden])");
+        const apen = !!document.querySelector(".cw-bar-ctx[data-apen]");
+        const ark = document.querySelector(".cw-bar-sheet").getBoundingClientRect();
+        const ht = hint?.getBoundingClientRect();
+        const felt = document.querySelector(".cw-bar-field-slot").getBoundingClientRect();
+        return { apen, // On screen; at 90px the bar without any chips puts the hint 4px above the sheet edge too (the base).
+          hintSynlig: !!ht && ht.top >= -0.5 && ht.bottom <= ark.bottom + 0.5,
+          feltSynlig: felt.bottom <= (window.visualViewport?.height ?? innerHeight) + 0.5 && felt.top >= 0 };
+      });
+      sjekk(`${w}x${h} keyboard, ${vh}px visible, list opened, command typed`,
+        r.hintSynlig && r.feltSynlig, JSON.stringify(r));
+      await bilde(side, `${w}x${h}-vis${vh}-skrevet`);
+      await side.close();
+    }
+  }
+}
+
+/** A narrow window with the bar inline (no sheet): Send stays inside the composer, nothing scrolls sideways. */
+async function smalInline() {
+  for (const w of [320, 360, 400, 480]) {
+    for (const n of [1, 3, 8]) {
+      const side = await browser.newPage({ viewport: { width: w, height: 700 } });
+      await apne(side, `?chips=${n}&mobil=1`);
+      const r = await side.evaluate(() => {
+        const c = document.querySelector(".cw-bar-composer").getBoundingClientRect();
+        const s = document.querySelector(".cw-bar-send").getBoundingClientRect();
+        const f = document.querySelector(".cw-bar-field-slot").getBoundingClientRect();
+        return { sendInne: s.left >= c.left - 0.5 && s.right <= c.right + 0.5, felt: Math.round(f.width),
+          sideveis: document.documentElement.scrollWidth <= innerWidth };
+      });
+      sjekk(`${w}px inline, ${n} chips: Send inside the composer`, r.sendInne && r.sideveis && r.felt >= 144,
+        JSON.stringify(r));
+      await bilde(side, `${w}-inline-${n}`);
+      await side.close();
+    }
+  }
+}
+
 /** The sheet with a keyboard up (a grey box is not needed: the visual viewport is what the sheet follows). */
 async function tastaturTilstander(side, tag, kb) {
   for (const antall of [1, 3, 8]) {
@@ -190,6 +243,8 @@ for (const [width, height, touch] of STORRELSER) {
   await side.close();
 }
 await lavTrinn();
+await skrevetTrinn();
+await smalInline();
 await browser.close();
 await server.close();
 process.exit(feil ? 1 : 0);
