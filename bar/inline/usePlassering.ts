@@ -103,21 +103,34 @@ export function visFeltet(felt: Element) {
 /**
  * Over the marked text; under it on mobile and when there is no room above. On mobile it leaves room for the phone's
  * own menu (Copy, Paste), which lies on top of the page: iOS puts it over or under the text, up to 62 px away.
+ * `bunnOpptatt`: px at the window's foot that the app's own bar covers; the pill stays above them when it can. It never
+ * moves onto the marked text, or onto the phone's menu, to get clear of the bar: with no room for all three, the pill
+ * stands where it would without the bar, on the bar.
  */
-export const plasserPille = (mobil: boolean): Plasser => (el, rekt, rot) => {
+export const plasserPille = (mobil: boolean, bunnOpptatt = 0): Plasser => (el, rekt, rot) => {
   const hoyde = el.offsetHeight;
   const luft = mobil ? MENY + 6 : 6;
   const over = rekt.top - hoyde - luft;
   const under = rekt.bottom + luft;
-  let topp = mobil || over < KANT ? under : over;
   const del = synligDel();
   const overst = del.topp + KANT;
-  const nederst = del.bunn - KANT - hoyde;
-  if (topp > nederst) {
-    // With no room for the gap on either side: the bottom, unless that is on the text or a menu right under it.
-    const underTeksten = mobil && over < overst && nederst >= rekt.bottom + MENY;
-    topp = underTeksten ? nederst : Math.max(overst, Math.min(over, nederst));
-  }
+  const sted = (bunn: number) => {
+    const nederst = del.bunn - bunn - KANT - hoyde;
+    let topp = mobil || over < KANT ? under : over;
+    if (topp > nederst) {
+      // With no room for the gap on either side: the bottom, unless that is on the text or a menu right under it.
+      const underTeksten = mobil && over < overst && nederst >= rekt.bottom + MENY;
+      topp = underTeksten ? nederst : Math.max(overst, Math.min(over, nederst));
+    }
+    return topp;
+  };
+  const dekker = (topp: number) => {
+    const fra = rekt.top - (mobil ? MENY : 0);
+    const til = rekt.bottom + (mobil ? MENY : 0);
+    return topp + hoyde > fra && topp < til && (mobil || topp + hoyde > rekt.top);
+  };
+  const medBar = bunnOpptatt > 0 ? sted(bunnOpptatt) : sted(0);
+  const topp = bunnOpptatt > 0 && dekker(medBar) ? sted(0) : medBar;
   el.style.left = `${venstre(rekt, rot, el.offsetWidth)}px`;
   el.style.top = `${topp - rot.top}px`;
 };

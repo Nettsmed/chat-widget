@@ -36,6 +36,11 @@ export type AiInlineProps<M> = {
   renTekst?: (tekst: string) => string;
   /** False: no free instruction field. Default true. */
   friInstruks?: boolean;
+  /**
+   * px at the foot of the window that the app's own bar covers, measured by the app. The pill stays above them when it
+   * can, and never moves onto the marked text or the phone's menu for it. Default 0: no change.
+   */
+  bunnOpptatt?: number;
   /** False: no pill, for an app that opens the card from its own toolbar with `ref.apne()`. Default true. */
   visPille?: boolean;
   /** False: the card binds no `document` key (⌘J/Ctrl+J), and the pill shows none. Default true. */
@@ -353,7 +358,7 @@ export function AiInline<M>(p: AiInlineProps<M>) {
   const visPille = useRo(markert && !okt && p.visPille !== false ? markert.tekst : null);
   usePlassering(rotRef, kortRef, okt?.markering.anker ?? null, plasserKort, `${okt?.nr}`);
   // A new `markering` places the pill again: the same words can be marked another place.
-  usePlassering(rotRef, pilleRef, visPille && markert ? markert.anker : null, plasserPille(mobil || erTouch()), markert);
+  usePlassering(rotRef, pilleRef, visPille && markert ? markert.anker : null, plasserPille(mobil || erTouch(), p.bunnOpptatt), markert);
   useFokus(okt, mobil, kortRef, feltRef);
   useTrykkUtenfor(okt?.fase === "liste", rotRef, () => {
     trykketUtenfor.current = true;

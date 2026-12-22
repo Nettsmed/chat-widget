@@ -193,6 +193,10 @@ Rules for the app:
   `document` key. With several cards on a page, give each its own container: the key goes to
   the card whose parent element is the innermost around the focus.
   `visPille={false}` leaves out the pill, for an app that calls `ref.apne()` from its toolbar.
+- An app with its own bar at the foot of the window passes `bunnOpptatt`: the px of the window's foot that the bar
+  covers, measured by the app. The pill then stays above them, over the text with the phone's menu room when under it
+  would land on the bar. It never moves onto the marked text or the phone's Copy and Paste menu to get clear of the bar:
+  with no room for all three, it stands where it would without the bar, on the bar. Default 0: nothing changes.
 
 What the user gets: Enter accepts (or closes an explanation), a held Enter does not; Esc stops, then closes; Prøv
 igjen sends the same again. The undo line stands for 8 seconds. The card's own keys (Esc, Enter,

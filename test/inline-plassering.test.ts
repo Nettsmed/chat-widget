@@ -6,10 +6,10 @@ import { plasserPille, synligDel, visFeltet, visKortet } from "../bar/inline/use
 
 const HOYDE = 44;
 
-function topp(rekt: { top: number; bottom: number }, mobil = true) {
+function topp(rekt: { top: number; bottom: number }, mobil = true, bunnOpptatt?: number) {
   const el = document.createElement("button");
   Object.defineProperty(el, "offsetHeight", { value: HOYDE });
-  plasserPille(mobil)(el, { left: 20, ...rekt }, new DOMRect(0, 0, 360, 0));
+  plasserPille(mobil, bunnOpptatt)(el, { left: 20, ...rekt }, new DOMRect(0, 0, 360, 0));
   return Number.parseFloat(el.style.top);
 }
 
@@ -54,6 +54,46 @@ describe("plasserPille on a phone", () => {
   it("a mouse has no such menu: right over the text", () => {
     vi.stubGlobal("innerHeight", 800);
     expect(topp({ top: 300, bottom: 320 }, false)).toBe(300 - HOYDE - 6);
+  });
+});
+
+describe("plasserPille with an app bar at the foot (bunnOpptatt)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const BAR = 80;
+
+  it("stays clear of the bar: over the text, with the menu's room, when under it would land on the bar", () => {
+    vi.stubGlobal("innerHeight", 390);
+    const y = topp({ top: 150, bottom: 230 }, true, BAR);
+    expect(y + HOYDE).toBeLessThanOrEqual(150 - 62);
+    expect(topp({ top: 150, bottom: 230 }, true, 0)).toBeGreaterThan(390 - BAR - HOYDE); // without it: on the bar
+  });
+
+  it("stands under the text as before when that is already above the bar", () => {
+    vi.stubGlobal("innerHeight", 714);
+    expect(topp({ top: 226, bottom: 246 }, true, BAR)).toBe(topp({ top: 226, bottom: 246 }, true, 0));
+  });
+
+  it("lets a mouse's pill keep its place over the text, and stands above the bar when that is where the text is", () => {
+    vi.stubGlobal("innerHeight", 800);
+    expect(topp({ top: 300, bottom: 320 }, false, BAR)).toBe(300 - HOYDE - 6);
+    expect(topp({ top: 740, bottom: 760 }, false, BAR) + HOYDE).toBeLessThanOrEqual(800 - BAR);
+  });
+
+  it("with no room clear of the bar, the text and the phone's menu at once, it stays on the bar, never on the text or the menu", () => {
+    vi.stubGlobal("innerHeight", 390);
+    const rekt = { top: 60, bottom: 260 };
+    const y = topp(rekt, true, BAR);
+    expect(y).toBe(topp(rekt, true, 0));
+    expect(y).toBeGreaterThanOrEqual(rekt.bottom + 62);
+  });
+
+  it("an omitted or zero bunnOpptatt leaves every placement as it was", () => {
+    vi.stubGlobal("innerHeight", 714);
+    vi.stubGlobal("visualViewport", { height: 404, scale: 1 });
+    for (const rekt of [{ top: 330, bottom: 350 }, { top: 10, bottom: 700 }, { top: 80, bottom: 290 }, { top: 656, bottom: 676 }]) {
+      expect(topp(rekt, true, 0)).toBe(topp(rekt, true));
+      expect(topp(rekt, false, 0)).toBe(topp(rekt, false));
+    }
   });
 });
 
