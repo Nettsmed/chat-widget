@@ -176,6 +176,35 @@ Brand colors are `--cw-*` CSS variables set from `config.colors` on the widget
 root. Class strings are identical across tenants, so Tailwind scans the package
 once. Never use per-brand arbitrary hex classes in the package.
 
+## Caps on use and cost (v0.25.0)
+
+All optional; without them the handler behaves as before. A public chat on a customer's own key should set every one.
+
+```ts
+export const POST = createChatHandler({
+  // …
+  rateLimit: { limit: 10, window: "60 s" },   // requests per IP address
+  stepCount: 3,                                // model calls per question
+  maxOutputTokens: 800,                        // per model call: a question writes at most stepCount × this
+  visitorCap: { tenantKey: "acme", sessionTokens: 60_000, ipTokens: 300_000 }, // 24 h from the first use
+  spendCap: { tenantKey: "acme", dailyTokens: 1_000_000, monthlyTokens: 15_000_000 }, // the whole site, UTC
+});
+```
+
+- The numbers are a starting point, not a rule. Input counts too: the system prompt is sent with every call.
+- **`ipTokens` is the guard, and required.** The session id comes from the browser and can be new for every request, so
+  `sessionTokens` only evens out honest use. Guests on the same wifi share an address: set `ipTokens` several times
+  higher.
+- A visitor who meets a cap gets `errorMessage`, and the model is not called. The check runs before the answer and the
+  count after it, so requests at the same time can pass a cap by a few turns.
+- A model that thinks before it writes spends from `maxOutputTokens` too. An answer cut before it had any text is
+  replaced by `errorMessage`; one cut later is shown as far as it came.
+- **Shared between server instances only with Upstash** (`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`). Without
+  it each instance counts for itself. A Redis that does not answer closes the caps: no answers, no cost.
+- A visitor who closes the chat halfway is counted: the handler reads the model's answer to the end in the background.
+  Call `setBackgroundRunner(after)` (Next) or `setBackgroundRunner(waitUntil)` so the platform lets it.
+- Set a hard limit with the model provider as well. It is the only cap that does not depend on this code.
+
 ## Use from raw serverless (non-Next)
 
 `./server` has no React/Next dependency. In a plain Vercel Node/Edge function:

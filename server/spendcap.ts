@@ -1,40 +1,35 @@
-import { Redis } from "@upstash/redis";
-import { runBackground } from "./scheduler";
+import { alleUnder, nullstillTellere, tell, type Teller } from "./teller";
 
 export type SpendCapOptions = {
   /** Stable per-tenant identifier (e.g. "nora", "solveig", "tilbud"). */
   tenantKey: string;
-  /** Daily token budget for this tenant. */
+  /** Daily token budget for this tenant. The day is UTC. */
   dailyTokens: number;
+  /** Token budget for the calendar month (UTC), beside the daily one. Unset: no monthly cap. */
+  monthlyTokens?: number | undefined;
   /** Injectable clock (ms). Defaults to Date.now(). */
   now?: number;
 };
 
-let redis: Redis | null | undefined;
-function getRedis(): Redis | null {
-  if (redis !== undefined) return redis;
-  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
-  redis = url && token ? new Redis({ url, token }) : null;
-  return redis;
+const DAG = 60 * 60 * 24;
+
+function tellere(o: SpendCapOptions): Teller[] {
+  const ymd = new Date(o.now ?? Date.now()).toISOString().slice(0, 10);
+  const nokkel = (del: string) => `spend:${o.tenantKey}:${del}`;
+  return [
+    { key: nokkel(ymd), tokens: o.dailyTokens, ttlSeconds: 60 * 60 * 26, levetid: "forny" }, // ~26h: cleans itself
+    ...(o.monthlyTokens === undefined ? [] : [
+      { key: nokkel(ymd.slice(0, 7)), tokens: o.monthlyTokens, ttlSeconds: DAG * 32, levetid: "forny" } as const,
+    ]),
+  ];
 }
 
-function dayKey(o: SpendCapOptions): string {
-  const d = new Date(o.now ?? Date.now());
-  const ymd = d.toISOString().slice(0, 10);
-  return `spend:${o.tenantKey}:${ymd}`;
-}
-
-// In-memory floor (per serverless instance). Distributed accuracy needs Upstash.
-const mem = new Map<string, number>();
 export function __resetMemoryForTest(): void {
-  mem.clear();
+  nullstillTellere();
 }
-
-let _warnedNoRedis = false;
 
 /**
- * True if the tenant is under its daily token budget. Fails closed on error.
+ * True if the tenant is under its daily, and when set its monthly, token budget. Fails closed on error.
  *
  * **Cross-instance enforcement requires Upstash/Redis.**
  * Set `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (or
@@ -43,39 +38,10 @@ let _warnedNoRedis = false;
  * full `dailyTokens` limit independently, so the effective cap is N×dailyTokens.
  */
 export async function checkSpendCap(o: SpendCapOptions): Promise<boolean> {
-  const key = dayKey(o);
-  const r = getRedis();
-  if (r) {
-    try {
-      const used = (await r.get<number>(key)) ?? 0;
-      return used < o.dailyTokens;
-    } catch (err) {
-      console.error("[spendcap] check failed (failing closed):", err);
-      return false;
-    }
-  }
-  if (!_warnedNoRedis) {
-    _warnedNoRedis = true;
-    console.warn(
-      "[spendcap] no Upstash/Redis configured — cap is per-instance best-effort only, not globally enforced",
-    );
-  }
-  return (mem.get(key) ?? 0) < o.dailyTokens;
+  return alleUnder(tellere(o), o.now);
 }
 
-/** Increment the tenant's daily token counter. Background, never throws. */
+/** Add to the tenant's token counters. Background, never throws. */
 export function recordUsage(o: SpendCapOptions, tokens: number): void {
-  if (!tokens || tokens <= 0) return;
-  const key = dayKey(o);
-  const r = getRedis();
-  if (r) {
-    runBackground(
-      (async () => {
-        await r.incrby(key, tokens);
-        await r.expire(key, 60 * 60 * 26); // ~26h TTL so the day's key self-cleans
-      })(),
-    );
-    return;
-  }
-  mem.set(key, (mem.get(key) ?? 0) + tokens);
+  tell(tellere(o), tokens, o.now);
 }

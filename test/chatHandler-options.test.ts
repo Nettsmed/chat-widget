@@ -62,6 +62,7 @@ function lastStreamArgs() {
 beforeEach(() => {
   streamText.mockReset();
   streamText.mockImplementation(() => ({
+    consumeStream: async () => {},
     toUIMessageStreamResponse: (opts?: { headers?: Record<string, string> }) =>
       new Response("ok", { status: 200, headers: opts?.headers }),
   }));
@@ -290,5 +291,18 @@ describe("v0.10 model options", () => {
     expect(args.messages[0]?.providerOptions).toStrictEqual({
       anthropic: { cacheControl: { type: "ephemeral" } },
     });
+  });
+});
+
+describe("maxOutputTokens", () => {
+  it("goes to streamText, and is absent when unset", async () => {
+    streamText.mockImplementation(() => ({
+      consumeStream: async () => {}, toUIMessageStream: () => new ReadableStream({ start: (k) => k.close() }),
+      toUIMessageStreamResponse: () => new Response("ok"),
+    }));
+    await createChatHandler({ ...v07Config, maxOutputTokens: 700 })(req({ messages: [userMsg] }));
+    expect(lastStreamArgs()).toMatchObject({ maxOutputTokens: 700 });
+    await createChatHandler(v07Config)(req({ messages: [userMsg] }));
+    expect(lastStreamArgs()).not.toHaveProperty("maxOutputTokens");
   });
 });

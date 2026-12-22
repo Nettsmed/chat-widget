@@ -1,6 +1,7 @@
 import type { streamText, ToolSet, UIMessage } from "ai";
 import type { AccessContext } from "./access-context";
 import type { SpendCapOptions } from "./spendcap";
+import type { VisitorCapOptions } from "./visitorcap";
 
 export type ChatProvider = "anthropic" | "openai";
 
@@ -161,6 +162,14 @@ export type ChatHandlerConfig = {
    *  the errorMessage instead of calling the model (protects against runaway
    *  cost / abuse). Omit to disable. */
   spendCap?: Omit<SpendCapOptions, "now">;
+  /** Token caps for one visitor: per chat session and per IP address. When either is used up the visitor gets
+   *  `errorMessage` and the model is not called. The session id comes from the browser, so set `ipTokens` too:
+   *  a new or empty id does not get past it. Omit to disable. */
+  visitorCap?: Omit<VisitorCapOptions, "now">;
+  /** The most tokens the model may write in one step, so one question can use up to `stepCount` times this. A model
+   *  that thinks before it writes spends from the same number; an answer cut before it had any text is replaced by
+   *  `errorMessage`. Omit for the provider's own limit. */
+  maxOutputTokens?: number;
   /** Called on a stream/response error so the app can report it (e.g. Sentry).
    *  The package stays Sentry-agnostic; the app wires the reporter. */
   onStreamError?: (err: unknown) => void;
