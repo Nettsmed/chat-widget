@@ -976,6 +976,23 @@ describe("AiInline: on a phone", () => {
     vertsel.remove();
   });
 
+  it("a button in a web component with an open root is no field", async () => {
+    let gi: (h: BarHendelse) => void = () => {};
+    oppsett(async function* () {
+      yield await new Promise<BarHendelse>((ok) => { gi = ok; });
+      yield { type: "ferdig" as const };
+    });
+    await trykk("Spør AI");
+    await trykk("Skriv bedre");
+    const vertsel = document.body.appendChild(document.createElement("my-button"));
+    vertsel.attachShadow({ mode: "open" }).appendChild(document.createElement("button")).focus();
+    expect(document.activeElement).toBe(vertsel);
+    rull.mockClear();
+    await act(async () => { gi({ type: "tekst", delta: NY }); await vi.advanceTimersByTimeAsync(0); });
+    expect(rull.mock.contexts).toContain(kort());
+    vertsel.remove();
+  });
+
   it("turning the phone is not the keyboard coming up", async () => {
     Object.assign(vv, { width: 402 });
     await paaTelefon();

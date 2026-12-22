@@ -70,9 +70,11 @@ function useRo(nokkel: string | null): boolean {
 
 /** The user writes in another field, so the page is theirs to place. A focused button or dialog is no such field. */
 function skriverAnnetSted(kort: HTMLElement | null): boolean {
-  const naa = document.activeElement;
+  let naa = document.activeElement;
+  while (naa?.shadowRoot?.activeElement) naa = naa.shadowRoot.activeElement;
   if (!naa || kort?.contains(naa)) return false;
-  return naa.matches(SKRIVEFELT) || naa.localName.includes("-"); // a web component hides which field has the focus
+  // A closed web component hides what in it has the focus: taken for a field.
+  return naa.matches(SKRIVEFELT) || (naa.localName.includes("-") && !naa.shadowRoot);
 }
 
 /** Focus and view per phase. The focus is taken when the user opens or starts, and never from another field later. */
