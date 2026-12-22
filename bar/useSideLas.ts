@@ -59,17 +59,30 @@ function holdPlass(): () => void {
   };
 }
 
+/** The sheets that hold the lock now, and the element it sits on (the one the first of them chose). */
+const las: { side: HTMLElement | null; antall: number } = { side: null, antall: 0 };
+
 /**
  * Stops the window from scrolling, with a rule in bar.css. An attribute and not an inline style: app dialogs save and
- * restore the inline `overflow`, and would keep the sheet's lock after it closed.
+ * restore the inline `overflow`, and would keep the sheet's lock after it closed. Two sheets can be open at once: the
+ * lock goes when the last of them lets go, and each keeps the page where it was.
  */
 function lasVindu(): () => void {
-  const side = sideRuller();
-  side.setAttribute("data-cw-bar-las", "");
+  if (las.antall === 0) {
+    las.side = sideRuller();
+    las.side.setAttribute("data-cw-bar-las", "");
+  }
+  las.antall += 1;
   const slippPlass = holdPlass();
+  let sluppet = false;
   return () => {
+    if (sluppet) return;
+    sluppet = true;
     slippPlass(); // before the lock goes: a scrollbar that comes back changes the width
-    side.removeAttribute("data-cw-bar-las");
+    las.antall -= 1;
+    if (las.antall > 0) return;
+    las.side?.removeAttribute("data-cw-bar-las");
+    las.side = null;
   };
 }
 

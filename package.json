@@ -1,6 +1,6 @@
 {
   "name": "@nettsmed/chat-widget",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "private": false,
   "license": "UNLICENSED",
   "repository": {
@@ -40,6 +40,10 @@
     "./bar": {
       "types": "./bar/index.ts",
       "default": "./bar/index.ts"
+    },
+    "./bar/stream": {
+      "types": "./bar/stream.ts",
+      "default": "./bar/stream.ts"
     },
     "./bar/kontrakt-test": {
       "types": "./bar/kontrakt-test/index.ts",

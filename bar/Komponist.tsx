@@ -8,6 +8,7 @@ import { useKontekstMelding } from "./kontekst";
 import { SendIkon, StoppIkon } from "./ikoner";
 import type { BarTekster } from "./tekster";
 import type { KontekstElement, Tolking } from "./types";
+import type { TraadMelding } from "./useTraadMelding";
 
 /** What the last command run gave, shown in the hint line until the next keystroke. */
 export type Utfall =
@@ -67,6 +68,8 @@ type Props = {
   visSnarvei: boolean;
   tekster: BarTekster;
   hint: ReactNode;
+  /** What a screen reader hears of the thread: the status of a running answer, then the finished answer. */
+  traadMelding: TraadMelding;
 };
 
 const MAKS_HOYDE = 140;
@@ -121,9 +124,11 @@ export function Komponist(p: Props) {
         data-kontekst-apen={apen && liste.length > 0 ? "true" : undefined}>
         <KontekstBrikker chip={p.kontekstChip} liste={liste} onFjern={p.onFjernKontekst} tekster={p.tekster}
           fokus={fokus} apen={apen} settApen={settApen} />
-        {p.kontekstListe ? (
-          <span className="cw-bar-sr" role="status"><span key={melding.nr}>{melding.tekst}</span></span>
-        ) : null}
+        {/* Always here, also before its first text: a live region that arrives with its text is not announced. */}
+        <span className="cw-bar-sr" role="status">
+          {p.kontekstListe ? <span key={`k${melding.nr}`}>{melding.tekst}</span> : null}
+          <span key={`t${p.traadMelding.nr}`} data-traad="">{p.traadMelding.tekst}</span>
+        </span>
         <span className="cw-bar-field-slot">
           <textarea
             ref={p.feltRef}

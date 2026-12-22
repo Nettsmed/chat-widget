@@ -25,7 +25,8 @@ export function useAngrelinje(tekster: { angret: string; angreFeilet: string }):
   const [tilstand, sett] = useState<AngreTilstand | null>(null);
   const naa = useRef<AngreTilstand | null>(null);
   const ur = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
-  const angrer = useRef(false);
+  /** How many undos run: a late one must not unprotect the line of a newer change whose undo still runs. */
+  const angrer = useRef(0);
   const teksterRef = useRef(tekster);
   teksterRef.current = tekster;
 
@@ -34,7 +35,7 @@ export function useAngrelinje(tekster: { angret: string; angreFeilet: string }):
     sett(t);
   }, []);
   const fjern = useCallback(() => {
-    if (angrer.current) return;
+    if (angrer.current > 0) return;
     clearInterval(ur.current);
     if (naa.current) oppdater(null);
   }, [oppdater]);
@@ -55,7 +56,7 @@ export function useAngrelinje(tekster: { angret: string; angreFeilet: string }):
     const venter = { ...t, angre: undefined };
     clearInterval(ur.current);
     oppdater(venter);
-    angrer.current = true;
+    angrer.current += 1;
     let neste: AngreInnhold = { melding: teksterRef.current.angret };
     try {
       const u = await t.angre();
@@ -63,7 +64,7 @@ export function useAngrelinje(tekster: { angret: string; angreFeilet: string }):
     } catch { // its message can be technical, so it is not shown
       neste = { melding: teksterRef.current.angreFeilet, feil: true };
     } finally {
-      angrer.current = false;
+      angrer.current -= 1;
     }
     // A newer line (or none) may have taken its place while the app worked.
     if (naa.current === venter) visI(neste, neste.feil ? ANGRE_SEKUNDER : KVITTERING_SEKUNDER);

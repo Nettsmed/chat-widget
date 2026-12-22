@@ -1,0 +1,29 @@
+# AGENTS.md
+
+`@nettsmed/chat-widget`: the widget, the server surface and the AI bar (`./bar`). The bar's contract is
+`docs/bar-contract.md`; `AGENTS-block.md` is the text consuming apps copy, not this file.
+
+## Invariants
+
+Read before changing anything under `bar/`. Each line is from `docs/bar-contract.md`; a change that breaks one needs
+the contract changed first.
+
+- A command never runs before Enter. `tolkKommando` is synchronous and pure and never runs `kjor`; ⌘⏎ always sends.
+- What `send` gets for a turn is `tekst`, `historikk` (finished turns before it) and `kontekstListe` only when the app
+  gave one. «Prøv igjen» on the last turn answers in place with the same message; on an older turn it asks again at
+  the end with the whole history.
+- The stream ends with exactly one `ferdig` or `feil`; nothing after it counts (`avgrensStrom`). Abort is quiet:
+  «Stoppet», never `feil`. A thrown error's own message never reaches the user.
+- The app owns its data: the bar never adds or drops a context chip, never writes to the document, and the inline card
+  calls `godta` or an extra action's `kjor` only when the user presses it.
+- `bar/` imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/`, and `bar/stream` reaches no React
+  (`test/bar-framework-free.test.ts`).
+- Styles use only the tokens in `BAR_TOKENS`: no literal colours, fonts or radii, no fallback in `var()`, no token
+  defined in `bar.css` (`test/bar-design.test.ts`).
+- The thread is not a live region (the answer would be read again on every chunk); the status region says the status
+  and the finished answer once.
+- Behind the bar's open sheet the inline card takes no focus, moves no page and does not open on ⌘J. One page lock
+  (`data-cw-bar-las`) holds for any number of sheets.
+- Every export of `./bar` stays; an existing assert is never weakened to make a change pass.
+
+Checks: `npm run typecheck`, `npm test`, and the probes `demo/{trykk,bredde,snu,scroll,fokus,kontekst}-probe.mjs`.

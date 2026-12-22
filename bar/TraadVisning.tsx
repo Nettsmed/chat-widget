@@ -1,7 +1,8 @@
 "use client";
 // The thread above the bar: question, status lines, the answer as it streams, app-drawn data parts, «Stoppet»,
 // and the error line with «Prøv igjen». Stays at the bottom while streaming; scrolled up, it stays put and offers
-// «Nytt svar».
+// «Nytt svar». Not a live region: the answer would be read again on every chunk. The status region of the field row
+// (`useTraadMelding`) says what a screen reader needs.
 import { useEffect, useRef, type ReactNode } from "react";
 import { MessageText } from "../src/MessageText";
 import { SendteBrikker } from "./KontekstBrikker";
@@ -70,7 +71,7 @@ export function Traad({ traad, tekster, renderData, provIgjen }: Props) {
   useEffect(() => { if (antall > 0) tilBunns(); }, [antall, tilBunns]);
   return (
     <div className="cw-bar-thread-wrap">
-      <div ref={ref} className="cw-bar-thread" role="log" aria-label={tekster.arkTittel} aria-live="polite">
+      <div ref={ref} className="cw-bar-thread" role="log" aria-label={tekster.arkTittel} aria-live="off">
         {traad.turer.map((tur) => (
           <div key={tur.id} className="cw-bar-turn">
             {tur.kontekst?.length ? (

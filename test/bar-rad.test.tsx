@@ -137,19 +137,19 @@ describe("a screen reader: a status while the answer runs, the finished answer o
     expect(region()!.textContent).toBe("Samme");
   });
 
-  it("the second identical question's status is announced too", async () => {
-    const mottatt: string[] = [];
+  it("the second identical question's status is announced too: a new node with the same text", async () => {
     const s = styrt();
     tegn(s.send);
-    const obs = new MutationObserver(() => mottatt.push(traadMelding()?.textContent ?? ""));
-    obs.observe(region()!, { childList: true, subtree: true, characterData: true });
     await spor("samme?");
-    await s.slipp({ type: "status", tekst: "Leser" }, { type: "ferdig" });
+    await s.slipp({ type: "status", tekst: "Leser" });
+    const forste = traadMelding();
+    expect(forste?.textContent).toBe("Leser");
+    await s.slipp({ type: "ferdig" });
     await spor("samme?");
-    await s.slipp({ type: "status", tekst: "Leser" }, { type: "ferdig" });
-    await act(async () => { await Promise.resolve(); });
-    obs.disconnect();
-    expect(mottatt.filter((t) => t === "Leser")).toHaveLength(2);
+    await s.slipp({ type: "status", tekst: "Leser" });
+    expect(traadMelding()?.textContent).toBe("Leser");
+    expect(traadMelding()).not.toBe(forste);
+    expect(forste?.isConnected).toBe(false);
   });
 });
 
