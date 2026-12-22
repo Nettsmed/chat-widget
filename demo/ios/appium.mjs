@@ -13,16 +13,20 @@ export class DriverFeil extends Error {}
 
 /** One WebDriver call. Not `fetch`: it gives up after 5 minutes, and starting a simulator can take longer. */
 async function kall(metode, sti, kropp) {
-  const svar = await new Promise((ok, nei) => {
+  const { status, value } = await new Promise((ok, nei) => {
     const valg = { method: metode, headers: { "content-type": "application/json" } };
     const req = request(SERVER + sti, valg, async (res) => {
-      ok({ status: res.statusCode, tekst: Buffer.concat(await res.toArray()).toString("utf8") });
+      try {
+        const tekst = Buffer.concat(await res.toArray()).toString("utf8");
+        ok({ status: res.statusCode, value: JSON.parse(tekst).value });
+      } catch (f) { nei(new DriverFeil(`${metode} ${sti}: ${f.message}`)); }
     });
     req.setTimeout(20 * 60_000, () => req.destroy(new Error(`${metode} ${sti}: no answer`)));
     req.on("error", (f) => nei(new DriverFeil(f.message))).end(kropp && JSON.stringify(kropp));
   });
-  const { value } = JSON.parse(svar.tekst);
-  if (svar.status >= 400) throw new DriverFeil(`${metode} ${sti}: ${value?.message ?? svar.status}`);
+  // A script that throws in the page is the page's fault, not the driver's.
+  if (value?.error === "javascript error") throw new Error(`the page: ${value.message}`);
+  if (status >= 400) throw new DriverFeil(`${metode} ${sti}: ${value?.message ?? status}`);
   return value;
 }
 
