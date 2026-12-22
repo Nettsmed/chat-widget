@@ -28,6 +28,8 @@ export type BarTekster = {
   kommandoFeilet: string;
   /** Mobile: the pill that opens the sheet. */
   mobilPille: string;
+  /** Mobile: a shorter pill text for a screen under 360px wide. The pill's accessible name stays `mobilPille`. */
+  mobilPilleKort?: string;
   /** Mobile: the sheet's title and the thread's accessible name. */
   arkTittel: string;
   lukk: string;

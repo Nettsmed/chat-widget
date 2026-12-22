@@ -29,7 +29,8 @@ function Kapsel({ tilstand: { jobb, antall }, tekster, apne }: KapselProps) {
       {jobb.tilstand === "jobber" ? <i className="cw-bar-dot" aria-hidden="true" /> : null}
       {jobb.tilstand === "ferdig" ? <FerdigIkon /> : null}
       {jobb.tilstand === "feil" ? <b aria-hidden="true">!</b> : null}
-      <span>{tittel}</span>
+      {/* The state in one word that always fits; the question stays in the accessible name and in the sheet. */}
+      <span>{flere ? tittel : ord}</span>
       {jobb.tilstand === "jobber" ? <Klokke start={jobb.start} /> : null}
     </button>
   );
@@ -50,8 +51,12 @@ export function Pille({ pilleRef, innebygd, tekster, jobber, fokuser, apneJobb }
   return (
     <div className="cw-bar-pill-shell" data-pille={innebygd ? "innebygd" : "fast"}>
       {/* The sheet and its field are in place before the tap ends: iOS raises the keyboard only then. */}
-      <button ref={pilleRef} type="button" className={klasse} aria-haspopup="dialog" onClick={() => flushSync(fokuser)}>
-        <GnistIkon /><span>{tekster.mobilPille}</span>
+      <button ref={pilleRef} type="button" className={klasse} aria-haspopup="dialog" onClick={() => flushSync(fokuser)}
+        aria-label={tekster.mobilPilleKort ? tekster.mobilPille : undefined}>
+        <GnistIkon />
+        {/* With a short text both are in the markup and CSS picks one (bar.css, under 360px): no script, no flash. */}
+        <span className="cw-bar-pill-lang" aria-hidden={tekster.mobilPilleKort ? "true" : undefined}>{tekster.mobilPille}</span>
+        {tekster.mobilPilleKort ? <span className="cw-bar-pill-kort" aria-hidden="true">{tekster.mobilPilleKort}</span> : null}
       </button>
       {kapsel ? <Kapsel tilstand={kapsel} tekster={tekster} apne={apneJobb} /> : null}
     </div>
