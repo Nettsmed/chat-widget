@@ -3,7 +3,7 @@
 // hint for the app's own rows. The list and the removal are the app's; the bar never changes either.
 import {
   useEffect, useId, useLayoutEffect, useRef, useState,
-  type MouseEvent, type PointerEvent, type ReactNode, type RefObject,
+  type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject,
 } from "react";
 import { OppIkon, SmaaLukkIkon } from "./ikoner";
 import { BRIKKE_GAP, fyll, nokler, useNyeIder, velgSynlige } from "./kontekst";
@@ -56,22 +56,19 @@ type BrikkeProps = {
   settApen: (apen: boolean) => void;
 };
 
-/** The chips in the field: one per item, ✕ on each, «+N» for what does not fit. */
-export function KontekstBrikker({ chip, liste, onFjern, tekster, fokus, apen, settApen }: BrikkeProps) {
-  const rad = useRef<HTMLUListElement>(null);
-  const radId = useId();
-  const keys = nokler(liste);
-  const noekkel = liste.map((k, i) => `${keys[i]}\u0002${k.label}`).join("\u0001");
-  const ny = useNyeIder(keys);
-  const antall = liste.length;
-  const synlige = usePlass(rad, noekkel, antall, apen);
+type Kobling = Pick<BrikkeProps, "liste" | "onFjern" | "fokus"> & {
+  rad: RefObject<HTMLUListElement | null>;
+  keys: readonly string[];
+  noekkel: string;
+};
+
+/**
+ * ✕ and the focus after it. The chip that had the focus is gone: its neighbour takes it, else «+N», else the field
+ * (or the composer after a touch, so no keyboard comes up). Not when the app kept the chip, or long after.
+ */
+function useFjerning({ liste, onFjern, fokus, rad, keys, noekkel }: Kobling) {
   const ventende = useRef<Ventende | null>(null);
   const peker = useRef("");
-  const skjulte = apen ? 0 : Math.max(0, antall - synlige);
-  const erNyttSkjult = keys.some((k, i) => i >= synlige && !apen && ny.has(k));
-
-  useEffect(() => { if (apen && antall < 2) settApen(false); }, [apen, antall, settApen]);
-  // The chip that had the focus is gone: its neighbour takes it. Not when the app kept the chip, or long after.
   useEffect(() => {
     const v = ventende.current;
     if (!v) return;
@@ -104,34 +101,77 @@ export function KontekstBrikker({ chip, liste, onFjern, tekster, fokus, apen, se
     peker.current = "";
     if (id !== undefined) onFjern?.(id);
   };
+  return { fjern, merkPeker: (type: string) => { peker.current = type; }, slippPeker: () => { peker.current = ""; } };
+}
+
+/** A key held down repeats Enter (and Space on some browsers): the first press acts, the repeats do not. */
+const ikkeGjenta = (e: KeyboardEvent) => {
+  if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
+};
+
+/** The field has the focus (a keyboard is up): a press on a chip control must not take it away. */
+const behold = (fokus: Fokusmal) => (e: MouseEvent) => { if (fokus.feltHarFokus()) e.preventDefault(); };
+
+type Rad = BrikkeProps & { keys: readonly string[]; synlige: number; ny: ReadonlySet<string> };
+
+/** The `<li>` of every chip, ✕ on each when the app can take an item out. */
+function Brikker({ liste, onFjern, tekster, fokus, apen, keys, synlige, ny, fjerning }: Rad & {
+  fjerning: ReturnType<typeof useFjerning>;
+}) {
+  return liste.map((k, i) => (
+    <li key={keys[i]} className="cw-bar-ctx-chip" data-nokkel={keys[i]} title={k.label}
+      hidden={!apen && i >= synlige} data-ny={ny.has(keys[i] ?? "") ? "true" : undefined}>
+      <span className="cw-bar-ctx-label">{k.label}</span>
+      {onFjern ? (
+        <button type="button" className="cw-bar-ctx-x" aria-label={fyll(tekster.kontekstFjern, { label: k.label })}
+          onPointerDown={(e: PointerEvent) => fjerning.merkPeker(e.pointerType)} onMouseDown={behold(fokus)}
+          onBlur={fjerning.slippPeker} onClick={(e) => fjerning.fjern(i, e)}>
+          <SmaaLukkIkon />
+        </button>
+      ) : null}
+    </li>
+  ));
+}
+
+/** «+N» folded, or the arrow that closes the opened list. */
+function MerKnapp({ radId, skjulte, antall, nytt, tekster, fokus, apen, settApen }: {
+  radId: string; skjulte: number; antall: number; nytt: boolean; tekster: BarTekster; fokus: Fokusmal;
+  apen: boolean; settApen: (apen: boolean) => void;
+}) {
+  const n = skjulte || Math.max(1, antall - 1);
+  return (
+    <button type="button" className="cw-bar-ctx-more" aria-expanded={apen} aria-controls={radId}
+      aria-label={apen ? tekster.kontekstFaerre : fyll(tekster.kontekstFlere, { n })}
+      data-ny={nytt ? "true" : undefined} onMouseDown={behold(fokus)} onClick={() => settApen(!apen)}>
+      {apen ? <OppIkon /> : `+${n}`}
+    </button>
+  );
+}
+
+/** The chips in the field: one per item, ✕ on each, «+N» for what does not fit. */
+export function KontekstBrikker(p: BrikkeProps) {
+  const { chip, liste, tekster, fokus, apen, settApen } = p;
+  const rad = useRef<HTMLUListElement>(null);
+  const radId = useId();
+  const keys = nokler(liste);
+  const noekkel = liste.map((k, i) => `${keys[i]}\u0002${k.label}`).join("\u0001");
+  const ny = useNyeIder(keys);
+  const antall = liste.length;
+  const synlige = usePlass(rad, noekkel, antall, apen);
+  const fjerning = useFjerning({ liste, onFjern: p.onFjern, fokus, rad, keys, noekkel });
+  useEffect(() => { if (apen && antall < 2) settApen(false); }, [apen, antall, settApen]);
   if (antall === 0) return chip ? <span className="cw-bar-chip-slot">{chip}</span> : null;
-  const flere = skjulte > 0 || apen;
+  const skjulte = apen ? 0 : Math.max(0, antall - synlige);
+  const nytt = keys.some((k, i) => i >= synlige && !apen && ny.has(k));
   return (
     <span className="cw-bar-chip-slot">
       {chip}
       <ul ref={rad} id={radId} className="cw-bar-ctx" role="list" aria-label={tekster.kontekstTittel}
-        data-apen={apen ? "true" : undefined}>
-        {liste.map((k, i) => (
-          <li key={keys[i]} className="cw-bar-ctx-chip" data-nokkel={keys[i]} title={k.label}
-            hidden={!apen && i >= synlige} data-ny={ny.has(keys[i] ?? "") ? "true" : undefined}>
-            <span className="cw-bar-ctx-label">{k.label}</span>
-            {onFjern ? (
-              <button type="button" className="cw-bar-ctx-x"
-                aria-label={fyll(tekster.kontekstFjern, { label: k.label })}
-                onPointerDown={(e: PointerEvent) => { peker.current = e.pointerType; }}
-                onMouseDown={(e) => { if (fokus.feltHarFokus()) e.preventDefault(); }}
-                onBlur={() => { peker.current = ""; }} onClick={(e) => fjern(i, e)}>
-                <SmaaLukkIkon />
-              </button>
-            ) : null}
-          </li>
-        ))}
-        <li className="cw-bar-ctx-extra" hidden={!flere}>
-          <button type="button" className="cw-bar-ctx-more" aria-expanded={apen} aria-controls={radId}
-            aria-label={apen ? tekster.kontekstFaerre : fyll(tekster.kontekstFlere, { n: skjulte })}
-            data-ny={erNyttSkjult ? "true" : undefined} onClick={() => settApen(!apen)}>
-            {apen ? <OppIkon /> : `+${skjulte || Math.max(1, antall - 1)}`}
-          </button>
+        data-apen={apen ? "true" : undefined} onKeyDown={ikkeGjenta}>
+        <Brikker {...p} keys={keys} synlige={synlige} ny={ny} fjerning={fjerning} />
+        <li className="cw-bar-ctx-extra" hidden={skjulte === 0 && !apen}>
+          <MerKnapp radId={radId} skjulte={skjulte} antall={antall} nytt={nytt} tekster={tekster} fokus={fokus}
+            apen={apen} settApen={settApen} />
         </li>
       </ul>
     </span>
@@ -150,7 +190,7 @@ export function SendteBrikker({ liste, tekster }: { liste: readonly KontekstElem
       ))}
       {rest.length > 0 ? (
         <li className="cw-bar-sent-more" title={rest.map((k) => k.label).join(", ")}
-          aria-label={rest.map((k) => k.label).join(", ")}>+{rest.length}</li>
+          aria-label={`+${rest.length}: ${rest.map((k) => k.label).join(", ")}`}>+{rest.length}</li>
       ) : null}
     </ul>
   );

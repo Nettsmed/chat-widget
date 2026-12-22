@@ -16,7 +16,16 @@ All new props are optional [TSK-22702]: an app that gives none sees the same cal
 - `barKontrakt`: a `tolk` example can carry `kontekstListe`.
 
 ### Changed
-- The field has a minimum width of 9rem: chips and tools no longer squeeze it below that.
+- With chips the field has a minimum width of 9rem: chips and tools no longer squeeze it below that. A bar without
+  `kontekstListe` is unchanged.
+- A repeated Enter in the field never sends or runs a command (a held key that began on a ✕ or a suggestion moved the
+  focus to the field); a repeated Enter or Space on a chip's ✕ or «+N» is ignored.
+- «+N» names itself with the visible «+N» («+3, vis 3 til»); a tap on it, or on a ✕, does not take the focus from
+  the field, so the keyboard stays up. A new status message is announced even when its text is the same as the last.
+- Suggestions of an empty sheet are shown whole with their label, or hidden together when the body has no room.
+  Opened chips wrap over the full width in whole rows, also on a phone on its side.
+- `erKontekstTast(event)`: the key rule for the app's rows (⌘E on a Mac, Ctrl+E elsewhere, no repeat, not in another
+  text field). `erMac()`.
 
 ## [0.19.0] - 2026-12-22
 

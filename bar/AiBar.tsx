@@ -44,8 +44,8 @@ export type AiBarProps<K> = {
   /**
    * The app's context chips (a row, a task): one chip per item, each with ✕. The app owns the list: the bar never
    * adds or drops an item. The full list goes to `tolkKommando` (third argument) and to `send` (`kontekstListe`),
-   * and the thread shows it above the question. More than fit fold into «+N». Backspace in an empty field asks for the last
-   * one to go.
+   * and the thread shows it above the question. More than fit fold into «+N». Backspace in an empty field asks for
+   * the last one to go.
    */
   kontekstListe?: readonly KontekstElement[];
   /** ✕ or Backspace: the app takes the item out of `kontekstListe` (or keeps it). Without it: no ✕. */
@@ -129,7 +129,9 @@ function useFelt<K>(
   const { tekst, tekstNaa, sett } = useTekst(onTekstEndret);
   const [utfall, settUtfall] = useState<Utfall | null>(null);
   const [venter, settVenter] = useVenter(samtale.traad.id);
-  const les = (t: string) => (kontekstListe ? tolkKommando(t, kontekst, kontekstListe) : tolkKommando(t, kontekst));
+  const les = (t: string) => (
+    kontekstListe ? tolkKommando(t, kontekst, kopierKontekst(kontekstListe)) : tolkKommando(t, kontekst)
+  );
   const lesning: Tolking = les(tekst);
   // Whether a command is running.
   const kjorer = useRef(false);
@@ -282,6 +284,8 @@ export function AiBar<K>(props: AiBarProps<K>) {
     if (fjernSiste(e, felt.tekst, kontekstListe, props.onFjernKontekst)) return;
     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
     e.preventDefault();
+    // A held key repeats. A press that began on a ✕ or a suggestion moved the focus here: it never sends.
+    if (e.repeat) return;
     if (felt.utfor(e.metaKey || e.ctrlKey)) apne();
   };
   const komponist = (

@@ -94,7 +94,7 @@ onFjernKontekst?: (id: string) => void;
   drops an item by itself: ✕ and Backspace in an empty field only call `onFjernKontekst(id)` (the last item for
   Backspace; not for a held key, a composition or a modifier). A chip stays until the app takes it out. Without
   `onFjernKontekst` the chips have no ✕ and Backspace does nothing.
-- **A command and a question get the whole list.** `tolkKommando(tekst, kontekst, kontekstListe)` is called with the
+- **A command and a question get the whole list.** `tolkKommando(tekst, kontekst, kontekstListe)` is called with a copy of the
   list as its third argument, so a command that applies to rows applies to the chips, through the app's own bulk path
   and undo. `send` gets `melding.kontekstListe`: a copy of the list as it stood at Enter. Both only when the app gave
   `kontekstListe`; otherwise `tolkKommando` has two arguments and the message has no such field, as before 0.20.
@@ -107,12 +107,15 @@ onFjernKontekst?: (id: string) => void;
   shrinks to what is left, its label ends in an ellipsis and the `title` holds the whole text); the rest fold into
   «+N», which opens all of them wrapped above the field (a scroll after about four rows, a row and a half over a
   keyboard) and closes again with the same button. A chip added while folded flashes the «+N».
+- **A held key.** A repeated Enter in the field never sends or runs a command, and a repeated Enter or Space on a ✕
+  or «+N» is ignored: the first press acts. A press that began on a button never sends.
 - **Focus and touch.** After a ✕ the focus goes to the next chip's ✕, else the one before, else the «+N», else the
   field. If the field has the focus (a keyboard is up) it keeps it: a tap on ✕ moves nothing. After a touch with the
   field not focused the composer takes the focus, so no keyboard comes up. The ✕ is 30px tall in the field and 36px or
   more in the sheet; «+N» 44px.
 - **Screen readers.** The list is `role="list"` named `kontekstTittel`; each ✕ is named `kontekstFjern` with `{label}`;
-  «+N» is a button with `aria-expanded` and `aria-controls`, named `kontekstFlere` with `{n}` or `kontekstFaerre`. A
+  «+N» is a button with `aria-expanded` and `aria-controls`, named `kontekstFlere` (default «+{n}, vis {n} til»: it
+  contains the visible text) or `kontekstFaerre`. A
   polite status line says what changed in the list, from the app too: «Lagt til …», «Fjernet …», «3 lagt til».
   Nothing is said on the first render.
 - **Motion.** A new chip fades from `--primary-soft` over 1.2 s. With `prefers-reduced-motion` nothing moves: the
@@ -124,6 +127,25 @@ const rad = useKontekstRad(kontekstListe);          // from `@nettsmed/chat-widg
 <div {...rad(id)} aria-keyshortcuts="Meta+E Control+E">   {/* data-cw-rad, data-valgt, data-blink */}
   …<KontekstTast valgt={valgt} />                   {/* «⌘E», «⌘E fjern»: on hover and focus, never on touch */}
 </div>
+```
+
+  **The key (decided rule).** The app binds it, and `erKontekstTast(event)` from `@nettsmed/chat-widget/bar` is the
+  rule, so every app gets it the same: ⌘E on a Mac and Ctrl+E elsewhere (Ctrl+E is «end of line» on a Mac, so it is
+  not taken there); never a repeat (`event.repeat`) or a composition; no other modifier; and not while another text
+  field, a contenteditable or a rename has the focus. The bar's own field is the exception: the focus goes there after
+  the first press, and the next row must still be addable. The app then picks the row (under the pointer, else the
+  focused one), adds or removes it in `kontekstListe` and calls `preventDefault()`.
+
+```ts
+useEffect(() => {
+  const tast = (e: KeyboardEvent) => {
+    if (!erKontekstTast(e)) return;
+    const id = radUnderPeker() ?? radMedFokus();
+    if (id) { e.preventDefault(); veksle(id); }
+  };
+  document.addEventListener("keydown", tast);
+  return () => document.removeEventListener("keydown", tast);
+}, []);
 ```
 
   `KontekstTast` reads its texts from the `tekster` prop (`<KontekstTast tekster={tekster} />`): pass the same

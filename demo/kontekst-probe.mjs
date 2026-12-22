@@ -41,7 +41,8 @@ const mal = (apen = false) => {
       const r = c.getBoundingClientRect(), b = boks.getBoundingClientRect();
       return (r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5) || r.top >= b.bottom - 0.5 || r.bottom <= b.top + 0.5;
     }),
-    fullBredde: !apen || !boks || boks.getBoundingClientRect().width >= 0.8 * boks.closest(".cw-bar-composer").clientWidth,
+    fullBredde: !apen || !boks
+      || boks.getBoundingClientRect().width >= 0.8 * boks.closest(".cw-bar-composer").clientWidth,
     feltForan: !apen || !boks || !felt || felt.getBoundingClientRect().top >= boks.getBoundingClientRect().bottom - 1,
     feltSynlig: !felt || felt.getBoundingClientRect().bottom <= (window.visualViewport?.height ?? innerHeight) + 0.5,
     forslag: (() => {

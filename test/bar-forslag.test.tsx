@@ -84,7 +84,8 @@ describe("opened chips", () => {
     expect(css).toMatch(
       /\.cw-bar-sheet\[data-lav\] \.cw-bar-composer\[data-kontekst-apen\]\s*\{[^}]*flex-wrap:\s*wrap/,
     );
-    expect(css).not.toMatch(/data-lav\] \.cw-bar-composer\[data-kontekst-apen\] \.cw-bar-chip-slot\s*\{[^}]*max-width:\s*50%/);
+    const smalt = /data-lav\] \.cw-bar-composer\[data-kontekst-apen\] \.cw-bar-chip-slot\s*\{[^}]*max-width:\s*50%/;
+    expect(css).not.toMatch(smalt);
   });
 
   it("scroll in whole rows: the box is a whole number of rows high, and snaps to them", () => {

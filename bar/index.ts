@@ -22,7 +22,7 @@ export { AiBar, type AiBarHandle, type AiBarProps } from "./AiBar";
 export type { Startforslag } from "./Ark";
 export { useErMobil } from "./useErMobil";
 export { KontekstTast } from "./KontekstBrikker";
-export { useKontekstRad, type RadMerke } from "./kontekst";
+export { erKontekstTast, erMac, useKontekstRad, type RadMerke } from "./kontekst";
 export { STANDARD_TEKSTER, type BarTekster } from "./tekster";
 export type { RenderData } from "./TraadVisning";
 export {

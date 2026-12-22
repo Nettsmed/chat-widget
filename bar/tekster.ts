@@ -81,7 +81,7 @@ export const STANDARD_TEKSTER: BarTekster = {
   kapselFlere: "jobber",
   kontekstTittel: "Kontekst",
   kontekstFjern: "Fjern {label}",
-  kontekstFlere: "Vis {n} til",
+  kontekstFlere: "+{n}, vis {n} til",
   kontekstFaerre: "Vis færre",
   kontekstLagtTil: "Lagt til {label}",
   kontekstFjernet: "Fjernet {label}",

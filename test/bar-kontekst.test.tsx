@@ -212,7 +212,7 @@ describe("context chips: more than fit", () => {
     expect(navn(synlige())).toEqual(["Rad A", "Rad B"]);
     expect(mer()?.textContent).toBe("+3");
     expect(mer()?.getAttribute("aria-expanded")).toBe("false");
-    expect(mer()?.getAttribute("aria-label")).toBe("Vis 3 til");
+    expect(mer()?.getAttribute("aria-label")).toBe("+3, vis 3 til");
     act(() => mer()?.click());
     expect(navn(synlige())).toEqual(["Rad A", "Rad B", "Rad C", "Rad D", "Rad E"]);
     expect(mer()?.getAttribute("aria-expanded")).toBe("true");
@@ -243,7 +243,7 @@ describe("context chips: more than fit", () => {
     medBredde(260, 100);
     const { tegnPaNytt } = tegn({ kontekstListe: fem.slice(0, 2), onFjernKontekst: vi.fn() });
     tegnPaNytt({ kontekstListe: fem, onFjernKontekst: vi.fn() });
-    expect(merKnapp()?.hasAttribute("data-ny")).toBe(true);
+    expect(mer()?.hasAttribute("data-ny")).toBe(true);
   });
 
   it("velgSynlige: first chip always, room kept for «+N» only when something is folded", () => {

@@ -51,10 +51,13 @@ const slutter = (ut: unknown[]) => ut.filter((h) => erBarHendelse(h) && erSlutt(
 function tolkTester<K>(o: BarKontraktOppsett<K>): void {
   it("tolkKommando gives the expected reading, the same twice, and writes nothing", () => {
     expect(o.eksempler.tolk.length, "give at least one tolk example").toBeGreaterThan(0);
-    for (const { tekst, slag, kontekstListe = [] } of o.eksempler.tolk) {
+    for (const { tekst, slag, kontekstListe } of o.eksempler.tolk) {
       const for1 = o.bivirkninger?.();
-      const a = o.tolkKommando(tekst, o.kontekst(), kontekstListe);
-      const b = o.tolkKommando(tekst, o.kontekst(), kontekstListe);
+      // As the bar calls it: a third argument only when the app has a list.
+      const les = () => (kontekstListe
+        ? o.tolkKommando(tekst, o.kontekst(), kontekstListe) : o.tolkKommando(tekst, o.kontekst()));
+      const a = les();
+      const b = les();
       expect(SLAG, `«${tekst}»: unknown slag`).toContain(a.slag);
       expect(a.slag, `«${tekst}»`).toBe(slag);
       expect(form(b), `«${tekst}»: not pure`).toEqual(form(a));

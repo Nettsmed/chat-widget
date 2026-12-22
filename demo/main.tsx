@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  AiBar, KontekstTast, useErMobil, useKontekstRad, type AiBarHandle, type KontekstElement, type RenderData,
+  AiBar, KontekstTast, erKontekstTast, erMac, useErMobil, useKontekstRad,
+  type AiBarHandle, type KontekstElement, type RenderData,
 } from "../bar";
 import "../bar/bar.css";
 import { lagSend, RADER, SCENARIOER, tolkKommando, type DemoKontekst, type Oppgave, type Scenario } from "./data";
@@ -64,7 +65,7 @@ function Rader({ rader, valgte, veksle }: RaderProps) {
   const over = useRef<string | null>(null);
   useEffect(() => {
     const tast = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "e") return;
+      if (!erKontekstTast(e)) return;
       const id = over.current ?? (document.activeElement as HTMLElement | null)?.dataset.rad;
       if (!id) return;
       e.preventDefault();
@@ -76,20 +77,23 @@ function Rader({ rader, valgte, veksle }: RaderProps) {
   return (
     <section className="demo-view demo-rader">
       <h2>I dag</h2>
-      <p>Hold over en rad og trykk <kbd>⌘E</kbd> for å legge den til som kontekst, eller trykk på raden.</p>
+      <p>
+        Hold over en rad og trykk <kbd>{erMac() ? "⌘E" : "Ctrl+E"}</kbd> for å legge den til som kontekst, eller trykk på
+        raden.
+      </p>
       <div role="group" aria-label="Rader">
         {rader.map((r) => {
           const valgt = valgte.some((v) => v.id === r.id);
           return (
             <div key={r.id} className="demo-rad" role="checkbox" aria-checked={valgt} tabIndex={0} data-rad={r.id}
-              aria-keyshortcuts="Meta+E Control+E" {...merke(r.id)}
+              aria-keyshortcuts={erMac() ? "Meta+E" : "Control+E"} {...merke(r.id)}
               onPointerEnter={() => { over.current = r.id; }} onPointerLeave={() => { over.current = null; }}
               onClick={() => veksle(r.id)}
               onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); veksle(r.id); } }}>
               <span className="demo-boks" aria-hidden="true">{valgt ? "✓" : ""}</span>
               <span className="demo-rad-navn"><small>{r.id}</small>{r.navn}</span>
               <span className="demo-rad-meta">{r.status === "Next action" ? "" : r.status}</span>
-              <KontekstTast valgt={valgt} />
+              <KontekstTast valgt={valgt} tast={erMac() ? "⌘E" : "Ctrl+E"} />
             </div>
           );
         })}

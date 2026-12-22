@@ -91,16 +91,16 @@
 
 .cw-bar-chip-slot {
   display: flex;
-  align-items: center;
   align-self: center;
-  gap: 6px;
   flex: none;
-  min-width: 0;
   max-width: 40%;
 }
 
 /* With a list the chips get half the row: three short ones fit beside the field. */
 .cw-bar-chip-slot:has(.cw-bar-ctx) {
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   max-width: 50%;
 }
 

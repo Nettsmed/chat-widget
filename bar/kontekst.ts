@@ -1,5 +1,6 @@
+"use client";
 // Context chips as data and hooks: which chips fit a row, which are new, what a screen reader is told, and the marks
-// the app puts on its own rows. No JSX here; the drawing is in Kontekst.tsx.
+// the app puts on its own rows. No JSX here; the drawing is in KontekstBrikker.tsx.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BarTekster } from "./tekster";
 import type { KontekstElement } from "./types";
@@ -16,7 +17,9 @@ export const kopierKontekst = (liste: readonly KontekstElement[]): KontekstEleme
 
 /** `{label}` and `{n}` in a text. */
 export const fyll = (mal: string, verdier: { label?: string; n?: number }) =>
-  mal.replace("{label}", verdier.label ?? "").replace("{n}", String(verdier.n ?? ""));
+  mal.replace(/\{(label|n)\}/g, (_, nokkel: string) => (
+    nokkel === "label" ? verdier.label ?? "" : String(verdier.n ?? "")
+  ));
 
 /**
  * How many chips of `bredder` (px, in order) fit a row of `ledig` px, with room for the «+N» button (`pluss`) when
@@ -76,8 +79,10 @@ export function useNyeIder(ider: readonly string[]): ReadonlySet<string> {
 }
 
 /** What a screen reader hears when the list changes. Empty on the first render and when nothing changed. */
-export function useKontekstMelding(liste: readonly KontekstElement[], tekster: BarTekster): string {
-  const [melding, settMelding] = useState("");
+export function useKontekstMelding(
+  liste: readonly KontekstElement[], tekster: BarTekster,
+): { tekst: string; nr: number } {
+  const [melding, settMelding] = useState({ tekst: "", nr: 0 });
   const forrige = useRef<readonly KontekstElement[] | null>(null);
   const noekkel = liste.map((k) => `${k.id}\u0002${k.label}`).join("\u0001");
   useEffect(() => {
@@ -94,7 +99,8 @@ export function useKontekstMelding(liste: readonly KontekstElement[], tekster: B
       borte.length === 1 ? fyll(tekster.kontekstFjernet, { label: borte[0]?.label ?? "" })
         : borte.length > 1 ? fyll(tekster.kontekstFlereFjernet, { n: borte.length }) : "",
     ].filter(Boolean).join(". ");
-    if (tekst) settMelding(tekst);
+    // `nr` makes the same text a new message: the status node is replaced, and a screen reader says it again.
+    if (tekst) settMelding((m) => ({ tekst, nr: m.nr + 1 }));
   }, [noekkel]);
   return melding;
 }
@@ -122,4 +128,36 @@ export function useKontekstRad(liste: readonly { id: string }[]): (id: string) =
     ...(valgte.has(id) ? { "data-valgt": "true" as const } : {}),
     ...(ny.has(id) && valgte.has(id) ? { "data-blink": "" as const } : {}),
   }), [ider.join("\u0001"), ny]);
+}
+
+/** The key's shape this needs: a `KeyboardEvent`, or an object with these fields. */
+export type TastHendelse = Pick<
+  KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "repeat" | "isComposing"
+> & { target: EventTarget | null };
+
+/** Whether the platform is a Mac, iPhone or iPad: there ⌘ is the key, and Ctrl+E is «end of line». */
+export function erMac(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const n = navigator as Navigator & { userAgentData?: { platform?: string } };
+  return /mac|iphone|ipad/i.test(n.userAgentData?.platform ?? n.platform ?? "");
+}
+
+/** A field that takes text, other than the bar's own: the key belongs to it. */
+function annetTekstfelt(mal: EventTarget | null): boolean {
+  if (typeof Element === "undefined" || !(mal instanceof Element)) return false;
+  if (mal.matches("textarea.cw-bar-field")) return false;
+  return mal.matches("input, textarea, select") || (mal as HTMLElement).isContentEditable
+    || mal.closest("[contenteditable]:not([contenteditable='false'])") !== null;
+}
+
+/**
+ * Whether `e` is the key an app binds to add or remove the row under the pointer (or in focus): ⌘E on a Mac,
+ * Ctrl+E elsewhere (`mac` says which; default from the platform). Not a repeat, not during a composition, no other
+ * modifier, and not while another text field, a contenteditable or a rename has the focus. The bar's own field is the
+ * exception: the focus goes there after the first press, and the next row must still be addable.
+ */
+export function erKontekstTast(e: TastHendelse, mac: boolean = erMac(), tast = "e"): boolean {
+  if (e.key.toLowerCase() !== tast || e.repeat || e.isComposing || e.altKey || e.shiftKey) return false;
+  if (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return false;
+  return !annetTekstfelt(e.target);
 }
