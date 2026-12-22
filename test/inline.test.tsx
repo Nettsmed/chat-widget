@@ -885,13 +885,17 @@ describe("AiInline: on a phone", () => {
     expect(onApenEndret).toHaveBeenLastCalledWith(false, expect.objectContaining({ fokus: true }));
   });
 
-  it("shows the finished card again a moment later: the page may not have had room for it yet", async () => {
+  it("scrolls the card's foot out from under Safari's bar, which scrollIntoView counts as page", async () => {
+    const flytt = vi.fn();
+    vi.stubGlobal("scrollBy", flytt);
     await paaTelefon();
+    const rekt = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 271, 360, 505));
     await trykk("Skriv bedre");
-    expect(fase()).toBe("ferdig");
-    rull.mockClear();
-    act(() => vi.advanceTimersByTime(300));
-    expect(rull.mock.contexts).toContain(kort());
+    expect(flytt).toHaveBeenLastCalledWith(0, 776 + 12 - 714);
+    rekt.mockReturnValue(new DOMRect(0, 40, 360, 760)); // taller than the screen: its top stays in view
+    await trykk("Be om endring");
+    expect(flytt).toHaveBeenLastCalledWith(0, 40 - 12);
+    rekt.mockRestore();
   });
 
   it("the undo line follows what shows when the keyboard pans the page", async () => {

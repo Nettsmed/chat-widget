@@ -95,9 +95,6 @@ function useFokus<M>(
       if (mobilRef.current && erTouch()) getSelection()?.removeAllRanges();
     }
     if (synlig.current) visKortet(kort);
-    // Safari on iOS cannot scroll past the page's old height yet when the card itself makes the page taller.
-    const t = setTimeout(() => { if (synlig.current) visKortet(kort); }, 150);
-    return () => clearTimeout(t);
   }, [okt?.nr, fase, startet, kortRef, feltRef]);
   useTastatur(fase !== undefined, kortRef, synlig);
 

@@ -34,6 +34,9 @@
 .cw-inline button {
   cursor: pointer;
   touch-action: manipulation;
+  /* A slow tap on iOS must not mark the button's own label. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .cw-inline [hidden] {

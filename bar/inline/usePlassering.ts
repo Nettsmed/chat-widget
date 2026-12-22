@@ -5,11 +5,8 @@ import type { InlineRekt } from "./types";
 
 const KORT_BREDDE = 440;
 const KANT = 8;
-
-/** Brings the whole card that `el` is in into view, moving the page no more than needed. */
-export function visKortet(el: Element | null) {
-  el?.closest(".cw-inline-kort")?.scrollIntoView?.({ block: "nearest" });
-}
+/** The same as `scroll-margin` on the card. */
+const LUFT = 12;
 
 /** `rot` is a zero-height line across the app's container: its corner is the origin, its width what there is to use. */
 type Plasser = (el: HTMLElement, rekt: InlineRekt, rot: DOMRect) => void;
@@ -35,6 +32,17 @@ export const plasserKort: Plasser = (el, rekt, rot) => {
 export function synligHoyde(): number {
   const vv = window.visualViewport;
   return vv && Math.abs(vv.scale - 1) < 0.01 ? Math.min(window.innerHeight, vv.height) : window.innerHeight;
+}
+
+/** Brings the whole card that `el` is in into view, moving the page no more than needed. */
+export function visKortet(el: Element | null) {
+  const kort = el?.closest(".cw-inline-kort");
+  if (!kort) return;
+  kort.scrollIntoView?.({ block: "nearest" });
+  // Safari on iOS 26 counts the page behind its floating bar as in view, and leaves the card's foot there.
+  const { top, bottom } = kort.getBoundingClientRect();
+  const mangler = Math.min(bottom + LUFT - synligHoyde(), top - LUFT);
+  if (mangler > 0) window.scrollBy(0, mangler);
 }
 
 /**
