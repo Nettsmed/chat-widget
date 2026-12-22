@@ -872,11 +872,11 @@ describe("AiInline: on a phone", () => {
     act(() => vi.advanceTimersByTime(300));
     rull.mockClear();
     vv.scale = 1.5;
-    act(() => { vv.dispatchEvent(new Event("resize")); });
+    act(() => { vv.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(50); });
     vv.scale = 1;
     const annet = document.body.appendChild(document.createElement("textarea"));
     annet.focus();
-    act(() => { vv.dispatchEvent(new Event("resize")); });
+    act(() => { vv.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(50); });
     annet.remove();
     expect(rull).not.toHaveBeenCalled();
   });
@@ -1023,6 +1023,50 @@ describe("AiInline: on a phone", () => {
     over.mockRestore();
   });
 
+  /** jsdom has no PointerEvent or TouchEvent with a place. */
+  const beroring = (type: string, x: number, y: number) =>
+    Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+      pointerType: "touch", clientX: x, clientY: y, changedTouches: [{ clientX: x, clientY: y }],
+    });
+
+  it("scrolling the page with a finger keeps the list and what is typed; a tap outside closes it", async () => {
+    await paaTelefon();
+    const send = (type: string, x: number, y: number) =>
+      act(() => { document.body.dispatchEvent(beroring(type, x, y)); });
+    send("pointerdown", 100, 100);
+    send("pointercancel", 100, 90); // the browser takes the finger for a scroll
+    expect(fase()).toBe("liste");
+    send("pointerdown", 100, 100);
+    send("pointerup", 100, 160); // moved, on a page with nothing to scroll
+    expect(fase()).toBe("liste");
+    send("pointerdown", 100, 100);
+    send("pointerup", 103, 102);
+    expect(kort()).toBeNull();
+  });
+
+  it("a finger that slides off the pill does not open the card", () => {
+    oppsett(undefined, { ekstra });
+    act(() => vi.advanceTimersByTime(200));
+    const pille = $(".cw-inline-pille")!;
+    act(() => { pille.dispatchEvent(beroring("touchstart", 100, 100)); });
+    act(() => { pille.dispatchEvent(beroring("touchend", 100, 180)); });
+    expect(kort()).toBeNull();
+    act(() => { pille.dispatchEvent(beroring("touchstart", 100, 100)); });
+    act(() => { pille.dispatchEvent(beroring("touchend", 104, 103)); });
+    expect(fase()).toBe("liste");
+  });
+
+  it("a wide touch screen (a phone on its side, a tablet) is still a touch screen", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => Object.assign(new EventTarget(), { matches: q.includes("coarse") }));
+    const fjern = vi.spyOn(Selection.prototype, "removeAllRanges");
+    const { onApenEndret } = await paaTelefon();
+    expect($(".cw-inline")?.dataset.flate).toBe("desktop");
+    expect(document.activeElement).toBe(kort());
+    expect(fjern).toHaveBeenCalled();
+    await tast("Escape");
+    expect(onApenEndret).toHaveBeenLastCalledWith(false, expect.objectContaining({ fokus: false }));
+  });
+
   it("turning the phone is not the keyboard coming up", async () => {
     Object.assign(vv, { width: 402 });
     await paaTelefon();
@@ -1061,7 +1105,7 @@ describe("AiInline: on a phone", () => {
     rull.mockClear();
     for (const hoyde of [658, 714]) {
       vv.height = hoyde;
-      act(() => { vv.dispatchEvent(new Event("resize")); });
+      act(() => { vv.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(50); });
     }
     expect(rull).not.toHaveBeenCalled();
     rekt.mockRestore();

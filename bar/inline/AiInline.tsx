@@ -54,8 +54,16 @@ const SKRIVEFELT = "input, textarea, select, iframe, [contenteditable]:not([cont
 /** What a user scrolls with: wheel, finger, keys, the scrollbar. */
 const GESTER = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
 
-/** Touch: the keyboard is on the screen, and the selection has a menu of its own. A narrow window can have a mouse. */
+/**
+ * Touch: the keyboard is on the screen, and the selection has a menu of its own. Apart from the width: a narrow window
+ * can have a mouse, and a phone on its side is wide.
+ */
 const erTouch = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+
+type Punkt = { clientX: number; clientY: number };
+/** The finger was lifted where it came down. */
+const stoStille = (a: Punkt | null | undefined, b: Punkt | null | undefined) =>
+  !a || !b || Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) <= 20;
 
 /** True once the marked text has stood still, so the pill does not follow a selection being dragged. */
 function useRo(nokkel: string | null): boolean {
@@ -95,14 +103,14 @@ function useFokus<M>(
     if (!fase || !kort) return;
     const naa = document.activeElement;
     const ledig = !naa || naa === document.body || (kort.contains(naa) && naa !== kort);
-    if (fase === "liste" && !mobilRef.current) {
+    if (fase === "liste" && !mobilRef.current && !erTouch()) {
       (feltRef.current ?? kort.querySelector<HTMLElement>("[data-valg]"))?.focus({ preventScroll: true });
     } else if (fase === "liste" || fase === "skriver" || ledig) kort.focus({ preventScroll: true });
     if (fase === "liste" || fase === "skriver") {
       synlig.current = true;
       bruker.current = false;
       // The document's selection keeps the phone's own menu (Copy, Paste) up, over the card. The app marks the text.
-      if (mobilRef.current && erTouch()) getSelection()?.removeAllRanges();
+      if (erTouch()) getSelection()?.removeAllRanges();
     }
     if (synlig.current && !skriverAnnetSted(kort)) visKortet(kort);
   }, [okt?.nr, fase, startet, kortRef, feltRef]);
@@ -217,11 +225,27 @@ function useTrykkUtenfor(aktiv: boolean, rotRef: RefObject<HTMLElement | null>, 
   siste.current = utenfor;
   useEffect(() => {
     if (!aktiv) return;
+    // A finger may be about to scroll, and what is typed must stand: it counts when it is lifted.
+    let finger: PointerEvent | null = null;
     const trykk = (e: PointerEvent) => {
-      if (e.target instanceof Node && !rotRef.current?.contains(e.target)) siste.current();
+      finger = null;
+      if (!(e.target instanceof Node) || rotRef.current?.contains(e.target)) return;
+      if (e.pointerType === "touch") finger = e;
+      else siste.current();
     };
+    const loftet = (e: PointerEvent) => {
+      if (finger && stoStille(finger, e)) siste.current();
+      finger = null;
+    };
+    const avbrutt = () => { finger = null; }; // the browser took it for a scroll
     document.addEventListener("pointerdown", trykk, true);
-    return () => document.removeEventListener("pointerdown", trykk, true);
+    document.addEventListener("pointerup", loftet, true);
+    document.addEventListener("pointercancel", avbrutt, true);
+    return () => {
+      document.removeEventListener("pointerdown", trykk, true);
+      document.removeEventListener("pointerup", loftet, true);
+      document.removeEventListener("pointercancel", avbrutt, true);
+    };
   }, [aktiv, rotRef]);
 }
 
@@ -263,6 +287,7 @@ export function AiInline<M>(p: AiInlineProps<M>) {
   const rotRef = useRef<HTMLDivElement>(null);
   const kortRef = useRef<HTMLDivElement>(null);
   const pilleRef = useRef<HTMLButtonElement>(null);
+  const pilleFinger = useRef<Punkt | null>(null);
   const feltRef = useRef<HTMLInputElement>(null);
   // A press outside gives the focus to what was pressed, so the app must not take it back.
   const trykketUtenfor = useRef(false);
@@ -271,7 +296,7 @@ export function AiInline<M>(p: AiInlineProps<M>) {
     handlinger: p.handlinger, send: p.send, godta: p.godta, tekster, linje,
     onEndret: (apen, markering) => p.onApenEndret?.(apen, {
       markering,
-      fokus: !apen && !(mobil && erTouch()) && !trykketUtenfor.current
+      fokus: !apen && !erTouch() && !trykketUtenfor.current
         && !!kortRef.current?.contains(document.activeElement),
     }),
   });
@@ -299,7 +324,7 @@ export function AiInline<M>(p: AiInlineProps<M>) {
   const visPille = useRo(markert && !okt && p.visPille !== false ? markert.tekst : null);
   usePlassering(rotRef, kortRef, okt?.markering.anker ?? null, plasserKort, `${okt?.nr}`);
   // A new `markering` places the pill again: the same words can be marked another place.
-  usePlassering(rotRef, pilleRef, visPille && markert ? markert.anker : null, plasserPille(mobil), markert);
+  usePlassering(rotRef, pilleRef, visPille && markert ? markert.anker : null, plasserPille(mobil || erTouch()), markert);
   useFokus(okt, mobil, kortRef, feltRef);
   useTrykkUtenfor(okt?.fase === "liste", rotRef, () => {
     trykketUtenfor.current = true;
@@ -321,7 +346,12 @@ export function AiInline<M>(p: AiInlineProps<M>) {
       {visPille ? (
         // The press must not take the selection from the editor: not the mouse's, and not the tap's.
         <button ref={pilleRef} type="button" className="cw-inline-pille" onMouseDown={(e) => e.preventDefault()}
-          onTouchEnd={(e) => { if (e.cancelable) { e.preventDefault(); apne(); } }} onClick={() => apne()}>
+          onTouchStart={(e) => { pilleFinger.current = e.changedTouches?.[0] ?? null; }}
+          onTouchEnd={(e) => {
+            if (!e.cancelable || !stoStille(pilleFinger.current, e.changedTouches?.[0])) return;
+            e.preventDefault();
+            apne();
+          }} onClick={() => apne()}>
           {tekster.pille} {snarveier && visTaster ? <kbd className="cw-inline-tast" aria-hidden="true">⌘J</kbd> : null}
         </button>
       ) : null}
