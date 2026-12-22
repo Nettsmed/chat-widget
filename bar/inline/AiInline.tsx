@@ -150,6 +150,15 @@ function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synl
       full = Math.max(full, vv.height);
       // The browser's own bar takes less than a keyboard, and then the user may have scrolled away.
       tastatur ||= krympet && full - vv.height > 100;
+      senere();
+    };
+    // Safari on iOS 27 can move the page while the user types, and «Send» then lies in the strip its bar takes.
+    const skrevet = (e: Event) => {
+      if (full - vv.height <= 100 || !kortRef.current?.contains(e.target as Node)) return;
+      tastatur = true;
+      senere();
+    };
+    const senere = () => {
       cancelAnimationFrame(ramme);
       // After `usePlassering`, which puts the card at the text in the next frame.
       ramme = requestAnimationFrame(() => { ramme = requestAnimationFrame(vis); });
@@ -163,8 +172,10 @@ function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synl
       else if (!felt && synlig.current) visKortet(kortRef.current);
     };
     vv.addEventListener("resize", endret);
+    document.addEventListener("input", skrevet);
     return () => {
       cancelAnimationFrame(ramme);
+      document.removeEventListener("input", skrevet);
       vv.removeEventListener("resize", endret);
     };
   }, [apen, kortRef, synlig]);

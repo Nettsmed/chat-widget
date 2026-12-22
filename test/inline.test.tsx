@@ -993,6 +993,29 @@ describe("AiInline: on a phone", () => {
     vertsel.remove();
   });
 
+  it("typing brings the field back: Safari can move the page under it, and «Send» then lies under its bar", async () => {
+    await paaTelefon();
+    await trykk("Skriv bedre");
+    await trykk("Be om endring");
+    vv.height = 404;
+    act(() => { vv.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(50); });
+    const rekt = staar(380, 50);
+    const felt = $<HTMLInputElement>(".cw-inline-ekstrafelt input")!;
+    const skriv = () => act(() => {
+      felt.dispatchEvent(new Event("input", { bubbles: true }));
+      vi.advanceTimersByTime(50);
+    });
+    rull.mockClear();
+    skriv();
+    expect(rull.mock.contexts).toContain($(".cw-inline-ekstrafelt"));
+    vv.height = 714; // no keyboard on the screen: nothing covers it
+    act(() => { vv.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(50); });
+    rull.mockClear();
+    skriv();
+    expect(rull).not.toHaveBeenCalled();
+    rekt.mockRestore();
+  });
+
   it("turning the phone is not the keyboard coming up", async () => {
     Object.assign(vv, { width: 402 });
     await paaTelefon();
