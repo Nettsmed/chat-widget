@@ -58,8 +58,12 @@ function visHele(el: Element, block: "nearest" | "center") {
   el.scrollIntoView?.({ block, behavior: "instant" });
   const { top, bottom } = el.getBoundingClientRect();
   const { topp, bunn } = synligDel();
-  const mangler = Math.min(bottom + LUFT - bunn, top - LUFT - topp);
-  if (mangler > 0) rulleflate(el)?.scrollBy({ top: mangler, behavior: "instant" });
+  const nede = bottom + LUFT - bunn;
+  const oppe = top - LUFT - topp;
+  let mangler = 0;
+  if (nede > 0 && oppe > 0) mangler = Math.min(nede, oppe);
+  else if (nede < 0 && oppe < 0) mangler = Math.max(nede, oppe);
+  if (mangler) rulleflate(el)?.scrollBy({ top: mangler, behavior: "instant" });
 }
 
 /** Brings the whole card that `el` is in into view. */
@@ -68,11 +72,19 @@ export function visKortet(el: Element | null) {
   if (kort) visHele(kort, "nearest");
 }
 
-/** Brings a field in the card out from behind the keyboard. */
+/**
+ * Brings a field in the card out from behind the keyboard, with the whole card where there is room for it: Safari puts
+ * the field in the middle, and the suggestion the user writes about is then cut.
+ */
 export function visFeltet(felt: Element) {
-  const { top, bottom } = felt.getBoundingClientRect();
+  const dekket = (el: Element) => {
+    const { top, bottom } = el.getBoundingClientRect();
+    return top < synligDel().topp || bottom > synligDel().bunn;
+  };
+  if (dekket(felt)) visHele(felt, "center");
   const { topp, bunn } = synligDel();
-  if (top < topp || bottom > bunn) visHele(felt, "center");
+  const kort = felt.closest(".cw-inline-kort");
+  if (kort && kort.getBoundingClientRect().height + 2 * LUFT <= bunn - topp && dekket(kort)) visHele(kort, "nearest");
 }
 
 /**
