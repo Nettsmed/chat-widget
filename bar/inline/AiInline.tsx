@@ -11,7 +11,7 @@ import type {
 } from "./types";
 import { useAngrelinje, type Angrelinje } from "./useAngrelinje";
 import { useInlineOkt, type InlineOkt } from "./useInlineOkt";
-import { plasserKort, plasserPille, usePlassering, visFeltet, visKortet } from "./usePlassering";
+import { plasserKort, plasserPille, synligDel, usePlassering, visFeltet, visKortet } from "./usePlassering";
 import { Valgliste } from "./Valgliste";
 
 export type InlineApenInfo<M> = {
@@ -67,6 +67,12 @@ function useRo(nokkel: string | null): boolean {
   return nokkel !== null && rolig === nokkel;
 }
 
+/** The user writes in another field, so the page is theirs to place. */
+function skriverAnnetSted(kort: HTMLElement | null): boolean {
+  const naa = document.activeElement;
+  return !!naa && naa !== document.body && !kort?.contains(naa);
+}
+
 /** Focus and view per phase. The focus is taken when the user opens or starts, and never from another field later. */
 function useFokus<M>(
   okt: InlineOkt<M> | null, mobil: boolean, kortRef: RefObject<HTMLElement | null>,
@@ -94,7 +100,7 @@ function useFokus<M>(
       // The document's selection keeps the phone's own menu (Copy, Paste) up, over the card. The app marks the text.
       if (mobilRef.current && erTouch()) getSelection()?.removeAllRanges();
     }
-    if (synlig.current) visKortet(kort);
+    if (synlig.current && !skriverAnnetSted(kort)) visKortet(kort);
   }, [okt?.nr, fase, startet, kortRef, feltRef]);
   useTastatur(fase !== undefined, kortRef, synlig);
 
@@ -103,7 +109,8 @@ function useFokus<M>(
     if (!fase) return;
     const les = () => {
       const r = kortRef.current?.getBoundingClientRect();
-      if (r) synlig.current = !bruker.current || (r.top >= 0 && r.bottom <= window.innerHeight + 1);
+      const { topp, bunn } = synligDel();
+      if (r) synlig.current = !bruker.current || (r.top >= topp && r.bottom <= bunn + 1);
     };
     const merk = () => { bruker.current = true; };
     document.addEventListener("scroll", les, { capture: true, passive: true });
@@ -114,7 +121,8 @@ function useFokus<M>(
     };
   }, [fase, kortRef]);
   useLayoutEffect(() => {
-    if ((fase === "skriver" || okt?.brukFeil) && synlig.current) visKortet(kortRef.current);
+    if (fase !== "skriver" && !okt?.brukFeil) return;
+    if (synlig.current && !skriverAnnetSted(kortRef.current)) visKortet(kortRef.current);
   }, [fase, okt?.tekst, okt?.statuser, okt?.brukFeil, kortRef]);
 }
 
@@ -130,10 +138,8 @@ function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synl
       const krympet = vv.height < forrige;
       forrige = vv.height;
       full = Math.max(full, vv.height);
-      const naa = document.activeElement;
-      const iKortet = !!kortRef.current?.contains(naa);
-      if (!iKortet && naa && naa !== document.body) return; // the user writes somewhere else
-      const felt = iKortet ? naa?.closest(".cw-inline-composer") : null;
+      if (skriverAnnetSted(kortRef.current)) return;
+      const felt = document.activeElement?.closest(".cw-inline-composer");
       if (!felt) {
         if (synlig.current) visKortet(kortRef.current);
         return;

@@ -897,11 +897,11 @@ describe("AiInline: on a phone", () => {
     await paaTelefon();
     const rekt = staar(271, 505);
     await trykk("Skriv bedre");
-    expect(flytt).toHaveBeenLastCalledWith(0, 776 + 12 - 714);
+    expect(flytt).toHaveBeenLastCalledWith({ top: 776 + 12 - 714, behavior: "instant" });
     rekt.mockRestore();
     staar(40, 760); // taller than the screen: its top stays in view
     await trykk("Be om endring");
-    expect(flytt).toHaveBeenLastCalledWith(0, 40 - 12);
+    expect(flytt).toHaveBeenLastCalledWith({ top: 40 - 12, behavior: "instant" });
   });
 
   it("in a fixed panel the page behind stays, and in a scroll pane the pane moves", async () => {
@@ -918,8 +918,26 @@ describe("AiInline: on a phone", () => {
     Object.defineProperties(vert, maal);
     await trykk("Be om endring");
     expect(side).not.toHaveBeenCalled();
-    expect(rute).toHaveBeenLastCalledWith(0, 74);
+    expect(rute).toHaveBeenLastCalledWith({ top: 74, behavior: "instant" });
     rekt.mockRestore();
+  });
+
+  it("an answer that comes while the user types in another field does not move the page", async () => {
+    let gi: (h: BarHendelse) => void = () => {};
+    oppsett(async function* () {
+      yield await new Promise<BarHendelse>((ok) => { gi = ok; });
+      yield { type: "ferdig" as const };
+    });
+    act(() => vi.advanceTimersByTime(200));
+    await trykk("Spør AI");
+    await trykk("Skriv bedre");
+    const annet = document.body.appendChild(document.createElement("textarea"));
+    annet.focus();
+    rull.mockClear();
+    await act(async () => { gi({ type: "tekst", delta: NY }); await vi.advanceTimersByTimeAsync(0); });
+    expect(fase()).toBe("ferdig");
+    expect(rull).not.toHaveBeenCalled();
+    annet.remove();
   });
 
   it("a field the user scrolled away from stays away when the keyboard or the browser's bar goes", async () => {

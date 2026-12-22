@@ -54,11 +54,12 @@ function rulleflate(el: Element): Element | Window | null {
  * and the keyboard as in view, and leaves the foot there, so the rest is measured. The top wins if not all fits.
  */
 function visHele(el: Element, block: "nearest" | "center") {
-  el.scrollIntoView?.({ block });
+  // Not smooth, also where the page is: the place is read right after.
+  el.scrollIntoView?.({ block, behavior: "instant" });
   const { top, bottom } = el.getBoundingClientRect();
   const { topp, bunn } = synligDel();
   const mangler = Math.min(bottom + LUFT - bunn, top - LUFT - topp);
-  if (mangler > 0) rulleflate(el)?.scrollBy(0, mangler);
+  if (mangler > 0) rulleflate(el)?.scrollBy({ top: mangler, behavior: "instant" });
 }
 
 /** Brings the whole card that `el` is in into view. */
