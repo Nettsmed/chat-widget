@@ -57,3 +57,20 @@ describe("cssBrudd catches what the contract forbids", () => {
     expect(brudd("box-shadow: 0 0 0 3px var(--primary-soft);")).toEqual([]);
   });
 });
+
+describe("the icon button and the CI workflow", () => {
+  it(".cw-bar-icon is a positioned box, so a badge or a focus ring can sit on it", () => {
+    const regel = /(?:^|\n)\.cw-bar-icon \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(regel).toMatch(/position:\s*relative/);
+  });
+
+  it("every CI job states its token permissions, the tag guard included", () => {
+    const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+    const jobber = ci.split(/^jobs:\n/m)[1]?.split(/^  (?=[\w-]+:\s*$)/m).filter(Boolean) ?? [];
+    expect(jobber.length).toBeGreaterThanOrEqual(3);
+    const uten = jobber.filter((j) => !/^ {4}permissions:\n(?: {6}[\w-]+: \w+\n)+/m.test(j)).map((j) => j.split(":")[0]);
+    expect(uten).toEqual([]);
+    const vakt = jobber.find((j) => j.startsWith("tag-guard:")) ?? "";
+    expect(vakt).toMatch(/permissions:\n\s+contents: read/);
+  });
+});
