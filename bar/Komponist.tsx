@@ -3,7 +3,7 @@
 import {
   useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject,
 } from "react";
-import { fokuserFelt } from "./fokus";
+import { fokuserFelt, merkBrukt } from "./fokus";
 import { KontekstBrikker } from "./KontekstBrikker";
 import { useKontekstMelding } from "./kontekst";
 import { SendIkon, StoppIkon } from "./ikoner";
@@ -125,8 +125,9 @@ export function Komponist(p: Props) {
         data-kontekst-apen={apen && liste.length > 0 ? "true" : undefined}>
         <KontekstBrikker chip={p.kontekstChip} liste={liste} onFjern={p.onFjernKontekst} tekster={p.tekster}
           fokus={fokus} apen={apen} settApen={settApen} />
-        {/* Always here, also before its first text: a live region that arrives with its text is not announced. */}
-        <span className="cw-bar-sr" role="status">
+        {/* Always here, also before its first text: a live region that arrives with its text is not announced. Not
+            atomic: a new chip message or answer is read alone, not together with the other one. */}
+        <span className="cw-bar-sr" role="status" aria-atomic="false">
           {p.kontekstListe ? <span key={`k${melding.nr}`}>{melding.tekst}</span> : null}
           <span key={`t${p.traadMelding.nr}`} data-traad="">{p.traadMelding.tekst}</span>
         </span>
@@ -139,6 +140,7 @@ export function Komponist(p: Props) {
             placeholder={p.tekster.plassholder}
             aria-label={p.tekster.plassholder}
             enterKeyHint="send"
+            onFocus={(e) => merkBrukt(e.target)}
             onChange={(e) => p.onTekst(e.target.value)}
             onKeyDown={p.onTast}
           />
