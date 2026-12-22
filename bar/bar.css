@@ -1183,6 +1183,11 @@
   max-width: 30%;
 }
 
+/* In a row that does not wrap the chips (30%), the field and the tools must all fit a 320px phone: 6rem for the field. */
+.cw-bar-sheet[data-lav] .cw-bar-composer:has(.cw-bar-ctx) .cw-bar-field-slot {
+  min-width: 6rem;
+}
+
 /* Open «+N» on its side: the chips wrap over the full width and the field has its row below, as in a portrait sheet. */
 .cw-bar-sheet[data-lav] .cw-bar-composer[data-kontekst-apen] {
   flex-wrap: wrap;

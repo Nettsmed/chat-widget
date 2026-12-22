@@ -252,6 +252,33 @@ describe("two status regions: the capsule's and the chips'", () => {
   });
 });
 
+describe("a narrow composer: the chips' own row is for the inline bar only", () => {
+  const smal = (telefon: boolean) => {
+    vi.stubGlobal("matchMedia", (q: string) => ({
+      matches: telefon && !q.includes("reduced-motion"), media: q, addEventListener: () => {}, removeEventListener: () => {},
+    }));
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("cw-bar-composer") ? 300 : this.classList.contains("cw-bar-ctx") ? 200 : 0;
+    });
+    const el = document.createElement("div");
+    document.body.append(el);
+    const r = createRoot(el);
+    act(() => r.render(<AiBar tolkKommando={() => ({ slag: "tom" })} send={svar} kontekst={null}
+      kontekstListe={[A, B]} onFjernKontekst={() => {}} />));
+    if (telefon) act(() => el.querySelector<HTMLButtonElement>(".cw-bar-pill")!.click());
+    const mal = el.querySelector(".cw-bar-composer")?.hasAttribute("data-smal");
+    act(() => r.unmount());
+    el.remove();
+    vi.unstubAllGlobals();
+    return mal;
+  };
+
+  it("the inline bar marks it, the sheet does not (there the lower sheet's own limit on the chips holds)", () => {
+    expect(smal(false)).toBe(true);
+    expect(smal(true)).toBe(false);
+  });
+});
+
 describe("smaller faults", () => {
   it("a label with $ or braces in it is written as it is", () => {
     tegn([{ id: "x", label: "Pris $& {n} $1" }]);

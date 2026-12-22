@@ -411,6 +411,24 @@ describe("context chips: focus after a removal", () => {
     expect(document.activeElement).toBe(annet);
   });
 
+  it("a neighbour that takes the focus and then folds into «+N» hands it to «+N», not the body", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("cw-bar-ctx-chip")) return this.textContent?.includes("LANG") ? 400 : 30;
+      return this.classList.contains("cw-bar-ctx-more") ? 40 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("cw-bar-ctx") ? 260 : 0;
+    });
+    const lang = { id: "l", label: "LANG navn" };
+    act(() => rot.render(<Styrt start={[{ id: "a", label: "Aa" }, { id: "b", label: "Bb" }, lang,
+      { id: "d", label: "Dd" }]} />));
+    expect(navn(synlige())).toEqual(["Aa", "Bb"]);
+    act(() => fjernKnapp("Bb")?.focus());
+    act(() => fjernKnapp("Bb")?.click());
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(mer());
+  });
+
   it("after a touch it does not raise the keyboard: the composer takes the focus, not the field", () => {
     act(() => rot.render(<Styrt start={[A]} />));
     const x = fjernKnapp("Rad A");

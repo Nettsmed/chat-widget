@@ -69,7 +69,8 @@ function usePlass(
     const el = rad.current;
     if (!el) return;
     const komp = el.closest(".cw-bar-composer");
-    komp?.toggleAttribute("data-smal", komp.clientWidth < SMAL_PX);
+    // Not in the sheet: there the chips have a row of their own already, and the lower sheet limits them (data-lav).
+    komp?.toggleAttribute("data-smal", komp.clientWidth < SMAL_PX && !komp.closest(".cw-bar-sheet"));
     el.setAttribute("data-maal", "");
     const bredder = [...el.querySelectorAll<HTMLElement>(":scope > .cw-bar-ctx-chip")].map((c) => c.offsetWidth);
     const pluss = el.querySelector<HTMLElement>(".cw-bar-ctx-more")?.offsetWidth ?? 0;
@@ -259,6 +260,18 @@ export function KontekstBrikker(p: BrikkeProps) {
     settApen(false);
   };
   const synlige = usePlass(rad, noekkel, antall, apen, maalt, lukkSelv);
+  // The chip that holds the focus can fold into «+N» when the row is measured again (a long neighbour took the focus
+  // after a removal): the focus then goes to «+N», not to the body.
+  const holdt = useRef("");
+  useLayoutEffect(() => {
+    const k = holdt.current;
+    const i = keys.indexOf(k);
+    if (!k || apen || i < synlige) return;
+    const na = ((rad.current?.getRootNode() ?? document) as Document | ShadowRoot).activeElement;
+    if (na && na !== document.body && !na.closest("[hidden]")) return;
+    holdt.current = "";
+    rad.current?.querySelector<HTMLElement>(".cw-bar-ctx-more")?.focus({ preventScroll: true });
+  }, [synlige, apen, noekkel]);
   const fjerning = useFjerning({ liste, onFjern: p.onFjern, fokus, rad, keys, noekkel });
   useEffect(() => { if (apen && antall < 2) lukkSelv(); }, [apen, antall]);
   // The focus follows the toggle when the toggle had it: the button that was pressed goes away with the state. Closing
@@ -287,7 +300,9 @@ export function KontekstBrikker(p: BrikkeProps) {
     <span className="cw-bar-chip-slot">
       {chip}
       <ul ref={rad} id={radId} className="cw-bar-ctx" role="list" aria-label={tekster.kontekstTittel}
-        data-apen={apen ? "true" : undefined} onKeyDown={ikkeGjenta}>
+        data-apen={apen ? "true" : undefined} onKeyDown={ikkeGjenta}
+        onFocus={(e) => { holdt.current = e.target.closest<HTMLElement>(".cw-bar-ctx-chip")?.dataset.nokkel ?? ""; }}
+        onBlur={(e) => { if (e.relatedTarget) holdt.current = ""; }}>
         <Brikker {...p} keys={keys} synlige={synlige} ny={ny} fjerning={fjerning} />
         <li className="cw-bar-ctx-extra" hidden={apen || skjulte === 0}>
           <MerKnapp radId={radId} skjulte={apen ? Math.max(1, antall - 1) : skjulte} nytt={nytt} tekster={tekster}

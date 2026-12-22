@@ -179,6 +179,31 @@ async function skrevetTrinn() {
   }
 }
 
+/** A low narrow sheet over a keyboard: with chips Send and the field stay on the screen. */
+async function smalLav() {
+  for (const [w, vh] of [[320, 219], [360, 215], [390, 210], [480, 150]]) {
+    for (const n of [1, 8]) {
+      const side = await browser.newPage({ viewport: { width: w, height: 844 }, hasTouch: true, isMobile: true });
+      await side.addInitScript(FALSK_TASTATUR);
+      await apne(side, `?chips=${n}`);
+      await side.locator(".cw-bar-field").focus();
+      await side.evaluate((x) => window.tastatur(x), 844 - vh);
+      await side.waitForTimeout(250);
+      const r = await side.evaluate(() => {
+        const s = document.querySelector(".cw-bar-send").getBoundingClientRect();
+        const f = document.querySelector(".cw-bar-field-slot").getBoundingClientRect();
+        const vv = window.visualViewport;
+        return { lav: document.querySelector(".cw-bar-sheet").hasAttribute("data-lav"), send: [Math.round(s.left), Math.round(s.right)],
+          sendInne: s.left >= 0 && s.right <= innerWidth + 0.5 && s.bottom <= vv.height + 0.5,
+          feltInne: f.left >= 0 && f.right <= innerWidth + 0.5 && f.width >= 100 };
+      });
+      sjekk(`${w}x${vh} visible, keyboard, ${n} chips: field and Send on screen`, r.sendInne && r.feltInne, JSON.stringify(r));
+      await bilde(side, `${w}x${vh}-lav-${n}`);
+      await side.close();
+    }
+  }
+}
+
 /** A narrow window with the bar inline (no sheet): Send stays inside the composer, nothing scrolls sideways. */
 async function smalInline() {
   for (const w of [320, 340, 360, 380, 400, 420, 440, 460, 480, 520, 600]) {
@@ -232,7 +257,7 @@ async function tastaturTilstander(side, tag, kb) {
   await bilde(side, `${tag}-tastatur-forslag`);
 }
 
-for (const [width, height, touch] of process.env.KUN === "inline" ? [] : STORRELSER) {
+for (const [width, height, touch] of process.env.KUN ? [] : STORRELSER) {
   const side = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch && width < 760 });
   await side.addInitScript(FALSK_TASTATUR);
   const tag = `${width}x${height}`;
@@ -254,8 +279,10 @@ for (const [width, height, touch] of process.env.KUN === "inline" ? [] : STORREL
   if (touch) await tastaturTilstander(side, tag, width === 844 ? 200 : 336);
   await side.close();
 }
-if (process.env.KUN !== "inline") { await lavTrinn(); await skrevetTrinn(); }
-await smalInline();
+const KUN = process.env.KUN;
+if (!KUN) { await lavTrinn(); await skrevetTrinn(); }
+if (!KUN || KUN === "lav") await smalLav();
+if (!KUN || KUN === "inline") await smalInline();
 await browser.close();
 await server.close();
 process.exit(feil ? 1 : 0);

@@ -36,6 +36,9 @@ All new props are optional [TSK-22702]: an app that gives none sees the same cal
   the user went to meanwhile. With chips, the inline bar wraps the field below them in a narrow window instead of
   pushing Send out (the chips have a row of their own under 500px, and Send stays on the field's row). The edge of an
   opened box with more chips fades softly instead of showing a line; a folded row has no such mark.
+- In a low sheet over a keyboard the chips no longer push the field and Send off a narrow phone (the narrow-bar row is
+  for the inline bar only; the field's minimum is 6rem there). A chip that takes the focus after a removal and then
+  folds into «+N» hands the focus to «+N».
 - `erKontekstTast` returns false for a keydown without `key`. A slow removal of the last chip also leaves the focus
   alone. When the list closes itself with the focus on the arrow, the focus goes to «+N» or the field.
 - The status line keeps its `role="status"` node: only the text inside it is replaced, so screen readers announce it.
