@@ -152,8 +152,18 @@ function useFelt<K>(
   // Whether a command is running.
   const kjorer = useRef(false);
   // An error from a command is about the chips it ran on: when they change afterwards, it no longer says anything.
+  // The key is taken when the error is first rendered: a change the command made itself came in the same render.
   const kontekstNokkel = kontekstListe?.map((k) => k.id).join("\u0001");
-  useEffect(() => { settUtfall((u) => (u?.ok === false ? null : u)); }, [kontekstNokkel]);
+  const feilVist = useRef<{ utfall: Utfall; nokkel: string | undefined } | null>(null);
+  useEffect(() => {
+    if (utfall?.ok !== false) {
+      feilVist.current = null;
+    } else if (feilVist.current?.utfall !== utfall) {
+      feilVist.current = { utfall, nokkel: kontekstNokkel };
+    } else if (feilVist.current.nokkel !== kontekstNokkel) {
+      settUtfall(null);
+    }
+  }, [utfall, kontekstNokkel]);
 
   const endreTekst = (ny: string) => { sett(ny); settUtfall(null); settVenter(false); };
   const sporr = (q: string, nesten: boolean): boolean => {

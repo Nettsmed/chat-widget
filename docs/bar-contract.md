@@ -370,7 +370,7 @@ Rules:
 - Enter runs `kjor` on `grep`, shows the error on `feil`, and calls `send` on `ai`. ⌘⏎ calls `send` whatever the reading
   says. Prefixes that force AI («?», «/», «ai ») are the app's business inside `tolkKommando`.
 - The error a command left in the hint line (`{ ok: false, feil }`) goes when the app's `kontekstListe` changes
-  afterwards, since it was about the chips it ran on. A receipt («Kjørt», with «Angre») stays until the next keystroke.
+  afterwards, since it was about the chips it ran on; a change the command made itself before it returned is not "afterwards". A receipt («Kjørt», with «Angre») stays until the next keystroke.
 - `nestenKommando` means the text looks like a mistyped command: the bar shows the answer but holds any action until
   the user confirms.
 - The four readings mirror `feltModus` in Utsikt (tom, kommando, agent, feil), so Utsikt's adapter is thin.
@@ -398,11 +398,11 @@ Rules:
 - An unknown `type`, or a known type without its fields, is ignored, so the format can grow.
 - «Prøv igjen» on the last turn answers in place: `send` gets the same text, the turns before it as `historikk` and
   nothing else. On an older failed turn it asks again at the end of the thread, with the whole history (every finished
-  turn); the failed turn stays as it was.
+  turn); the failed turn stays as it was. A held Enter on the button asks once.
 - A screen reader does not hear the thread, since a live thread reads the whole answer again on every chunk. A status
   region in the field row (always there, also before its first text) says the current status line («Tenker …» before
   the first) while an answer runs, and the finished answer once, as a new message each time, so two identical questions
-  in a row are both announced. A failed turn is the `role="alert"` of its error line. Another conversation shown, or a
+  in a row are both announced. The region is not atomic, so a chip message is not read together with the last answer. A failed turn is the `role="alert"` of its error line. Another conversation shown, or a
   thread read from storage, is silent.
 - A controlled thread (`traad`): a turn the bar has finished stays finished when the app hands back an older copy that
   still shows it running. Other turns that show `venter` or `strommer` with no stream behind them come back stopped,

@@ -2,7 +2,7 @@
 // AR-1252, the bar: what a screen reader hears, «Prøv igjen» on an older turn, a controlled thread that hands back an
 // older copy, two sheets at once, an error left in the hint line, and the paths no test covered before.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, type ReactNode } from "react";
+import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
   AiBar, type AiBarHandle, type AiBarProps, type BarHendelse, type BarTraad, type KontekstElement, type Send,
@@ -285,6 +285,81 @@ describe("a kept draft and the focus after a chip goes", () => {
     await act(async () => fjern.click());
     expect(document.activeElement).toBe(felt());
     expect([felt().selectionStart, felt().selectionEnd]).toEqual([11, 11]);
+  });
+});
+
+describe("a command that changes the chips and then fails", () => {
+  const A: KontekstElement = { id: "a", label: "Rad A" };
+  const B: KontekstElement = { id: "b", label: "Rad B" };
+
+  it("keeps its own error: the chip change it made itself is not a later one", async () => {
+    let settListe: (l: KontekstElement[]) => void = () => {};
+    function Vert() {
+      const [liste, sett] = useState([A, B]);
+      settListe = sett;
+      return <AiBar tolkKommando={tolk} send={() => strom()} kontekst={KONTEKST} kontekstListe={liste}
+        onFjernKontekst={() => {}} />;
+    }
+    act(() => rot.render(<Vert />));
+    kjorMock.mockImplementationOnce((async () => {
+      await new Promise((f) => setTimeout(f, 40));
+      settListe([A]);
+      return { ok: false, feil: "1 av 2 feilet" };
+    }) as never);
+    skriv("w fre");
+    await enter();
+    await act(async () => { await new Promise((f) => setTimeout(f, 120)); });
+    expect(en(".cw-bar-hint")?.textContent).toContain("1 av 2 feilet");
+    act(() => settListe([]));
+    expect(en(".cw-bar-hint")?.textContent).not.toContain("1 av 2 feilet");
+  });
+});
+
+describe("review follow-ups", () => {
+  const A: KontekstElement = { id: "a", label: "Rad A" };
+
+  it("a chip message does not read the whole last answer again: the status region is not atomic", async () => {
+    tegn(() => strom({ type: "tekst", delta: "Et langt svar" }, { type: "ferdig" }), {
+      kontekstListe: [A], onFjernKontekst: () => {},
+    });
+    await spor("hva haster?");
+    expect(region()!.textContent).toContain("Et langt svar");
+    expect(region()!.getAttribute("aria-atomic")).toBe("false");
+  });
+
+  it("a held Enter on «Prøv igjen», oldest or last, is ignored; the first press is not", async () => {
+    const send = tegn(() => strom({ type: "feil", melding: "Nei." }));
+    await spor("a");
+    await spor("b");
+    const knapper = [...vert.querySelectorAll<HTMLButtonElement>("button")].filter((b) => b.textContent === "Prøv igjen");
+    expect(knapper).toHaveLength(2);
+    for (const k of knapper) {
+      const tast = (repeat: boolean) => {
+        const e = new KeyboardEvent("keydown", { key: "Enter", repeat, bubbles: true, cancelable: true });
+        k.dispatchEvent(e);
+        return e.defaultPrevented;
+      };
+      expect(tast(true)).toBe(true);
+      expect(tast(false)).toBe(false);
+    }
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("on a computer a caret the user put at the start stays when the last chip goes", async () => {
+    let liste = [A];
+    const tegnListe = () => act(() => rot.render(
+      <AiBar tolkKommando={tolk} send={() => strom()} kontekst={KONTEKST} kontekstListe={liste}
+        onFjernKontekst={(id) => { liste = liste.filter((k) => k.id !== id); tegnListe(); }} />));
+    tegnListe();
+    skriv("mitt utkast");
+    act(() => felt().focus());
+    act(() => felt().setSelectionRange(0, 0));
+    const fjern = [...vert.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.getAttribute("aria-label") === "Fjern Rad A")!;
+    act(() => fjern.focus());
+    await act(async () => fjern.click());
+    expect(document.activeElement).toBe(felt());
+    expect([felt().selectionStart, felt().selectionEnd]).toEqual([0, 0]);
   });
 });
 

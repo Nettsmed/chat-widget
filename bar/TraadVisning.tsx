@@ -59,7 +59,8 @@ function Svar({ tur, tekster, renderData, provIgjen }: { tur: BarTur } & Omit<Pr
         <div className="cw-bar-error" role="alert">
           <span>{tur.feil}</span>
           {tur.kanProvesIgjen === false ? null : (
-            <button type="button" className="cw-bar-button" onClick={() => provIgjen(tur.id)}>
+            <button type="button" className="cw-bar-button" onClick={() => provIgjen(tur.id)}
+              onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }}>
               {tekster.provIgjen}
             </button>
           )}
