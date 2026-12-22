@@ -133,7 +133,7 @@ export function useKontekstRad(liste: readonly { id: string }[]): (id: string) =
 /** The key's shape this needs: a `KeyboardEvent`, or an object with these fields. */
 export type TastHendelse = Pick<
   KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "repeat" | "isComposing"
-> & { target: EventTarget | null };
+> & { target: EventTarget | null; composedPath?: () => EventTarget[] };
 
 /** Whether the platform is a Mac, iPhone or iPad: there ⌘ is the key, and Ctrl+E is «end of line». */
 export function erMac(): boolean {
@@ -142,10 +142,16 @@ export function erMac(): boolean {
   return /mac|iphone|ipad/i.test(n.userAgentData?.platform ?? n.platform ?? "");
 }
 
+/** Input types that take no text. */
+const KNAPPETYPER: ReadonlySet<string> = new Set(["checkbox", "radio", "range", "button", "submit", "reset", "image"]);
+
 /** A field that takes text, other than the bar's own: the key belongs to it. */
-function annetTekstfelt(mal: EventTarget | null): boolean {
+function annetTekstfelt(mal: EventTarget | null | undefined): boolean {
   if (typeof Element === "undefined" || !(mal instanceof Element)) return false;
   if (mal.matches("textarea.cw-bar-field")) return false;
+  // A tick, a choice, a slider and a button take no text: ⌘E still works after one of them has the focus.
+  if (mal instanceof HTMLInputElement && KNAPPETYPER.has(mal.type)) return false;
+  if (mal.matches("button")) return false;
   return mal.matches("input, textarea, select") || (mal as HTMLElement).isContentEditable
     || mal.closest("[contenteditable]:not([contenteditable='false'])") !== null;
 }
@@ -159,5 +165,6 @@ function annetTekstfelt(mal: EventTarget | null): boolean {
 export function erKontekstTast(e: TastHendelse, mac: boolean = erMac(), tast = "e"): boolean {
   if (e.key.toLowerCase() !== tast || e.repeat || e.isComposing || e.altKey || e.shiftKey) return false;
   if (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return false;
-  return !annetTekstfelt(e.target);
+  // Inside a shadow root `target` is the host; the path starts at the element that really has the focus.
+  return !annetTekstfelt(e.composedPath?.()[0] ?? e.target);
 }

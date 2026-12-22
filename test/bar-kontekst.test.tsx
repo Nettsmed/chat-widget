@@ -62,6 +62,7 @@ const fjernKnapp = (label: string) => vert.querySelector<HTMLButtonElement>(`but
 const merKnapp = () => vert.querySelector<HTMLButtonElement>(".cw-bar-ctx-more");
 /** The «+N» button, or null while its row is hidden (nothing is folded). */
 const mer = () => { const m = merKnapp(); return m && !m.closest("[hidden]") ? m : null; };
+const lukkKnapp = () => vert.querySelector<HTMLButtonElement>(".cw-bar-ctx-close");
 const melding = () => vert.querySelector(".cw-bar-sr")?.textContent ?? "";
 
 function skriv(tekst: string) {
@@ -215,10 +216,32 @@ describe("context chips: more than fit", () => {
     expect(mer()?.getAttribute("aria-label")).toBe("+3, vis 3 til");
     act(() => mer()?.click());
     expect(navn(synlige())).toEqual(["Rad A", "Rad B", "Rad C", "Rad D", "Rad E"]);
-    expect(mer()?.getAttribute("aria-expanded")).toBe("true");
-    expect(mer()?.getAttribute("aria-label")).toBe("Vis færre");
-    act(() => mer()?.click());
+    expect(mer()).toBeNull();
+    expect(lukkKnapp()?.getAttribute("aria-expanded")).toBe("true");
+    expect(lukkKnapp()?.getAttribute("aria-label")).toBe("Vis færre, 5 totalt");
+    act(() => lukkKnapp()?.click());
     expect(synlige()).toHaveLength(2);
+  });
+
+  it("the collapse button stands outside the scrolling box, so a scroll never takes it away", () => {
+    medBredde(260, 100);
+    tegn({ kontekstListe: fem, onFjernKontekst: vi.fn() });
+    expect(lukkKnapp()).toBeNull();
+    act(() => mer()?.click());
+    const knapp = lukkKnapp();
+    expect(knapp).not.toBeNull();
+    expect(knapp?.closest(".cw-bar-ctx")).toBeNull();
+    expect(knapp?.textContent).toContain("5");
+  });
+
+  it("the focus follows the toggle: «+N» to the arrow and back, when the button had it", () => {
+    medBredde(260, 100);
+    tegn({ kontekstListe: fem, onFjernKontekst: vi.fn() });
+    act(() => mer()?.focus());
+    act(() => mer()?.click());
+    expect(document.activeElement).toBe(lukkKnapp());
+    act(() => lukkKnapp()?.click());
+    expect(document.activeElement).toBe(mer());
   });
 
   it("shows no «+N» when all fit, and keeps the first chip even in a narrow row", () => {

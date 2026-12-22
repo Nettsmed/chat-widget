@@ -24,8 +24,14 @@ All new props are optional [TSK-22702]: an app that gives none sees the same cal
   the field, so the keyboard stays up. A new status message is announced even when its text is the same as the last.
 - Suggestions of an empty sheet are shown whole with their label, or hidden together when the body has no room.
   Opened chips wrap over the full width in whole rows, also on a phone on its side.
+- The opened chip box takes at most the room the sheet has, in whole rows and at least one, so a phone on its side
+  over a keyboard keeps the field in view (checked from 90 to 190px visible). A shadow on its edge says there is more
+  to scroll to. The closing arrow stands outside the scrolling box, shows the number of chips and is named
+  `kontekstFaerre` («Vis færre, {n} totalt»: the default text now has `{n}`); the focus follows the toggle.
+- The status line keeps its `role="status"` node: only the text inside it is replaced, so screen readers announce it.
 - `erKontekstTast(event)`: the key rule for the app's rows (⌘E on a Mac, Ctrl+E elsewhere, no repeat, not in another
-  text field). `erMac()`.
+  text field; a checkbox, radio, range or button is no text field, and the target is read from `composedPath()`).
+  `erMac()`.
 
 ## [0.19.0] - 2026-12-22
 

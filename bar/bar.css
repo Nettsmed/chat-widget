@@ -206,7 +206,9 @@
   flex: none;
 }
 
-.cw-bar-ctx-more {
+.cw-bar-ctx-more,
+.cw-bar-ctx-close {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -220,7 +222,21 @@
   border-radius: var(--radius-pill);
 }
 
-.cw-bar-ctx-more:hover {
+.cw-bar-ctx-close {
+  flex: none;
+  gap: 4px;
+  min-width: 44px;
+}
+
+/* A finger needs 44px: the pill stays small, its hit area does not. */
+.cw-bar-ctx-close::before {
+  content: "";
+  position: absolute;
+  inset: -7px -4px;
+}
+
+.cw-bar-ctx-more:hover,
+.cw-bar-ctx-close:hover {
   color: var(--ink);
   background: var(--surface-sunk);
 }
@@ -252,7 +268,13 @@
 
 .cw-bar-composer[data-kontekst-apen] .cw-bar-chip-slot {
   flex: 0 0 100%;
+  align-items: flex-start;
   max-width: 100%;
+}
+
+.cw-bar-composer[data-kontekst-apen] .cw-bar-ctx {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 /* Rows of 30px and a 6px gap: the box is three whole rows high and a scroll stops at a row, so none is cut. */
@@ -269,6 +291,19 @@
 
 .cw-bar-ctx[data-apen] .cw-bar-ctx-chip {
   scroll-snap-align: start;
+}
+
+/* More chips above or below what the box shows: an edge in the ink, as a scroll bar would be on a desktop. */
+.cw-bar-ctx[data-mer-under] {
+  box-shadow: inset 0 -7px 6px -6px var(--ink-muted);
+}
+
+.cw-bar-ctx[data-mer-over] {
+  box-shadow: inset 0 7px 6px -6px var(--ink-muted);
+}
+
+.cw-bar-ctx[data-mer-over][data-mer-under] {
+  box-shadow: inset 0 7px 6px -6px var(--ink-muted), inset 0 -7px 6px -6px var(--ink-muted);
 }
 
 @keyframes cw-bar-ny {
@@ -996,7 +1031,8 @@
 
 /* A finger presses here: the chip is 38px tall and its ✕ at least 36px square. */
 .cw-bar-sheet-foot .cw-bar-ctx-chip,
-.cw-bar-sheet-foot .cw-bar-ctx-more {
+.cw-bar-sheet-foot .cw-bar-ctx-more,
+.cw-bar-sheet-foot .cw-bar-ctx-close {
   height: 38px;
 }
 
@@ -1010,7 +1046,8 @@
   margin-left: 0;
 }
 
-.cw-bar-sheet-foot .cw-bar-ctx-more {
+.cw-bar-sheet-foot .cw-bar-ctx-more,
+.cw-bar-sheet-foot .cw-bar-ctx-close {
   min-width: 44px;
 }
 
@@ -1082,6 +1119,24 @@
 .cw-bar-sheet[data-lav] .cw-bar-composer[data-kontekst-apen] .cw-bar-chip-slot {
   flex: 0 0 100%;
   max-width: 100%;
+}
+
+/*
+ * On its side over a keyboard with the chips opened: 80px is all the sheet has at the lowest, and a row of chips (38px)
+ * and the field (38px) must both fit. The room around them is what gives (bar/KontekstBrikker.tsx lowers the rows).
+ */
+.cw-bar-sheet[data-lav] .cw-bar-input:has(.cw-bar-composer[data-kontekst-apen]) {
+  padding: 2px 10px;
+}
+
+.cw-bar-sheet[data-lav] .cw-bar-composer[data-kontekst-apen] {
+  gap: 2px;
+  padding: 2px 4px 2px 8px;
+}
+
+.cw-bar-sheet[data-lav] .cw-bar-composer[data-kontekst-apen] .cw-bar-field {
+  min-height: 32px;
+  padding: 4px 0;
 }
 
 /* Over a keyboard the box gives way to the field: two whole rows, the rest by scrolling. */

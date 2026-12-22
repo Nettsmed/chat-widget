@@ -18,6 +18,37 @@ type Ventende = { nokler: string[]; fjernet: string; peker: string; tid: number 
 /** The keys after `i`, then the ones before it, nearest first. */
 const naermest = (keys: readonly string[], i: number) => [...keys.slice(i + 1), ...keys.slice(0, i).reverse()];
 
+const RAD_GAP = 6;
+/** The box's own padding (2px) on both sides. */
+const RAMME = 4;
+
+/** The box has more above or below what it shows: the edge says so (a shadow, drawn by bar.css). */
+function merkKant(el: HTMLElement) {
+  const under = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+  const over = el.scrollTop > 1;
+  el.toggleAttribute("data-mer-under", under);
+  el.toggleAttribute("data-mer-over", over);
+}
+
+/**
+ * The opened box takes the room the sheet has, in whole rows and at least one: a phone on its side over a keyboard
+ * leaves little, and the field under the chips must stay on the screen. The CSS caps the rows; this only lowers it.
+ */
+function begrensBoks(el: HTMLElement) {
+  el.style.removeProperty("max-height");
+  const ark = el.closest<HTMLElement>(".cw-bar-sheet");
+  if (ark && el.hasAttribute("data-apen")) {
+    const rad = el.querySelector<HTMLElement>(".cw-bar-ctx-chip")?.offsetHeight || 30;
+    const andre = [...ark.children].reduce(
+      (sum, c) => sum + (c.classList.contains("cw-bar-sheet-body") ? 0 : (c as HTMLElement).offsetHeight), 0);
+    const rom = ark.clientHeight - (andre - (el.offsetHeight - RAMME));
+    const rader = Math.max(1, Math.floor((rom + RAD_GAP) / (rad + RAD_GAP)));
+    const hoyde = rader * rad + (rader - 1) * RAD_GAP + RAMME;
+    if (hoyde < el.offsetHeight) el.style.maxHeight = `${hoyde}px`;
+  }
+  merkKant(el);
+}
+
 /** Whether `rad` is wider than the row it stands in, so some chips must fold. Measured with every chip shown. */
 function usePlass(rad: RefObject<HTMLUListElement | null>, noekkel: string, antall: number, apen: boolean) {
   const [synlige, settSynlige] = useState(Number.POSITIVE_INFINITY);
@@ -30,6 +61,7 @@ function usePlass(rad: RefObject<HTMLUListElement | null>, noekkel: string, anta
     const pluss = el.querySelector<HTMLElement>(".cw-bar-ctx-more")?.offsetWidth ?? 0;
     const ledig = el.clientWidth;
     el.removeAttribute("data-maal");
+    begrensBoks(el);
     settSynlige(velgSynlige(bredder, ledig, pluss, BRIKKE_GAP));
   }, [rad, noekkel, apen, bredde]);
   useEffect(() => {
@@ -42,10 +74,20 @@ function usePlass(rad: RefObject<HTMLUListElement | null>, noekkel: string, anta
     ro.observe(komponist);
     // The sheet's layout (a phone on its side, a keyboard) changes the room of the chips without changing the
     // composer's width: measure again when it says so.
-    const ark = komponist.closest(".cw-bar-sheet");
-    const mo = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => settBredde((b) => b + 1));
-    if (ark) mo?.observe(ark, { attributes: true, attributeFilter: ["data-lav", "data-tastatur"] });
-    return () => { ro.disconnect(); mo?.disconnect(); };
+    // Its height (the keyboard) is in its style, which also moves with a scroll: only a changed height counts.
+    const ark = komponist.closest<HTMLElement>(".cw-bar-sheet");
+    let sistHoyde = ark?.clientHeight ?? 0;
+    const mo = typeof MutationObserver === "undefined" ? null : new MutationObserver((poster) => {
+      const hoyde = ark?.clientHeight ?? 0;
+      if (poster.every((m) => m.attributeName === "style") && hoyde === sistHoyde) return;
+      sistHoyde = hoyde;
+      settBredde((b) => b + 1);
+    });
+    if (ark) mo?.observe(ark, { attributes: true, attributeFilter: ["data-lav", "data-tastatur", "style"] });
+    const boks = rad.current;
+    const rull = () => { if (boks) merkKant(boks); };
+    boks?.addEventListener("scroll", rull, { passive: true });
+    return () => { ro.disconnect(); mo?.disconnect(); boks?.removeEventListener("scroll", rull); };
   }, [rad, antall > 0]);
   return synlige;
 }
@@ -85,8 +127,10 @@ function useFjerning({ liste, onFjern, fokus, rad, keys, noekkel }: Kobling) {
       const x = brikker.find((b) => b.dataset.nokkel === k)?.querySelector<HTMLElement>(".cw-bar-ctx-x");
       if (x) return x.focus({ preventScroll: true });
     }
-    const mer = rad.current?.querySelector<HTMLElement>(".cw-bar-ctx-more");
-    if (mer && !mer.closest("[hidden]")) return mer.focus({ preventScroll: true });
+    const inne = rad.current?.querySelector<HTMLElement>(".cw-bar-ctx-more");
+    const mer = inne && !inne.closest("[hidden]")
+      ? inne : rad.current?.parentElement?.querySelector<HTMLElement>(".cw-bar-ctx-close");
+    if (mer) return mer.focus({ preventScroll: true });
     if (v.peker === "touch") fokus.komponist();
     else fokus.felt();
   }, [noekkel]);
@@ -138,17 +182,30 @@ function Brikker({ liste, onFjern, tekster, fokus, apen, keys, synlige, ny, fjer
   ));
 }
 
-/** «+N» folded, or the arrow that closes the opened list. */
-function MerKnapp({ radId, skjulte, antall, nytt, tekster, fokus, apen, settApen }: {
-  radId: string; skjulte: number; antall: number; nytt: boolean; tekster: BarTekster; fokus: Fokusmal;
-  apen: boolean; settApen: (apen: boolean) => void;
+/** «+N»: opens the list. */
+function MerKnapp({ radId, skjulte, nytt, tekster, fokus, bytt }: {
+  radId: string; skjulte: number; nytt: boolean; tekster: BarTekster; fokus: Fokusmal;
+  bytt: (e: MouseEvent<HTMLButtonElement>) => void;
 }) {
-  const n = skjulte || Math.max(1, antall - 1);
   return (
-    <button type="button" className="cw-bar-ctx-more" aria-expanded={apen} aria-controls={radId}
-      aria-label={apen ? tekster.kontekstFaerre : fyll(tekster.kontekstFlere, { n })}
-      data-ny={nytt ? "true" : undefined} onMouseDown={behold(fokus)} onClick={() => settApen(!apen)}>
-      {apen ? <OppIkon /> : `+${n}`}
+    <button type="button" className="cw-bar-ctx-more" aria-expanded="false" aria-controls={radId}
+      aria-label={fyll(tekster.kontekstFlere, { n: skjulte })}
+      data-ny={nytt ? "true" : undefined} onMouseDown={behold(fokus)} onClick={bytt}>
+      +{skjulte}
+    </button>
+  );
+}
+
+/** The arrow that closes the opened list: outside the scrolling box, so it is always in view, and says how many. */
+function Sammenfold({ radId, antall, tekster, fokus, bytt }: {
+  radId: string; antall: number; tekster: BarTekster; fokus: Fokusmal;
+  bytt: (e: MouseEvent<HTMLButtonElement>) => void;
+}) {
+  return (
+    <button type="button" className="cw-bar-ctx-close" aria-expanded="true" aria-controls={radId}
+      aria-label={fyll(tekster.kontekstFaerre, { n: antall })} onMouseDown={behold(fokus)} onClick={bytt}>
+      <OppIkon />
+      <span>{antall}</span>
     </button>
   );
 }
@@ -165,6 +222,19 @@ export function KontekstBrikker(p: BrikkeProps) {
   const synlige = usePlass(rad, noekkel, antall, apen);
   const fjerning = useFjerning({ liste, onFjern: p.onFjern, fokus, rad, keys, noekkel });
   useEffect(() => { if (apen && antall < 2) settApen(false); }, [apen, antall, settApen]);
+  // The focus follows the toggle when the toggle had it: the button that was pressed goes away with the state.
+  const flytt = useRef(false);
+  useLayoutEffect(() => {
+    if (!flytt.current) return;
+    flytt.current = false;
+    const mal = rad.current?.parentElement?.querySelector<HTMLElement>(apen ? ".cw-bar-ctx-close" : ".cw-bar-ctx-more");
+    mal?.focus({ preventScroll: true });
+  }, [apen]);
+  const bytt = (e: MouseEvent<HTMLButtonElement>) => {
+    const rot = e.currentTarget.getRootNode() as Document | ShadowRoot;
+    flytt.current = rot.activeElement === e.currentTarget;
+    settApen(!apen);
+  };
   if (antall === 0) return chip ? <span className="cw-bar-chip-slot">{chip}</span> : null;
   const skjulte = apen ? 0 : Math.max(0, antall - synlige);
   const nytt = keys.some((k, i) => i >= synlige && !apen && ny.has(k));
@@ -174,11 +244,12 @@ export function KontekstBrikker(p: BrikkeProps) {
       <ul ref={rad} id={radId} className="cw-bar-ctx" role="list" aria-label={tekster.kontekstTittel}
         data-apen={apen ? "true" : undefined} onKeyDown={ikkeGjenta}>
         <Brikker {...p} keys={keys} synlige={synlige} ny={ny} fjerning={fjerning} />
-        <li className="cw-bar-ctx-extra" hidden={skjulte === 0 && !apen}>
-          <MerKnapp radId={radId} skjulte={skjulte} antall={antall} nytt={nytt} tekster={tekster} fokus={fokus}
-            apen={apen} settApen={settApen} />
+        <li className="cw-bar-ctx-extra" hidden={apen || skjulte === 0}>
+          <MerKnapp radId={radId} skjulte={apen ? Math.max(1, antall - 1) : skjulte} nytt={nytt} tekster={tekster}
+            fokus={fokus} bytt={bytt} />
         </li>
       </ul>
+      {apen ? <Sammenfold radId={radId} antall={antall} tekster={tekster} fokus={fokus} bytt={bytt} /> : null}
     </span>
   );
 }

@@ -163,6 +163,27 @@ describe("erKontekstTast: the key for the app's own rows", () => {
     }
   });
 
+  it("takes the real target from the composed path: a field inside a shadow root counts as a field", () => {
+    const vert = document.createElement("div");
+    const indre = document.createElement("input");
+    const hendelse = { ...e({ metaKey: true, target: vert }), composedPath: () => [indre, vert] };
+    expect(erKontekstTast(hendelse, true)).toBe(false);
+  });
+
+  it("a checkbox, a radio, a range or a button is not a text field: ⌘E works after a tick in a list", () => {
+    for (const type of ["checkbox", "radio", "range", "button", "submit"]) {
+      const input = document.createElement("input");
+      input.type = type;
+      expect(erKontekstTast(e({ metaKey: true, target: input }), true)).toBe(true);
+    }
+    expect(erKontekstTast(e({ metaKey: true, target: document.createElement("button") }), true)).toBe(true);
+    const tekst = document.createElement("input");
+    tekst.type = "search";
+    expect(erKontekstTast(e({ metaKey: true, target: tekst }), true)).toBe(false);
+    const alle = { ...e({ metaKey: true, target: document.createElement("div") }), composedPath: () => [tekst] };
+    expect(erKontekstTast(alle, true)).toBe(false);
+  });
+
   it("but in the bar's own field: the focus goes there after the first press and the next row must be addable", () => {
     const eget = document.createElement("textarea");
     eget.className = "cw-bar-field";
@@ -194,7 +215,7 @@ describe("smaller faults", () => {
     expect(ned.defaultPrevented).toBe(true);
   });
 
-  it("two identical status messages in a row are both announced: the status node is a new one", () => {
+  it("two identical status messages in a row are both announced: same live region, a new text node in it", () => {
     tegn([]);
     const dom = (l: KontekstElement[]) => act(() => rot.render(<Liste l={l} />));
     function Liste({ l }: { l: KontekstElement[] }) {
@@ -204,10 +225,14 @@ describe("smaller faults", () => {
     dom([]);
     dom([A, B]);
     const forste = status();
+    const forsteTekst = forste?.firstElementChild;
     expect(forste?.textContent).toBe("2 lagt til");
     dom([A, B, C, { id: "d", label: "Rad D" }]);
     expect(status()?.textContent).toBe("2 lagt til");
-    expect(status()).not.toBe(forste);
+    // The live region itself stays (a region that arrives with its text in it is often missed); its text is new.
+    expect(status()).toBe(forste);
+    expect(status()?.getAttribute("role")).toBe("status");
+    expect(status()?.firstElementChild).not.toBe(forsteTekst);
   });
 
   it("tolkKommando gets a copy of the list, as send does", () => {

@@ -105,8 +105,11 @@ onFjernKontekst?: (id: string) => void;
 - **Layout.** The chips share the field's row on a computer (at most half of it) and have a row of their own in the
   sheet. The field keeps at least 9rem. One row of chips shows as many as fit, in order, and at least the first (it
   shrinks to what is left, its label ends in an ellipsis and the `title` holds the whole text); the rest fold into
-  «+N», which opens all of them wrapped above the field (a scroll after about four rows, a row and a half over a
-  keyboard) and closes again with the same button. A chip added while folded flashes the «+N».
+  «+N», which opens all of them wrapped above the field: three rows in the field and in the sheet, two over a
+  keyboard, and never more rows than the sheet has room for (at least one, so a phone on its side keeps the field in
+  view). The rest scrolls, and a shadow on the edge says there is more above or below. A button with an arrow and the
+  number of chips stands beside the box, outside what scrolls, and closes it again; the focus follows the toggle. A
+  chip added while folded flashes the «+N».
 - **A held key.** A repeated Enter in the field never sends or runs a command, and a repeated Enter or Space on a ✕
   or «+N» is ignored: the first press acts. A press that began on a button never sends.
 - **Focus and touch.** After a ✕ the focus goes to the next chip's ✕, else the one before, else the «+N», else the
@@ -115,8 +118,8 @@ onFjernKontekst?: (id: string) => void;
   more in the sheet; «+N» 44px.
 - **Screen readers.** The list is `role="list"` named `kontekstTittel`; each ✕ is named `kontekstFjern` with `{label}`;
   «+N» is a button with `aria-expanded` and `aria-controls`, named `kontekstFlere` (default «+{n}, vis {n} til»: it
-  contains the visible text) or `kontekstFaerre`. A
-  polite status line says what changed in the list, from the app too: «Lagt til …», «Fjernet …», «3 lagt til».
+  contains the visible text); the closing arrow is named `kontekstFaerre` (default «Vis færre, {n} totalt») and shows
+  the number. A polite status line (one `role="status"` node that stays; only the text in it is new) says what changed in the list, from the app too: «Lagt til …», «Fjernet …», «3 lagt til».
   Nothing is said on the first render.
 - **Motion.** A new chip fades from `--primary-soft` over 1.2 s. With `prefers-reduced-motion` nothing moves: the
   chip keeps the still mark for the same time.
@@ -124,7 +127,7 @@ onFjernKontekst?: (id: string) => void;
 
 ```tsx
 const rad = useKontekstRad(kontekstListe);          // from `@nettsmed/chat-widget/bar`
-<div {...rad(id)} aria-keyshortcuts="Meta+E Control+E">   {/* data-cw-rad, data-valgt, data-blink */}
+<div {...rad(id)} aria-keyshortcuts={erMac() ? "Meta+E" : "Control+E"}>   {/* data-cw-rad, data-valgt, data-blink */}
   …<KontekstTast valgt={valgt} />                   {/* «⌘E», «⌘E fjern»: on hover and focus, never on touch */}
 </div>
 ```
@@ -132,7 +135,8 @@ const rad = useKontekstRad(kontekstListe);          // from `@nettsmed/chat-widg
   **The key (decided rule).** The app binds it, and `erKontekstTast(event)` from `@nettsmed/chat-widget/bar` is the
   rule, so every app gets it the same: ⌘E on a Mac and Ctrl+E elsewhere (Ctrl+E is «end of line» on a Mac, so it is
   not taken there); never a repeat (`event.repeat`) or a composition; no other modifier; and not while another text
-  field, a contenteditable or a rename has the focus. The bar's own field is the exception: the focus goes there after
+  field, a contenteditable or a rename has the focus (a checkbox, radio, range or button is no text field; the real
+  target is read from `event.composedPath()[0]`, so a field in a shadow root counts). The bar's own field is the exception: the focus goes there after
   the first press, and the next row must still be addable. The app then picks the row (under the pointer, else the
   focused one), adds or removes it in `kontekstListe` and calls `preventDefault()`.
 

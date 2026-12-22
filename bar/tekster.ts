@@ -45,6 +45,7 @@ export type BarTekster = {
   kontekstFjern: string;
   /** The «+N» button: `{n}` chips are folded; and the same button when they are all shown. */
   kontekstFlere: string;
+  /** The arrow that closes the opened list; `{n}` is the number of chips. */
   kontekstFaerre: string;
   /** Said to a screen reader when the list changes by one chip (`{label}`) or by several (`{n}`). */
   kontekstLagtTil: string;
@@ -82,7 +83,7 @@ export const STANDARD_TEKSTER: BarTekster = {
   kontekstTittel: "Kontekst",
   kontekstFjern: "Fjern {label}",
   kontekstFlere: "+{n}, vis {n} til",
-  kontekstFaerre: "Vis færre",
+  kontekstFaerre: "Vis færre, {n} totalt",
   kontekstLagtTil: "Lagt til {label}",
   kontekstFjernet: "Fjernet {label}",
   kontekstFlereLagtTil: "{n} lagt til",

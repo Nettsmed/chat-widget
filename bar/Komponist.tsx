@@ -121,7 +121,7 @@ export function Komponist(p: Props) {
         data-kontekst-apen={apen && liste.length > 0 ? "true" : undefined}>
         <KontekstBrikker chip={p.kontekstChip} liste={liste} onFjern={p.onFjernKontekst} tekster={p.tekster}
           fokus={fokus} apen={apen} settApen={settApen} />
-        {p.kontekstListe ? <span key={melding.nr} className="cw-bar-sr" role="status">{melding.tekst}</span> : null}
+        {p.kontekstListe ? <span className="cw-bar-sr" role="status"><span key={melding.nr}>{melding.tekst}</span></span> : null}
         <span className="cw-bar-field-slot">
           <textarea
             ref={p.feltRef}

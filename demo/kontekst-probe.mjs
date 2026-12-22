@@ -24,14 +24,14 @@ const mal = (apen = false) => {
   const boks = document.querySelector(".cw-bar-ctx");
   const alle = [...document.querySelectorAll(".cw-bar-ctx-chip:not([hidden])")];
   const synlige = alle.filter((c) => !apen || c.getBoundingClientRect().top < boks.getBoundingClientRect().bottom - 1);
-  const knapper = [...document.querySelectorAll(".cw-bar-ctx-x, .cw-bar-ctx-more")]
+  const knapper = [...document.querySelectorAll(".cw-bar-ctx-x, .cw-bar-ctx-more, .cw-bar-ctx-close")]
     .filter((b) => !b.closest("[hidden]"))
     .filter((b) => !apen || b.getBoundingClientRect().top < boks.getBoundingClientRect().bottom - 1);
   const ark = document.querySelector(".cw-bar-sheet");
   const hoyde = (b) => Math.round(b.getBoundingClientRect().height);
   const krav = {
     feltBredde: !felt || felt.getBoundingClientRect().width >= 144,
-    boksInne: !apen || !boks || inne(boks),
+    boksInne: !apen || !boks || (inne(boks) && boks.getBoundingClientRect().bottom <= (window.visualViewport?.height ?? innerHeight) + 0.5),
     brikkerInne: synlige.every((c) => apen || inne(c)),
     knapperInne: knapper.every((b) => apen || inne(b)),
     sideveis: document.documentElement.scrollWidth <= innerWidth,
@@ -41,8 +41,12 @@ const mal = (apen = false) => {
       const r = c.getBoundingClientRect(), b = boks.getBoundingClientRect();
       return (r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5) || r.top >= b.bottom - 0.5 || r.bottom <= b.top + 0.5;
     }),
-    fullBredde: !apen || !boks
-      || boks.getBoundingClientRect().width >= 0.8 * boks.closest(".cw-bar-composer").clientWidth,
+    // The box and the collapse button beside it take the whole width of the composer.
+    fullBredde: !apen || !boks || (() => {
+      const k = document.querySelector(".cw-bar-ctx-close");
+      const sum = boks.getBoundingClientRect().width + (k ? k.getBoundingClientRect().width + 6 : 0);
+      return sum >= 0.8 * boks.closest(".cw-bar-composer").clientWidth;
+    })(),
     feltForan: !apen || !boks || !felt || felt.getBoundingClientRect().top >= boks.getBoundingClientRect().bottom - 1,
     feltSynlig: !felt || felt.getBoundingClientRect().bottom <= (window.visualViewport?.height ?? innerHeight) + 0.5,
     forslag: (() => {
@@ -54,6 +58,21 @@ const mal = (apen = false) => {
         return r.top >= kropp.top - 0.5 && r.bottom <= kropp.bottom + 0.5;
       });
     })(),
+    // Opened: the collapse button is outside the scrolling part and in view, as big as a finger, and names the count.
+    knapp: (() => {
+      if (!apen) return true;
+      const k = document.querySelector(".cw-bar-ctx-close");
+      if (!k || k.closest(".cw-bar-ctx") || !inne(k)) return false;
+      const r = k.getBoundingClientRect();
+      // A finger needs 44px around the middle: the point 21px away on every side still lands on the button.
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const traff = (px, py) => k.contains(document.elementFromPoint(px, py));
+      const stor = !ark || (r.width >= 44 && traff(x, y - 21) && traff(x, y + 21) && traff(x - 21, y) && traff(x + 21, y));
+      return stor && /\d/.test(k.getAttribute("aria-label") ?? "") && /\d/.test(k.textContent ?? "");
+    })(),
+    // The first row and the field are both on the screen (the visual viewport, over a keyboard).
+    forsteRad: !apen || !boks || alle.length === 0 || (alle[0].getBoundingClientRect().top >= -0.5
+      && alle[0].getBoundingClientRect().bottom <= (window.visualViewport?.height ?? innerHeight) + 0.5),
     trykkflate: !ark || knapper.every((b) => hoyde(b) >= 36 || b.className.includes("more") && hoyde(b) >= 36),
   };
   return {
@@ -95,6 +114,28 @@ await server.listen();
 const base = server.resolvedUrls.local[0];
 const browser = await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }));
 if (mappe) await mkdir(mappe, { recursive: true });
+
+/** A phone on its side with 90 to 190px over the keyboard: the opened chips must leave the first row and the field. */
+async function lavTrinn() {
+  for (const [w, h] of [[844, 390], [740, 360]]) {
+    for (let vh = 90; vh <= 190; vh += 10) {
+      const side = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+      await side.addInitScript(FALSK_TASTATUR);
+      await apne(side, `?chips=8${w === 844 ? "&mobil=960" : ""}`);
+      await side.locator(".cw-bar-field").focus();
+      await side.evaluate((x) => window.tastatur(x), h - vh);
+      await side.waitForTimeout(250);
+      const mer = side.locator(".cw-bar-ctx-more:visible");
+      if (await mer.count()) { await mer.dispatchEvent("click"); await side.waitForTimeout(200); }
+      const r = await side.evaluate(mal, true);
+      if (process.env.GEO) console.log(vh, JSON.stringify(await side.evaluate(() => ["cw-bar-sheet", "cw-bar-sheet-foot", "cw-bar-composer", "cw-bar-ctx", "cw-bar-ctx-close", "cw-bar-field-slot", "cw-bar-input"].map((c) => { const e = document.querySelector("." + c), r = e?.getBoundingClientRect(); return e && [c, Math.round(r.top), Math.round(r.bottom)]; }))));
+      sjekk(`${w}x${h} keyboard, ${vh}px visible, 8 chips opened`, r.brudd.length === 0,
+        `synlige ${r.antall} ${r.brudd.join(",")}`);
+      await bilde(side, `${w}x${h}-vis${vh}-apen`);
+      await side.close();
+    }
+  }
+}
 
 /** The sheet with a keyboard up (a grey box is not needed: the visual viewport is what the sheet follows). */
 async function tastaturTilstander(side, tag, kb) {
@@ -148,6 +189,7 @@ for (const [width, height, touch] of STORRELSER) {
   if (touch) await tastaturTilstander(side, tag, width === 844 ? 200 : 336);
   await side.close();
 }
+await lavTrinn();
 await browser.close();
 await server.close();
 process.exit(feil ? 1 : 0);
