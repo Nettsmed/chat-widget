@@ -192,8 +192,9 @@ export const POST = createChatHandler({
 ```
 
 - The numbers are a starting point, not a rule. Input counts too: the system prompt is sent with every call.
-- **`sessionTokens` is not a guard against abuse on its own.** The session id comes from the browser and can be new for
-  every request. `ipTokens` is the guard. Guests on the same wifi share an address, so set it several times higher.
+- **`ipTokens` is the guard, and required.** The session id comes from the browser and can be new for every request, so
+  `sessionTokens` only evens out honest use. Guests on the same wifi share an address: set `ipTokens` several times
+  higher.
 - A visitor who meets a cap gets `errorMessage`, and the model is not called. The check runs before the answer and the
   count after it, so requests at the same time can pass a cap by a few turns.
 - A model that thinks before it writes spends from `maxOutputTokens` too. An answer cut before it had any text is

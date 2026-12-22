@@ -3,10 +3,13 @@ import { alleUnder, tell, type Teller } from "./teller";
 export type VisitorCapOptions = {
   /** Stable per-tenant identifier, as in `spendCap`. */
   tenantKey: string;
+  /**
+   * Tokens one IP address can use in the window. Required: it is the guard, as the session id comes from the browser.
+   * Guests on the same wifi share an address: set it several times higher than `sessionTokens`.
+   */
+  ipTokens: number;
   /** Tokens one chat session can use in the window. */
   sessionTokens?: number | undefined;
-  /** Tokens one IP address can use in the window. Guests on the same wifi share it: set it several times higher. */
-  ipTokens?: number | undefined;
   /** The window, counted from the first use. Default 24. */
   windowHours?: number | undefined;
   /** Injectable clock (ms). Defaults to Date.now(). */
@@ -25,7 +28,7 @@ function tellere(o: VisitorCapOptions, v: Visitor): Teller[] {
   const okt = typeof v.sessionId === "string" ? v.sessionId.slice(0, MAKS_ID) : "";
   return [
     ...(o.sessionTokens !== undefined && okt ? [teller(`s:${okt}`, o.sessionTokens)] : []),
-    ...(o.ipTokens !== undefined ? [teller(`ip:${v.ip}`, o.ipTokens)] : []),
+    teller(`ip:${v.ip}`, o.ipTokens),
   ];
 }
 

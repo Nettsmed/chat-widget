@@ -38,7 +38,7 @@ async function spor(handler: ReturnType<typeof lag>, ip: string, sessionId?: unk
 
 describe("visitorCap", () => {
   it("stops a session that has used its tokens, without calling the model", async () => {
-    const h = lag({ tenantKey: "t", sessionTokens: 200 });
+    const h = lag({ tenantKey: "t", sessionTokens: 200, ipTokens: 10_000 });
     expect([await spor(h, "1.1.1.1", "s1"), await spor(h, "1.1.1.1", "s1")]).toEqual(["svar", "svar"]);
     expect(await spor(h, "1.1.1.1", "s1")).toBe("stoppet");
     expect(m.kall).toBe(2);

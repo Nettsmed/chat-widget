@@ -49,6 +49,18 @@ it("later use does not extend a visitor's window, and a key that lost its lifeti
   expect(m.ttl.get("visitor:t:ip:1.1.1.1")).toBe(7200);
 });
 
+it("nobody is locked out for good: a full counter without a lifetime gets one when it is read", async () => {
+  const o = { tenantKey: "t", ipTokens: 100, windowHours: 2 };
+  m.data.set("visitor:t:ip:1.1.1.1", 500); // the first use took it past the cap, and the call was cut before `expire`
+  expect(await checkVisitorCap(o, { ip: "1.1.1.1" })).toBe(false);
+  await tick();
+  expect(m.ttl.get("visitor:t:ip:1.1.1.1")).toBe(7200);
+  m.ttl.set("visitor:t:ip:1.1.1.1", 60);
+  await checkVisitorCap(o, { ip: "1.1.1.1" });
+  await tick();
+  expect(m.ttl.get("visitor:t:ip:1.1.1.1")).toBe(60);
+});
+
 it("a dead Redis closes both caps", async () => {
   const feil = vi.spyOn(console, "error").mockImplementation(() => {});
   m.dod = true;
