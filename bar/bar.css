@@ -564,6 +564,11 @@
   padding: 12px 16px;
 }
 
+/* The toast is up under the open sheet's header: the thread starts below it (toast 7px + 62px high, and a gap). */
+.cw-bar[data-flate="mobil"] .cw-bar-thread[data-varsel="true"] {
+  padding-top: 88px;
+}
+
 .cw-bar-turn {
   display: flex;
   flex-direction: column;

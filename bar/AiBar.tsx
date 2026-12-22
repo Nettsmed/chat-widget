@@ -367,13 +367,14 @@ export function AiBar<K>(props: AiBarProps<K>) {
       verktoy={props.feltVerktoy} visSnarvei={snarveier && !mobil}
       tekster={tekster} hint={felt.hint} traadMelding={traadMelding} />
   );
+  const [varselOppe, settVarselOppe] = useState(false);
   const traad = turer.length > 0 ? (
     <Traad key={id} traad={samtale.traad} tekster={tekster} renderData={props.renderData}
-      provIgjen={samtale.provIgjen} skjul={lager ? flate.lukk : undefined} />
+      provIgjen={samtale.provIgjen} skjul={lager ? flate.lukk : undefined} varselOppe={mobil && varselOppe} />
   ) : null;
   // The pressed pill or «Åpne» goes away: on the desktop the focus follows into the field (the sheet takes it itself).
   const visSamtale = (sid: string) => { lager?.apne(sid); if (!mobil) flate.fokuser(); };
-  const varsel = lager ? <Varsel lager={lager} tekster={tekster} apen={apen} apne={visSamtale} /> : null;
+  const varsel = lager ? <Varsel lager={lager} tekster={tekster} apen={apen} apne={visSamtale} oppe={settVarselOppe} /> : null;
   const piller = lager ? (
     <Statuspiller piller={pillerFra(samtale.samtaler ?? [], apen ? id ?? null : null)} tekster={tekster}
       apne={visSamtale} />
