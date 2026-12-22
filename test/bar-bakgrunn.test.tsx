@@ -683,3 +683,31 @@ describe("the hold rule asks about the content that was seen", () => {
     lager.avslutt();
   });
 });
+
+describe("a stopped copy that carries parts is held", () => {
+  const tur = (lager: SamtaleLager) => lager.les().samtaler[0]!.traad.turer[0]!;
+  const kort = [{ navn: "forslag", verdi: { rader: [1] } }];
+  const stoppetKopi = () =>
+    jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "stopped", start: 1, tekst: "t", data: kort });
+
+  it("from nothing: marked, parts in", () => {
+    const lager = lagSamtaleLager();
+    lager.leggInn([stoppetKopi()]);
+    expect([tur(lager).tilstand, tur(lager).ferdigUtenSyn, tur(lager).data]).toEqual(["stoppet", true, kort]);
+  });
+
+  it("from running, off screen: marked", () => {
+    const lager = lagSamtaleLager();
+    lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "running", start: 1 })]);
+    lager.leggInn([stoppetKopi()]);
+    expect([tur(lager).tilstand, tur(lager).ferdigUtenSyn]).toEqual(["stoppet", true]);
+  });
+
+  it("from stopped here: our own parts stay, nothing new comes in", () => {
+    const lager = lagSamtaleLager();
+    lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "running", start: 1 })]);
+    lager.stopp("c1");
+    lager.leggInn([stoppetKopi()]);
+    expect([tur(lager).tilstand, tur(lager).data, tur(lager).ferdigUtenSyn]).toEqual(["stoppet", [], undefined]);
+  });
+});

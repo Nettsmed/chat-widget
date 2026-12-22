@@ -1,38 +1,32 @@
-// The one rule that decides whether an ended turn may act without a press (docs/bar-contract.md § Background
-// conversations, «The hold marks»). It fails closed and asks whether THIS CONTENT was seen: an action part may act only
-// if it was in the answer this store showed on screen when the turn ended, or the app said `lest: true` on that
-// hand-in. A table over every case.
+// The one rule that decides whether a copy of a turn may act without a press (docs/bar-contract.md § Background
+// conversations, «The hold marks»). It is turned round: any copy that is not running is HELD unless one of four things
+// is true. The expectation below is that sentence, written as early returns and not as the code's own switch, over every
+// combination. `bruk` (what we take from the copy) is a separate table.
 import { describe, expect, it } from "vitest";
-import { avgjorTur, type Foer, type Inn } from "../bar/holdmerke";
+import { avgjorTur, likeData, type Foer, type Inn } from "../bar/holdmerke";
 
 const FOER: Foer[] = ["ingen", "aktiv", "stoppet", "feil", "ferdigUtenMerke", "ferdigMedMerke"];
 const INN: Inn[] = ["aktiv", "stoppet", "feil", "ferdig"];
 const LEST = [true, false, undefined] as const;
 
-type Merke = (paaSkjerm: boolean, lest: boolean | undefined, likeData: boolean) => boolean;
-type Forventet = { bruk: "lokal" | "inn" | "lokalTilstand"; merke: Merke };
-const ALDRI: Merke = () => false;
-const ALLTID: Merke = () => true;
-const endt = (i: Inn) => i === "feil" || i === "ferdig";
-/** Ends now: marked unless it is on screen or the app said it is read. */
-const slutterNaa: Merke = (p, lest) => !(p || lest === true);
-/** Seen before: marked only when the copy brings other actions that are not on screen and not said read. */
-const andreHandlinger: Merke = (p, lest, like) => !like && !p && lest !== true;
+type Bruk = "lokal" | "inn" | "lokalTilstand";
+function forventetBruk(foer: Foer, inn: Inn): Bruk {
+  if (foer === "stoppet") return inn === "aktiv" ? "lokal" : "lokalTilstand";
+  if (foer === "feil") return inn === "feil" || inn === "ferdig" ? "inn" : "lokal";
+  if (foer === "ferdigUtenMerke" || foer === "ferdigMedMerke") return inn === "ferdig" ? "inn" : "lokal";
+  return "inn";
+}
 
-function forventet(foer: Foer, inn: Inn): Forventet {
-  switch (foer) {
-    case "ingen": return { bruk: "inn", merke: endt(inn) ? (_p, lest) => lest !== true : ALDRI };
-    case "aktiv": return { bruk: "inn", merke: endt(inn) ? slutterNaa : ALDRI };
-    case "stoppet":
-      return { bruk: inn === "aktiv" ? "lokal" : inn === "stoppet" ? "inn" : "lokalTilstand", merke: ALDRI };
-    case "feil":
-      if (inn === "feil") return { bruk: "inn", merke: andreHandlinger };
-      return inn === "ferdig" ? { bruk: "inn", merke: slutterNaa } : { bruk: "lokal", merke: ALDRI };
-    case "ferdigUtenMerke":
-      return inn === "ferdig" ? { bruk: "inn", merke: andreHandlinger } : { bruk: "lokal", merke: ALDRI };
-    case "ferdigMedMerke":
-      return { bruk: inn === "ferdig" ? "inn" : "lokal", merke: ALLTID };
-  }
+/** Held unless: nothing new comes from it, the app said read, it is on screen and we had it, or we had it and its parts are ours. */
+function forventetMerke(foer: Foer, inn: Inn, paaSkjerm: boolean, lest: boolean | undefined, like: boolean): boolean {
+  if (foer === "ferdigMedMerke") return true;
+  if (inn === "aktiv") return false;
+  if (forventetBruk(foer, inn) !== "inn") return false;
+  if (lest === true) return false;
+  if (foer !== "ingen" && paaSkjerm) return false;
+  const hadEnded = foer === "feil" || foer === "ferdigUtenMerke" || foer === "stoppet";
+  if (hadEnded && like) return false;
+  return true;
 }
 
 describe("avgjorTur", () => {
@@ -44,12 +38,40 @@ describe("avgjorTur", () => {
             const navn = `${foer} + ${inn}, ${paaSkjerm ? "on screen" : "off screen"}, lest ${String(lest)}, ` +
               `${like ? "same" : "other"} data`;
             it(navn, () => {
-              const f = forventet(foer, inn);
-              expect(avgjorTur(foer, inn, paaSkjerm, lest, like)).toEqual({ bruk: f.bruk, merke: f.merke(paaSkjerm, lest, like) });
+              expect(avgjorTur(foer, inn, paaSkjerm, lest, like))
+                .toEqual({ bruk: forventetBruk(foer, inn), merke: forventetMerke(foer, inn, paaSkjerm, lest, like) });
             });
           }
         }
       }
     }
   }
+
+  it("a stopped copy with parts is held when it comes from nothing, from running or from stopped (off screen)", () => {
+    expect(avgjorTur("ingen", "stoppet", false, undefined, false).merke).toBe(true);
+    expect(avgjorTur("aktiv", "stoppet", false, undefined, false).merke).toBe(true);
+    expect(avgjorTur("stoppet", "stoppet", false, undefined, false)).toEqual({ bruk: "lokalTilstand", merke: false });
+  });
+});
+
+describe("likeData", () => {
+  const d = (verdi: unknown) => [{ navn: "x", verdi }];
+  it("compares plain values by value and in order", () => {
+    expect(likeData(d({ a: [1, { b: 2 }] }), d({ a: [1, { b: 2 }] }))).toBe(true);
+    expect(likeData(d({ a: 1 }), d({ a: 2 }))).toBe(false);
+    expect(likeData(d([1, 2]), d([2, 1]))).toBe(false);
+    expect(likeData(d([]), d({}))).toBe(false);
+  });
+  it("holds on anything it cannot compare", () => {
+    const t = new Date(0);
+    expect(likeData(d(t), d(new Date(0)))).toBe(false);
+    expect(likeData(d(new Map()), d(new Map()))).toBe(false);
+    expect(likeData(d(() => 1), d(() => 1))).toBe(false);
+    class A { a = 1; }
+    expect(likeData(d(new A()), d(new A()))).toBe(false);
+    expect(likeData(d({ a: undefined }), d({ b: undefined }))).toBe(false);
+    const ring: Record<string, unknown> = {};
+    ring.self = ring;
+    expect(likeData(d(ring), d(ring))).toBe(false);
+  });
 });
