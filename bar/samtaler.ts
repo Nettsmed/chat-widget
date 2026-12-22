@@ -377,7 +377,7 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
     },
     stopp(id) {
       const run = kjorer.get(id);
-      const aktiv = finn(id)?.traad.turer.findLast(erAktiv);
+      const aktiv = finn(id)?.traad.turer.filter(erAktiv).at(-1);
       // A stream that has ended but never closed belongs to an older turn: it carries no Stopp for the active one.
       const strom = run !== undefined && run.turId === aktiv?.id;
       if (run) {
