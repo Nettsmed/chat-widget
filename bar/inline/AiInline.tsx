@@ -12,6 +12,7 @@ import type {
   AiInlineHandle, InlineEkstra, InlineForslag, InlineHandling, InlineMarkering, InlineSend, InlineUtfall,
 } from "./types";
 import { useAngrelinje, type Angrelinje } from "./useAngrelinje";
+import { useHoldtTast } from "./useHoldtTast";
 import { useInlineOkt, type InlineOkt } from "./useInlineOkt";
 import { plasserKort, plasserPille, synligDel, usePlassering, visFeltet, visKortet } from "./usePlassering";
 import { Valgliste } from "./Valgliste";
@@ -66,6 +67,9 @@ const GESTER = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
  * can have a mouse, and a phone on its side is wide.
  */
 const erTouch = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+
+/** The bar's sheet is open (it locks the page): what the card does to the focus or the page would happen behind it. */
+const arkApent = () => document.querySelector("[data-cw-bar-las]") !== null;
 
 type Punkt = { clientX: number; clientY: number };
 /** The finger was lifted where it came down. */
@@ -135,7 +139,8 @@ function useFokus<M>(
   const rullet = useRef(0); // when the user last scrolled the page
   useLayoutEffect(() => {
     const kort = kortRef.current;
-    if (!fase || !kort) return;
+    // Behind an open sheet the card takes no focus and moves no page: Enter would accept what nobody sees.
+    if (!fase || !kort || arkApent()) return;
     const naa = document.activeElement;
     const ledig = !naa || naa === document.body || (kort.contains(naa) && naa !== kort);
     if (fase === "liste" && !mobilRef.current && !erTouch()) {
@@ -154,7 +159,7 @@ function useFokus<M>(
   useBrukerensRull(fase !== undefined, kortRef, synlig, bruker, rullet);
   // A growing answer, or an error line under it, stays in view while the card was in view before it grew.
   useLayoutEffect(() => {
-    if (fase !== "skriver" && !okt?.brukFeil) return;
+    if ((fase !== "skriver" && !okt?.brukFeil) || arkApent()) return;
     if (synlig.current && !skriverAnnetSted(kortRef.current)) visKortet(kortRef.current);
   }, [fase, okt?.tekst, okt?.statuser, okt?.brukFeil, kortRef]);
 }
@@ -243,6 +248,7 @@ function useSnarvei(aktiv: boolean, trykk: () => boolean, rotRef: RefObject<HTML
     if (!aktiv) return;
     const tast = (e: KeyboardEvent) => {
       if (e.isComposing || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "j") return;
+      if (arkApent()) return; // the sheet has the page: the bar's own ⌘J answers
       const mal = e.target instanceof Element ? e.target : null;
       // The card answers its own keys, and in the bar's field ⌘J is the bar's.
       if (mal && (rotRef.current?.contains(mal) || mal.closest(".cw-bar") || erAnnenEditor(rotRef.current, mal))) return;
@@ -328,6 +334,7 @@ export function AiInline<M>(p: AiInlineProps<M>) {
   // A press outside gives the focus to what was pressed, so the app must not take it back.
   const trykketUtenfor = useRef(false);
   const linje = useAngrelinje(tekster);
+  useHoldtTast(kortRef);
   const styring = useInlineOkt<M>({
     handlinger: p.handlinger, send: p.send, godta: p.godta, tekster, linje,
     onEndret: (apen, markering) => p.onApenEndret?.(apen, {

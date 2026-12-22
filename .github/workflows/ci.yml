@@ -70,6 +70,8 @@ jobs:
     # A bad tag poisons every consuming bot (they pin github:#vX.Y.Z).
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - name: package.json version must match the tag + have a CHANGELOG heading

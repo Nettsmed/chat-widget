@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { medJobb, uten, type BarJobb } from "./jobber";
 import { avgrensStrom, erSlutt } from "./strom";
 import {
-  feilet, medHendelse, medTur, nyTur, ryddTraad, stoppet, tilHistorikk, TOM_TRAAD, type BarTraad, type BarTur,
+  erAktiv, feilet, medHendelse, medTur, nyTur, ryddTraad, stoppet, tilHistorikk, TOM_TRAAD,
+  type BarTraad, type BarTur,
 } from "./traad";
 import type { KontekstElement, Send } from "./types";
 
@@ -49,6 +50,18 @@ type Aktive = Map<SamtaleId, Aktiv>;
 type Endring = (t: BarTraad) => BarTraad;
 
 /**
+ * An older copy of the thread, handed back after a stream ended, shows that turn as still running. The turn is
+ * finished here: it keeps what the bar has, so `ryddTraad` does not turn it into «Stoppet».
+ */
+function beholdFerdige(kilde: BarTraad, naa: BarTraad, aktivId: string | undefined): BarTraad {
+  if (naa.id !== kilde.id) return kilde;
+  const ferdige = new Map(naa.turer.filter((t) => !erAktiv(t)).map((t) => [t.id, t]));
+  const eldre = kilde.turer.some((t) => erAktiv(t) && t.id !== aktivId && ferdige.has(t.id));
+  if (!eldre) return kilde;
+  return { ...kilde, turer: kilde.turer.map((t) => (erAktiv(t) && t.id !== aktivId ? (ferdige.get(t.id) ?? t) : t)) };
+}
+
+/**
  * Thread state that is the app's when `traad` is given, else the hook's own. Reads are always current. A change to a
  * conversation that is not shown goes to its running answer's copy and to the app.
  */
@@ -67,7 +80,8 @@ function useTraadTilstand(
     const byttet = sistKilde.current !== null && sistKilde.current.id !== kilde.id;
     sistKilde.current = kilde;
     // Back to a conversation whose answer runs: its live copy is at least as new as the app's.
-    naa.current = byttet && aktiv ? aktiv.traad : ryddTraad(kilde, aktiv?.turId);
+    naa.current = byttet && aktiv ? aktiv.traad
+      : ryddTraad(byttet ? kilde : beholdFerdige(kilde, naa.current, aktiv?.turId), aktiv?.turId);
     if (aktiv && !byttet) aktiv.traad = naa.current;
     meld.current = !(byttet && aktiv) && naa.current !== kilde;
   }
@@ -205,9 +219,12 @@ export function useBarSamtale<K>(valg: Valg<K>): BarSamtale {
     const id = naa.current.id;
     const gammel = naa.current.turer.find((t) => t.id === turId);
     if (!gammel || aktive.current.has(id)) return;
-    const tur = nyTur(turId, gammel.sporsmal, gammel.nestenKommando ?? false, gammel.kontekst);
-    oppdater(id, (t) => medTur(t, turId, () => tur));
-    void kjor(turId, gammel.sporsmal, gammel.kontekst ?? (valg.kontekstGitt ? [] : undefined));
+    // The last turn answers in place. An older one asks again at the end, with the whole history, and stays as it was.
+    const siste = naa.current.turer.at(-1)?.id === turId;
+    const nyttId = siste ? turId : nyId();
+    const tur = nyTur(nyttId, gammel.sporsmal, gammel.nestenKommando ?? false, gammel.kontekst);
+    oppdater(id, (t) => (siste ? medTur(t, turId, () => tur) : { ...t, turer: [...t.turer, tur] }));
+    void kjor(nyttId, gammel.sporsmal, gammel.kontekst ?? (valg.kontekstGitt ? [] : undefined));
   }, [kjor, naa, oppdater, valg.kontekstGitt]);
 
   const stopp = useCallback((samtaleId?: string) => stoppI(samtaleId ?? naa.current.id), [naa, stoppI]);

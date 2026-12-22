@@ -34,7 +34,8 @@ The app can drive the field and keep the keys for itself:
 The bar holds the latest callbacks, so the app need not memoize them.
 
 `./bar` imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/` (`test/bar-framework-free.test.ts`), so an app
-on `ai` 6 and an app on `ai` 7 can both import it. The widget (`.`) and `./server` stay on `ai ^6`; this contract does
+on `ai` 6 and an app on `ai` 7 can both import it. A route handler that only writes or reads the stream imports
+`@nettsmed/chat-widget/bar/stream`, which has no React in its import graph. The widget (`.`) and `./server` stay on `ai ^6`; this contract does
 not change what they claim.
 
 ## The mobile sheet
@@ -113,7 +114,7 @@ onFjernKontekst?: (id: string) => void;
   question being answered keeps its chips whatever the app does to the list meanwhile, and a new conversation
   (`BarTraad.id`) keeps the list: it is the app's.
 - **Layout.** The chips share the field's row on a computer (at most half of it) and have a row of their own in the
-  sheet. The field keeps at least 9rem. One row of chips shows as many as fit, in order, and at least the first (it
+  sheet. The field keeps at least 9rem, and 6rem in the lowest sheet (a phone on its side over the keyboard), where the chips have 30% of the row and the field and the tools must all fit a 320px phone. One row of chips shows as many as fit, in order, and at least the first (it
   shrinks to what is left, its label ends in an ellipsis and the `title` holds the whole text); the rest fold into
   «+N», which opens all of them wrapped above the field: three rows in the field and in the sheet, two over a
   keyboard, and never more rows than the sheet has room for (at least one, so a phone on its side keeps the field in
@@ -192,6 +193,7 @@ Without `id` the bar has one conversation, as before 0.17.
 | Export | What |
 |---|---|
 | `@nettsmed/chat-widget/bar` | Types (`Tolking`, `GrepUtfall`, `BarMelding`, `BarUtsending`, `BarHendelse`, `KontekstElement`, `TolkKommando<K>`, `Send<K>`), `useKontekstRad`, `KontekstTast`, helpers `fraUiMeldingsDeler`, `tilNdjson`, `fraNdjson`, `avgrensStrom`, `erBarHendelse`, and `BAR_TOKENS` |
+| `@nettsmed/chat-widget/bar/stream` | The stream helpers and types of the row above without the UI: `tilNdjson`, `fraNdjson`, `fraUiMeldingsDeler`, `avgrensStrom`, `erBarHendelse`, `erSlutt`, `BAR_TOKENS`. Reaches no React, `react-markdown` or CSS (`test/bar-framework-free.test.ts`): for a route handler or a server action |
 | `@nettsmed/chat-widget/bar/kontrakt-test` | `barKontrakt` and `barTokens` for the app's own vitest run (needs `vitest`) |
 | `@nettsmed/chat-widget/bar` (inline) | `AiInline`, its types (`InlineMarkering<M>`, `InlineHandling`, `InlineSend<M>`, `InlineUtfall` …), `FRI_HANDLING`, `STANDARD_INLINE_TEKSTER`, `ordDiff` |
 | `@nettsmed/chat-widget/bar.css` | The bar's stylesheet; reads the tokens below |
@@ -220,6 +222,8 @@ Rules:
   `kjor` before Enter. It writes nothing.
 - Enter runs `kjor` on `grep`, shows the error on `feil`, and calls `send` on `ai`. ⌘⏎ calls `send` whatever the reading
   says. Prefixes that force AI («?», «/», «ai ») are the app's business inside `tolkKommando`.
+- The error a command left in the hint line (`{ ok: false, feil }`) goes when the app's `kontekstListe` changes
+  afterwards, since it was about the chips it ran on; a change the command made itself before it returned is not "afterwards". A receipt («Kjørt», with «Angre») stays until the next keystroke.
 - `nestenKommando` means the text looks like a mistyped command: the bar shows the answer but holds any action until
   the user confirms.
 - The four readings mirror `feltModus` in Utsikt (tom, kommando, agent, feil), so Utsikt's adapter is thin.
@@ -245,6 +249,17 @@ Rules:
   rejecting with an error named `AbortError` (what `fetch` does) counts as a quiet stop too. The app must pass the
   signal on so the model call stops.
 - An unknown `type`, or a known type without its fields, is ignored, so the format can grow.
+- «Prøv igjen» on the last turn answers in place: `send` gets the same text, the turns before it as `historikk` and
+  nothing else. On an older failed turn it asks again at the end of the thread, with the whole history (every finished
+  turn); the failed turn stays as it was. A held Enter on the button asks once.
+- A screen reader does not hear the thread, since a live thread reads the whole answer again on every chunk. A status
+  region in the field row (always there, also before its first text) says the current status line («Tenker …» before
+  the first) while an answer runs, and the finished answer once, as a new message each time, so two identical questions
+  in a row are both announced. The region is not atomic, so a chip message is not read together with the last answer. A failed turn is the `role="alert"` of its error line. Another conversation shown, or a
+  thread read from storage, is silent.
+- A controlled thread (`traad`): a turn the bar has finished stays finished when the app hands back an older copy that
+  still shows it running. Other turns that show `venter` or `strommer` with no stream behind them come back stopped,
+  as before.
 
 Helpers, none of them importing `ai`:
 
@@ -341,6 +356,9 @@ Rules for the app:
   the shape `godta` uses, and the card shows `feil`. A blank `feil` or a thrown error shows «Kunne ikke angre.»,
   never the error's own message.
   Nothing returned, or `{ ok: true }`, means undone. Without this check an undo can overwrite newer text.
+- Behind the bar's open mobile sheet the card stays out of the way: it takes no focus, scrolls no page and does not
+  open on ⌘J while the sheet is open, so Enter can never accept a suggestion nobody sees. The sheet is told by the
+  page lock it sets (`data-cw-bar-las`), and two sheets at once hold one lock until the last closes.
 - ⌘J is taken in the capture phase, only on marked text, and never inside `.cw-bar`. `snarveier={false}` binds no
   `document` key. With several cards on a page, give each its own container: the key goes to
   the card whose parent element is the innermost around the focus.
@@ -352,8 +370,11 @@ Rules for the app:
   the marked text or the phone's Copy and Paste menu to get clear of the bar: with no room for all three, or none above
   the bar at all (a bar as tall as the window), it stands where it would without the bar. Default 0: nothing changes.
 
-What the user gets: Enter accepts (or closes an explanation), a held Enter does not; Esc stops, then closes; Prøv
-igjen sends the same again. The undo line stands for 8 seconds. The card's own keys (Esc, Enter,
+What the user gets: Enter accepts (or closes an explanation), a held Enter does not, and the repeats of a held Enter
+or Esc after the card has closed never reach the app (a new press does); Esc stops, then closes, and in the line of an
+extra action's field (also on its Send) it closes the field and not the card; Prøv igjen sends the same again. The
+undo line stands for 8 seconds. An undo that is slow and finishes late never unprotects the line of a newer change whose
+own undo still runs. The card's own keys (Esc, Enter,
 its ⌘J, the arrows it uses) stop at the card and never reach a `document` listener in the app, also when React's root is
 `document`; a listener in the capture phase still sees them. The comparison is of plain text, word by word; a
 rewrite with little in common, or a very long one, shows as the old block and the new block.

@@ -1,0 +1,42 @@
+"use client";
+// What a screen reader hears of the thread: a status while the answer runs, and the finished answer once. The thread
+// itself is not live, since every chunk would then be read again.
+import { useEffect, useRef, useState } from "react";
+import type { BarTekster } from "./tekster";
+import { erAktiv, type BarTraad, type BarTur } from "./traad";
+
+export type TraadMelding = { tekst: string; nr: number };
+
+/** The turn's phase as a key: a new key is a new message, also when its text is the same as the last one's. */
+function fase(tur: BarTur): string {
+  return erAktiv(tur) ? `kjorer:${tur.statuser.length}` : tur.tilstand;
+}
+
+/** What is said for the turn in that phase. A failed turn has its own `role="alert"`, so nothing is said here. */
+function tekstFor(tur: BarTur, tekster: BarTekster): string {
+  if (erAktiv(tur)) return tur.statuser.at(-1) ?? tekster.tenker;
+  if (tur.tilstand === "ferdig") return tur.tekst;
+  return tur.tilstand === "stoppet" ? tekster.stoppet : "";
+}
+
+/**
+ * The message about the newest turn of the thread shown. Silent on the first render and when another conversation
+ * is shown: only what happens in front of the user is spoken.
+ */
+export function useTraadMelding(traad: BarTraad, tekster: BarTekster): TraadMelding {
+  const [melding, settMelding] = useState<TraadMelding>({ tekst: "", nr: 0 });
+  const sist = useRef<string | null>(null);
+  const tur = traad.turer.at(-1);
+  const nokkel = tur ? `${traad.id ?? ""}\u0001${tur.id}\u0001${fase(tur)}` : `${traad.id ?? ""}\u0001`;
+  const sagt = tur ? tekstFor(tur, tekster) : "";
+  const tekstNaa = useRef(sagt);
+  tekstNaa.current = sagt;
+  useEffect(() => {
+    const forrige = sist.current;
+    sist.current = nokkel;
+    if (forrige === null || forrige.split("\u0001")[0] !== nokkel.split("\u0001")[0]) return;
+    if (forrige === nokkel) return;
+    settMelding((m) => ({ tekst: tekstNaa.current, nr: m.nr + 1 }));
+  }, [nokkel]);
+  return melding;
+}

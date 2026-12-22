@@ -63,23 +63,27 @@ function Endring({ gammel, ny, navn }: { gammel: string; ny: string; navn: strin
   );
 }
 
-/** The line of text an app's action asks for. Enter sends, Esc closes the field and not the card. */
+/**
+ * The line of text an app's action asks for. Enter in the field sends. Esc anywhere in it, on Send too, closes the
+ * field and not the card.
+ */
 function Ekstrafelt({ plassholder, tekster, kjor, lukk }: {
   plassholder: string; tekster: InlineTekster; kjor: (tekst: string) => void; lukk: () => void;
 }) {
   const [tekst, settTekst] = useState("");
-  const ref = useRef<HTMLInputElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   const send = () => { if (tekst.trim()) kjor(tekst.trim()); };
   useTaster(ref, (e) => {
-    if (e.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
+    const iFeltet = e.target instanceof HTMLInputElement;
+    if (e.isComposing || (e.key !== "Escape" && !(e.key === "Enter" && iFeltet))) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.key === "Escape") lukk();
     else if (!e.repeat) send();
   });
   return (
-    <div className="cw-inline-composer cw-inline-ekstrafelt">
-      <input ref={ref} className="cw-inline-felt" autoFocus value={tekst} placeholder={plassholder}
+    <div ref={ref} className="cw-inline-composer cw-inline-ekstrafelt">
+      <input className="cw-inline-felt" autoFocus value={tekst} placeholder={plassholder}
         aria-label={plassholder} enterKeyHint="send" autoComplete="off" onChange={(e) => settTekst(e.target.value)} />
       <button type="button" className="cw-inline-knapp" disabled={!tekst.trim()} onClick={send}>{tekster.send}</button>
     </div>

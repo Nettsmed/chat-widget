@@ -835,7 +835,7 @@
   margin-block: 18px;
 }
 
-/* Read by a screen reader, never drawn: the pill's status region and the chips' (a change is said once). */
+/* Read by a screen reader, never drawn: the status regions of the pill, the chips and the thread (said once). */
 .cw-bar-sr {
   position: absolute;
   width: 1px;
@@ -986,6 +986,7 @@
 }
 
 .cw-bar-icon {
+  position: relative;
   display: grid;
   place-items: center;
   width: 44px;

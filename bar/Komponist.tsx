@@ -3,11 +3,13 @@
 import {
   useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject,
 } from "react";
+import { fokuserFelt, merkBrukt } from "./fokus";
 import { KontekstBrikker } from "./KontekstBrikker";
 import { useKontekstMelding } from "./kontekst";
 import { SendIkon, StoppIkon } from "./ikoner";
 import type { BarTekster } from "./tekster";
 import type { KontekstElement, Tolking } from "./types";
+import type { TraadMelding } from "./useTraadMelding";
 
 /** What the last command run gave, shown in the hint line until the next keystroke. */
 export type Utfall =
@@ -67,6 +69,8 @@ type Props = {
   visSnarvei: boolean;
   tekster: BarTekster;
   hint: ReactNode;
+  /** What a screen reader hears of the thread: the status of a running answer, then the finished answer. */
+  traadMelding: TraadMelding;
 };
 
 const MAKS_HOYDE = 140;
@@ -110,7 +114,7 @@ export function Komponist(p: Props) {
   const liste = p.kontekstListe ?? INGEN;
   const melding = useKontekstMelding(liste, p.tekster);
   const fokus = {
-    felt: () => p.feltRef.current?.focus({ preventScroll: true }),
+    felt: () => fokuserFelt(p.feltRef.current, { preventScroll: true }),
     komponist: () => komponist.current?.focus({ preventScroll: true }),
     feltHarFokus: () => document.activeElement === p.feltRef.current,
   };
@@ -121,9 +125,12 @@ export function Komponist(p: Props) {
         data-kontekst-apen={apen && liste.length > 0 ? "true" : undefined}>
         <KontekstBrikker chip={p.kontekstChip} liste={liste} onFjern={p.onFjernKontekst} tekster={p.tekster}
           fokus={fokus} apen={apen} settApen={settApen} />
-        {p.kontekstListe ? (
-          <span className="cw-bar-sr" role="status"><span key={melding.nr}>{melding.tekst}</span></span>
-        ) : null}
+        {/* Always here, also before its first text: a live region that arrives with its text is not announced. Not
+            atomic: a new chip message or answer is read alone, not together with the other one. */}
+        <span className="cw-bar-sr" role="status" aria-atomic="false">
+          {p.kontekstListe ? <span key={`k${melding.nr}`}>{melding.tekst}</span> : null}
+          <span key={`t${p.traadMelding.nr}`} data-traad="">{p.traadMelding.tekst}</span>
+        </span>
         <span className="cw-bar-field-slot">
           <textarea
             ref={p.feltRef}
@@ -133,6 +140,7 @@ export function Komponist(p: Props) {
             placeholder={p.tekster.plassholder}
             aria-label={p.tekster.plassholder}
             enterKeyHint="send"
+            onFocus={(e) => merkBrukt(e.target)}
             onChange={(e) => p.onTekst(e.target.value)}
             onKeyDown={p.onTast}
           />

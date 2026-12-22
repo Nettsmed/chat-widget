@@ -4,6 +4,39 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-22
+
+Review findings of the context chips and the inline card [TSK-22702]. What `send` gets for the last turn is unchanged,
+and no command runs before Enter. See docs/bar-contract.md (§ The stream, § The inline card, § Exports).
+
+### Added
+- `@nettsmed/chat-widget/bar/stream`: the stream helpers (`tilNdjson`, `fraNdjson`, `fraUiMeldingsDeler`,
+  `avgrensStrom`, `erBarHendelse`, `erSlutt`) and the types, with no React, `react-markdown` or CSS in their imports.
+  `./bar` exports the same.
+- A short `## Invariants` section in AGENTS.md, from docs/bar-contract.md.
+- Tests for Send on a command, `erstatt`, `renderData`, «Nytt svar», the pill and the sheet, and a thrown `kjor` message.
+
+### Fixed
+- A screen reader no longer hears the whole answer again on every chunk: the thread is not a live region. A status
+  region in the field row (always in the page) says the status while an answer runs and the finished answer once, also
+  for two identical questions in a row.
+- «Prøv igjen» on an older failed turn asks again at the end of the thread with the whole history; on the last turn it
+  answers in place, as before.
+- A controlled thread keeps a finished turn finished when the app hands back an older copy after the stream ended.
+- The inline card takes no focus, scrolls no page and does not open on ⌘J while the bar's sheet is open: Enter could
+  accept a suggestion nobody saw.
+- The repeats of a key held down (Enter, Esc) after the card closes no longer reach the app.
+- Closing one of two open sheets no longer removes the page lock the other needs.
+- A slow undo that finishes late no longer unprotects the line of a newer change whose undo still runs.
+- Esc on Send in «Be om endring» goes back one step and does not close the card.
+- An error left in the hint line by a command is cleared when the chips change afterwards.
+- With a draft kept over a closed bar, the caret stands after the text when the focus goes to the field after the last
+  chip was removed. A caret the user put in the field himself stays where it was.
+- A command that changes the chips and then fails keeps its error in the hint line; only a later change clears it.
+- A chip message is no longer read together with the last answer (the status region is not atomic).
+- A held Enter on «Prøv igjen» asks once.
+- `.cw-bar-icon` is `position: relative`. The tag-guard job in CI has `permissions: contents: read`.
+
 ## [0.20.0] - 2026-12-22
 
 All new props are optional [TSK-22702]: an app that gives none sees the same calls and the same bar as in 0.19.0. See docs/bar-contract.md § Context chips.

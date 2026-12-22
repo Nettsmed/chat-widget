@@ -2,7 +2,7 @@
 // The dashboard AI bar: field, hint line, thread and Stop on desktop; a pill and a near full-height sheet on mobile.
 // Driven only by the contract (docs/bar-contract.md): the app's `tolkKommando` and `send`.
 import {
-  useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref,
+  useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref,
 } from "react";
 import { flushSync } from "react-dom";
 import { Ark, Startbrikker, type Startforslag } from "./Ark";
@@ -15,6 +15,7 @@ import type { BarTraad } from "./traad";
 import { useApen, type BarRefs } from "./useApen";
 import { useBarSamtale, type BarSamtale } from "./useBarSamtale";
 import { mobilSporring, useErHydrert, useErMobil } from "./useErMobil";
+import { useTraadMelding } from "./useTraadMelding";
 import { kopierKontekst } from "./kontekst";
 import type { KontekstElement, Send, TolkKommando, Tolking } from "./types";
 
@@ -135,6 +136,19 @@ function useFelt<K>(
   const lesning: Tolking = les(tekst);
   // Whether a command is running.
   const kjorer = useRef(false);
+  // An error from a command is about the chips it ran on: when they change afterwards, it no longer says anything.
+  // The key is taken when the error is first rendered: a change the command made itself came in the same render.
+  const kontekstNokkel = kontekstListe?.map((k) => k.id).join("\u0001");
+  const feilVist = useRef<{ utfall: Utfall; nokkel: string | undefined } | null>(null);
+  useEffect(() => {
+    if (utfall?.ok !== false) {
+      feilVist.current = null;
+    } else if (feilVist.current?.utfall !== utfall) {
+      feilVist.current = { utfall, nokkel: kontekstNokkel };
+    } else if (feilVist.current.nokkel !== kontekstNokkel) {
+      settUtfall(null);
+    }
+  }, [utfall, kontekstNokkel]);
 
   const endreTekst = (ny: string) => { sett(ny); settUtfall(null); settVenter(false); };
   const sporr = (q: string, nesten: boolean): boolean => {
@@ -276,6 +290,7 @@ export function AiBar<K>(props: AiBarProps<K>) {
   const flate = useApen({ smal, refs, snarveier, onApenEndret: props.onApenEndret });
   const { mobil, apen, apne } = flate;
   const { sett, stopp, jobber, traad: { id, turer } } = samtale;
+  const traadMelding = useTraadMelding(samtale.traad, tekster);
   useHandtak(props.ref, felt, flate, stopp);
   useLayoutEffect(() => { if (apen) sett(id); }, [apen, id, jobber, sett]);
 
@@ -293,7 +308,7 @@ export function AiBar<K>(props: AiBarProps<K>) {
       onSend={send} onStopp={stoppOgFokuser} strommer={samtale.strommer}
       kontekstChip={props.kontekstChip} kontekstListe={props.kontekstListe} onFjernKontekst={props.onFjernKontekst}
       verktoy={props.feltVerktoy} visSnarvei={snarveier && !mobil}
-      tekster={tekster} hint={felt.hint} />
+      tekster={tekster} hint={felt.hint} traadMelding={traadMelding} />
   );
   const traad = turer.length > 0 ? (
     <Traad key={id} traad={samtale.traad} tekster={tekster} renderData={props.renderData}
