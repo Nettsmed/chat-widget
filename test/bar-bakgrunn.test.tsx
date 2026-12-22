@@ -600,3 +600,86 @@ describe("the hold rule fails closed", () => {
     expect(tur(lager).ferdigUtenSyn).toBeUndefined();
   });
 });
+
+describe("the hold rule asks about the content that was seen", () => {
+  const tur = (lager: SamtaleLager) => lager.les().samtaler[0]!.traad.turer[0]!;
+  const kort = (n: number) => [{ navn: "forslag", verdi: { rader: [n] } }];
+  const jobb = (status: "running" | "done" | "stopped", data?: { navn: string; verdi: unknown }[], lest?: boolean) =>
+    jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status, start: 1, tekst: "t", ...(data ? { data } : {}), ...(lest === undefined ? {} : { lest }) });
+
+  it("the lost-connection path: on screen, network error, hidden, then the finished copy with a card is held", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    lager.settSynlig("c1");
+    lager.sporr("c1", "Q", { send, kontekst: K });
+    kanaler[0]!.kast(new TypeError("network"));
+    await tick();
+    expect(tur(lager).tilstand).toBe("feil");
+    expect(tur(lager).ferdigUtenSyn).toBeUndefined();
+    lager.settSynlig(null);
+    const copy = jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: tur(lager).id, status: "done", start: 1, tekst: "svar", data: kort(1) });
+    lager.leggInn([copy]);
+    expect([tur(lager).tilstand, tur(lager).ferdigUtenSyn]).toEqual(["ferdig", true]);
+    expect(tur(lager).data).toEqual(kort(1));
+    lager.avslutt();
+  });
+
+  it("the same lost-connection path, with the copy arriving while the conversation is on screen, is not held", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    lager.settSynlig("c1");
+    lager.sporr("c1", "Q", { send, kontekst: K });
+    kanaler[0]!.kast(new TypeError("network"));
+    await tick();
+    lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: tur(lager).id, status: "done", start: 1, data: kort(1) })]);
+    expect([tur(lager).tilstand, tur(lager).ferdigUtenSyn]).toEqual(["ferdig", undefined]);
+    lager.avslutt();
+  });
+
+  it("stopped, then an ended copy: the state and our own cards stay, new cards do not come in", () => {
+    const lager = lagSamtaleLager();
+    lager.leggInn([jobb("running")]);
+    lager.stopp("c1");
+    lager.leggInn([jobb("done", kort(1))]);
+    expect([tur(lager).tilstand, tur(lager).data, tur(lager).tekst]).toEqual(["stoppet", [], "t"]);
+  });
+
+  it("an answer seen ending on screen: the same cards never mark it, other cards off screen do", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    lager.settSynlig("c1");
+    lager.sporr("c1", "Q", { send, kontekst: K });
+    kanaler[0]!.push({ type: "data", navn: "forslag", verdi: { rader: [1] } });
+    kanaler[0]!.push(ferdig);
+    await tick();
+    const id = tur(lager).id;
+    const kopi = (data: { navn: string; verdi: unknown }[]) =>
+      jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: id, status: "done", start: 1, data });
+    lager.leggInn([kopi(kort(1))]);
+    expect(tur(lager).ferdigUtenSyn).toBeUndefined();
+    lager.settSynlig(null);
+    lager.leggInn([kopi(kort(1))]);
+    expect(tur(lager).ferdigUtenSyn).toBeUndefined();
+    lager.leggInn([kopi(kort(2))]);
+    expect(tur(lager).ferdigUtenSyn).toBe(true);
+    lager.avslutt();
+  });
+
+  it("a stream that writes after a stop or an error changes nothing", async () => {
+    const { send, kanaler } = lagSend();
+    const lager = lagSamtaleLager();
+    lager.sporr("c1", "Q", { send, kontekst: K });
+    lager.stopp("c1");
+    kanaler[0]!.push({ type: "data", navn: "forslag", verdi: 1 });
+    kanaler[0]!.push(ferdig);
+    await tick();
+    expect([tur(lager).tilstand, tur(lager).data]).toEqual(["stoppet", []]);
+    lager.sporr("c2", "Q2", { send, kontekst: K });
+    kanaler[1]!.push({ type: "feil", melding: "x" });
+    kanaler[1]!.push({ type: "data", navn: "forslag", verdi: 1 });
+    await tick();
+    const c2 = lager.les().samtaler.find((s) => s.id === "c2")!.traad.turer[0]!;
+    expect([c2.tilstand, c2.data]).toEqual(["feil", []]);
+    lager.avslutt();
+  });
+});
