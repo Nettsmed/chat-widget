@@ -68,7 +68,7 @@ export function maal() {
 
 /** Runs in the page: notes what reaches it, so a red check can be told from a touch or key that never came. */
 export function noterHendelser() {
-  const logg = (window.logg = { finger: [], klikk: [], taster: [], hoyder: [] });
+  const logg = (window.logg = { finger: [], klikk: [], taster: [], hoyder: [], rullet: [] });
   const finger = (e) => {
     if (e.type === "touchstart") logg.finger = [];
     logg.finger.push([e.type.slice(5), Math.round(e.timeStamp), Math.round(e.changedTouches[0].clientY)]);
@@ -81,6 +81,7 @@ export function noterHendelser() {
   const vv = window.visualViewport;
   const hoyde = () => { logg.hoyder = [...logg.hoyder.slice(-7), [Math.round(vv.height), Math.round(vv.offsetTop)]]; };
   for (const navn of ["resize", "scroll"]) vv.addEventListener(navn, hoyde);
+  addEventListener("scroll", () => logg.rullet.push(Math.round(window.scrollY)));
 }
 
 /** Collects the checks. A failed one never stops the run, so one run gives the whole list. */

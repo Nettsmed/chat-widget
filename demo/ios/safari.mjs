@@ -55,6 +55,12 @@ function sjekkSted(naar, naa) {
   const lik = Math.abs(naa.side - start.side) <= 1 && Math.abs(naa.fast - start.fast) <= 1;
   sjekk(`${naar}: the page behind stands still`, lik, rund({ naa, for: start }));
 }
+/** A page that jumps and is put back looks right once it rests, so this asks where it has been since the last check. */
+async function sjekkHopp(naar) {
+  const rullet = await s.side(() => window.logg.rullet.splice(0));
+  const hopp = Math.max(0, ...rullet.map((y) => Math.abs(y - start.scrollY)));
+  sjekk(`${naar}: the page did not jump on the way`, hopp <= 1, { hopp, rullet: rullet.slice(-8), for: start.scrollY });
+}
 const trykkPaa = async (hva) => {
   const { r } = await festet(hva);
   await s.trykk(r.x + r.width / 2, r.y + r.height / 2);
@@ -96,8 +102,8 @@ async function sideMellom(fil, fra, til_, bredde) {
 }
 
 /** Everything that must hold while the keyboard is up. Positions are on the screen, as XCUITest sees them. */
-async function sjekkTastatur(naar) {
-  const tast = await til(() => s.tastatur());
+async function sjekkTastatur(naar, avFinger = true) {
+  const tast = await til(() => s.tastatur(), 60_000); // a slow simulator uses many seconds on one look
   const m = await iRo();
   const fil = await bilde(naar.replaceAll(" ", "-"));
   const logg = await s.side(() => window.logg);
@@ -106,6 +112,8 @@ async function sjekkTastatur(naar) {
   sjekk(`${naar}: page scale is 1`, Math.abs(m.vv.scale - 1) < 0.01, rund({ scale: m.vv.scale, skrift: m.skrift }));
   if (!tast) return;
   if (!NYTT_ARK) return rapport.hopp(`${naar}: the sheet stands in what the keyboard leaves`, GAMMELT);
+  if (avFinger) await sjekkHopp(naar);
+  else rapport.hopp(`${naar}: the page did not jump on the way`, "XCUITest moves the keyboard here, not a finger");
   const feste = await festet("lukk");
   const { r: lukk, y } = feste;
   const felt = await s.ramme(NAVN.felt);
@@ -197,8 +205,10 @@ async function sjekkRulling() {
 
 /** The everyday way to make iOS scroll to the field: ✓ on Safari's bar, then a tap in the field again. */
 async function tastaturNedOgOpp(hvor) {
+  const hoyde = (await les()).vv.height;
   await s.trykk(...await knapp("Done"));
-  await til(async () => !(await s.tastatur()));
+  const nede = await til(async () => (await les()).vv.height > hoyde + 100, 30_000);
+  if (!nede) throw new Error("✓ did not take the keyboard down");
   await trykkPaa("felt");
   await sjekkTastatur(`${hvor}keyboard up again`);
   await s.trykk(...await s.tast("h"));
@@ -230,7 +240,7 @@ const STEG = [
   ["the keyboard goes down and up again", async () => {
     await tastaturNedOgOpp("");
     await s.settInn("ei igjen");
-    await sjekkTastatur("after text put in at once");
+    await sjekkTastatur("after text put in at once", false);
   }],
   ["scrolling the thread", async () => {
     if (!NYTT_ARK) return rapport.hopp("the thread scrolls under the finger", GAMMELT);
@@ -281,7 +291,11 @@ const STEG = [
 async function aapneSide(sporring) {
   await s.apne(`${demo.url}?${sporring}`);
   if (!await til(async () => (await les()).pille)) throw new Error("the demo never showed the pill");
-  await s.side((y) => { scrollTo(0, y); document.querySelector(".demo-view").scrollTop = y; }, RULL);
+  const indre = sporring.includes("indre"); // the document itself has nothing to scroll there
+  await s.side((y, i) => { i ? document.querySelector(".demo-view").scrollTop = y : scrollTo(0, y); }, RULL, indre);
+  if (!await til(async () => Math.abs((await les()).scrollY - (indre ? 0 : RULL)) <= 1)) {
+    throw new Error(`the page stands at ${(await les()).scrollY}, not where it was put`);
+  }
   await s.side(noterHendelser);
   await vent(2000); // Safari's own bars settle after a load, and a tap before that can be lost
   start = sted(await festet("pille"));
@@ -289,7 +303,7 @@ async function aapneSide(sporring) {
 
 async function kjor() {
   await s.apne(demo.url);
-  console.log(`Safari's first-run tip: ${await s.lukkTips() ? "closed" : "none"}`);
+  console.log(`Safari's first-run tip: ${await s.lukkTips()}`);
   await aapneSide("scenario=lang");
   for (const [navn, steg] of STEG) {
     console.log(`\n# ${navn}`);
