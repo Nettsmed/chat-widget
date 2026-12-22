@@ -2,7 +2,7 @@
 // Whether the thread (desktop) or the sheet (mobile) shows, where the focus goes when that changes, and the bar's keys.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { fokuserFelt } from "../klosser/fokus";
-import { fokuserbare } from "../klosser/Ark";
+import { useFokusvakt } from "../klosser/useFokusvakt";
 
 export type BarRefs = {
   /** The bar's root: Esc acts only when the focus is in here. */
@@ -71,35 +71,6 @@ function useFokusflyt(arkApent: boolean, skalFokusere: RefObject<boolean>, refs:
     if (!arkApent && varApent.current && ingen) mal?.focus({ preventScroll: true });
     varApent.current = arkApent;
   }, [arkApent, refs, skalFokusere]);
-}
-
-/**
- * Some buttons go away on their own click («Prøv igjen», «Nytt svar»), and the focus falls out of the bar with them.
- * The next key puts it back in the sheet (desktop: the bar) first, so Tab and Esc work as if it never left.
- */
-function useFokusvakt(mobil: boolean, refs: BarRefs) {
-  useEffect(() => {
-    let siste: Element | null = null;
-    const merk = (e: Event) => {
-      const mal = e.target as Element;
-      if (e.type === "focusin") siste = refs.rot.current?.contains(mal) ? mal : null;
-      else if (!refs.rot.current?.contains(mal)) siste = null;
-    };
-    const tast = (e: globalThis.KeyboardEvent) => {
-      if (document.activeElement !== document.body || !siste || siste.isConnected) return;
-      (mobil ? refs.ark : refs.rot).current?.focus({ preventScroll: true });
-      // The sheet's own Tab trap does not hear this key, and backwards from the sheet is the page behind.
-      if (!mobil || !refs.ark.current || e.key !== "Tab" || !e.shiftKey) return;
-      e.preventDefault();
-      fokuserbare(refs.ark.current).at(-1)?.focus();
-    };
-    document.addEventListener("keydown", tast, true);
-    for (const navn of ["focusin", "pointerdown"]) document.addEventListener(navn, merk, true);
-    return () => {
-      document.removeEventListener("keydown", tast, true);
-      for (const navn of ["focusin", "pointerdown"]) document.removeEventListener(navn, merk, true);
-    };
-  }, [mobil, refs]);
 }
 
 /**

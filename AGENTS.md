@@ -1,13 +1,13 @@
 # AGENTS.md
 
-`@nettsmed/chat-widget`: the widget, the server surface and the AI bar (`./bar`). The bar's contract is
-`docs/bar-contract.md`; `AGENTS-block.md` is the text consuming apps copy, not this file.
+`@nettsmed/chat-widget`: the widget, the server surface, the AI bar (`./bar`) and the guest panel (`./panel`,
+`docs/panel.md`). The bar's contract is `docs/bar-contract.md`; `AGENTS-block.md` is the text consuming apps copy, not this file.
 
 Three layers, `kjerne/` → `klosser/` → formats (`bar/`, `panel/`): read `docs/lag.md` before you add a file or move code.
 
 ## Invariants
 
-Read before changing anything under `kjerne/`, `klosser/` or `bar/`. Each line is from `docs/bar-contract.md`; a change that breaks one needs
+Read before changing anything under `kjerne/`, `klosser/`, `bar/` or `panel/`. Each line is from `docs/bar-contract.md`; a change that breaks one needs
 the contract changed first.
 
 - A command never runs before Enter. `tolkKommando` is synchronous and pure and never runs `kjor`; ⌘⏎ always sends.
@@ -23,7 +23,9 @@ the contract changed first.
   (`test/bar-framework-free.test.ts`).
 - A shared part has no text of its own: the format gives every one (`klosser/tekster.ts`).
 - Styles use only the tokens in `BAR_TOKENS`: no literal colours, fonts or radii, no fallback in `var()`, no token
-  defined in `bar.css` (`test/bar-design.test.ts`).
+  defined in `bar.css` or `panel.css` (`test/bar-design.test.ts`, `test/panel-design.test.ts`).
+- The panel is for visitors: it tells the site what happened and never what was written, keeps a conversation in the tab
+  only, and never sends the page's query or hash (`test/panel.test.tsx`).
 - The thread is not a live region (the answer would be read again on every chunk); the status region says the status
   and the finished answer once.
 - Behind the bar's open sheet the inline card takes no focus, moves no page and does not open on ⌘J. One page lock

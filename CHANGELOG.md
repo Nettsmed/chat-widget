@@ -4,6 +4,22 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-23
+
+The guest panel: the second format on the shared core [TSK-22683] (AR-1443). See docs/panel.md. Nothing changes for an app
+on `./bar`.
+
+### Added
+- `@nettsmed/chat-widget/panel` with `GjestePanel`, and `@nettsmed/chat-widget/panel.css`: a corner button that opens a
+  conversation, a panel on a computer and the bar's sheet on a phone. The site gives a route, its tokens and every text;
+  `PANEL_NORSK` and `PANEL_ENGELSK` hold the common ones.
+- The conversation follows the visitor from page to page in the tab.
+- The demo page `/panel.html` (two looks, two languages, five endings) and `demo/panel-probe.mjs`, which also runs in
+  WebKit in CI.
+
+### Changed
+- The guard that brings a lost focus back into the bar is a shared part (`klosser/useFokusvakt.ts`).
+
 ## [0.26.0] - 2026-12-23
 
 One core under every format [TSK-22683] (AR-1442). See docs/lag.md. Nothing changes for an app on `./bar`: the same
