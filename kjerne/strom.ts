@@ -1,6 +1,9 @@
 // Stream rules shared by the helpers and the bar: unknown events are dropped, nothing passes the first end event.
 import type { BarHendelse, BarSlutt } from "./types";
 
+/** The text of a stream that ended or threw without an end event, when the app gives none. */
+export const FEIL_UTEN_SLUTT = "Svaret stoppet før det var ferdig.";
+
 type Post = Record<string, unknown>;
 
 const tekst = (v: unknown): v is string => typeof v === "string";

@@ -1,7 +1,7 @@
 "use client";
 // Puts the conversation store above the pages: every `AiBar` below takes it from here.
 import { createContext, useContext, type ReactNode } from "react";
-import type { SamtaleLager } from "./samtaler";
+import type { SamtaleLager } from "../kjerne/samtaler";
 
 const Kontekst = createContext<SamtaleLager | null>(null);
 

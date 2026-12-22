@@ -2,8 +2,8 @@
 // Mobile, sheet hidden: the pill that opens it, and the status capsule for an answer that runs or has just ended.
 import { useEffect, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { FerdigIkon, GnistIkon } from "./ikoner";
-import { kapselFor, kortTittel, mmss, type BarJobb, type KapselTilstand } from "./jobber";
+import { FerdigIkon, GnistIkon } from "../klosser/ikoner";
+import { kapselFor, kortTittel, mmss, type BarJobb, type KapselTilstand } from "../kjerne/jobber";
 import type { BarTekster } from "./tekster";
 
 /** Time since `start`, once a second. */

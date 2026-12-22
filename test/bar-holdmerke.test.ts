@@ -3,7 +3,7 @@
 // is true. The expectation below is that sentence, written as early returns and not as the code's own switch, over every
 // combination. `bruk` (what we take from the copy) is a separate table.
 import { describe, expect, it } from "vitest";
-import { avgjorTur, likeData, type Foer, type Inn } from "../bar/holdmerke";
+import { avgjorTur, likeData, type Foer, type Inn } from "../kjerne/holdmerke";
 
 const FOER: Foer[] = ["ingen", "aktiv", "stoppet", "feil", "ferdigUtenMerke", "ferdigMedMerke"];
 const INN: Inn[] = ["aktiv", "stoppet", "feil", "ferdig"];

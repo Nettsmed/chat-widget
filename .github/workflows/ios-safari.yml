@@ -7,7 +7,7 @@ on:
   pull_request:
     branches: [main]
     # The bar imports from src/, and the version in package.json decides which checks apply.
-    paths: ["bar/**", "demo/**", "src/**", "package.json", "package-lock.json", ".github/workflows/ios-safari.yml"]
+    paths: ["bar/**", "kjerne/**", "klosser/**", "panel/**", "demo/**", "src/**", "package.json", "package-lock.json", ".github/workflows/ios-safari.yml"]
 
 permissions:
   contents: read

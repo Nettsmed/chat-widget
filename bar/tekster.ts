@@ -1,4 +1,5 @@
 // Every text the bar shows. All are props (`tekster`) with these Norwegian defaults.
+import { FEIL_UTEN_SLUTT } from "../kjerne/strom";
 
 export type BarTekster = {
   /** Placeholder and accessible name of the field. */
@@ -79,7 +80,7 @@ export const STANDARD_TEKSTER: BarTekster = {
   provIgjen: "Prøv igjen",
   nyttSvar: "Nytt svar",
   tenker: "Tenker …",
-  feilUtenSlutt: "Svaret stoppet før det var ferdig.",
+  feilUtenSlutt: FEIL_UTEN_SLUTT,
   sporAi: "spør AI",
   nestenKommando: "Ser ut som en kommando med skrivefeil. ⏎ lar AI tolke den.",
   venterPaSvar: "Svaret kommer. Stopp det før du spør igjen.",

@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { merkBrukt } from "./fokus";
 import { LukkIkon } from "./ikoner";
-import type { BarTekster } from "./tekster";
+import type { ArkTekster } from "./tekster";
 import { useSynlig } from "./tastatur";
 import { useSideLas } from "./useSideLas";
 import { useSveip } from "./useSveip";
@@ -43,7 +43,7 @@ const LAV_PX = 220;
 
 type Props = {
   arkRef: RefObject<HTMLDivElement | null>;
-  tekster: BarTekster;
+  tekster: ArkTekster;
   lukk: () => void;
   venstre: ReactNode;
   hoyre: ReactNode;

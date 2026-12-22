@@ -5,7 +5,7 @@
 import {
   useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type RefObject,
 } from "react";
-import { useErMobil } from "../useErMobil";
+import { useErMobil } from "../../klosser/useErMobil";
 import { Kort } from "./Kort";
 import { STANDARD_INLINE_TEKSTER, type InlineTekster } from "./tekster";
 import type {

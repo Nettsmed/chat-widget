@@ -19,13 +19,13 @@ const spesifikatorer = (src: string) =>
 const FORBUDT = [/^ai(\/|$)/, /^@ai-sdk\//, /^next(\/|$)/, /(^|\/)server(\/|$)/, /^@nettsmed\/chat-widget\/server/];
 
 describe("bar surface is framework-free", () => {
-  const alle = filer(join(rot, "bar"));
+  const alle = ["kjerne", "klosser", "bar"].flatMap((d) => filer(join(rot, d)));
 
   it("finds the bar files", () => {
     expect(alle.length).toBeGreaterThan(3);
   });
 
-  it("no file under bar/ imports ai, @ai-sdk/*, next/* or server/", () => {
+  it("no file under kjerne/, klosser/ or bar/ imports ai, @ai-sdk/*, next/* or server/", () => {
     const brudd = alle.flatMap((f) => spesifikatorer(readFileSync(f, "utf8"))
       .filter((s) => FORBUDT.some((re) => re.test(s)))
       .map((s) => `${relative(rot, f)} imports ${s}`));
@@ -74,6 +74,6 @@ describe("the stream entry is React-free", () => {
     expect(alle.filter((s) => /^(react|react-dom|react-markdown|remark-gfm)(\/|$)/.test(s) || s.endsWith(".css")))
       .toEqual([]);
     expect(alle.filter((s) => FORBUDT.some((re) => re.test(s)))).toEqual([]);
-    expect(rest).toContain("bar/ndjson.ts");
+    expect(rest).toContain("kjerne/ndjson.ts");
   });
 });

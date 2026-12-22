@@ -2,10 +2,10 @@
 // The bar's conversation state when it runs on a store (docs/bar-contract.md § Background conversations): the same
 // shape as `useBarSamtale`, read from the store, so nothing the bar draws depends on which of the two it is.
 import { useCallback, useMemo, useRef, useSyncExternalStore } from "react";
-import type { BarJobb } from "./jobber";
-import type { BarSamtale } from "./useBarSamtale";
-import { erOpptatt, type Samtale, type SamtaleLager, type SamtaleOversikt } from "./samtaler";
-import type { KontekstElement, Send } from "./types";
+import type { BarJobb } from "../kjerne/jobber";
+import type { BarSamtale } from "./samtale";
+import { erOpptatt, type Samtale, type SamtaleLager, type SamtaleOversikt } from "../kjerne/samtaler";
+import type { KontekstElement, Send } from "../kjerne/types";
 
 const INGEN: SamtaleOversikt = { samtaler: [], valgt: "", apen: false };
 const ingenAbonnement = () => () => {};

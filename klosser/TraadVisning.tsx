@@ -5,10 +5,11 @@
 // (`useTraadMelding`) says what a screen reader needs.
 import { useEffect, useLayoutEffect, useRef, type RefObject, type ReactNode } from "react";
 import { MessageText } from "../src/MessageText";
-import { SendteBrikker, ikkeGjenta } from "./KontekstBrikker";
 import { LukkIkon, PilNedIkon } from "./ikoner";
-import type { BarTekster } from "./tekster";
-import { erAktiv, type BarDataDel, type BarTraad, type BarTur } from "./traad";
+import { ikkeGjenta } from "./tast";
+import type { TraadTekster } from "./tekster";
+import { erAktiv, type BarDataDel, type BarTraad, type BarTur } from "../kjerne/traad";
+import type { KontekstElement } from "../kjerne/types";
 import { useStaINederst } from "./useStaINederst";
 
 /** Draws an app-defined `data` part. `nestenKommando` true: show it, but hold any action until the user confirms. */
@@ -24,10 +25,12 @@ export type RenderTekst = (tekst: string, info: { tur: BarTur }) => ReactNode;
 
 type Props = {
   traad: BarTraad;
-  tekster: BarTekster;
+  tekster: TraadTekster;
   renderData?: RenderData | undefined;
   renderTekst?: RenderTekst | undefined;
   provIgjen: (turId: string) => void;
+  /** Draws what a question was sent with, above it. Without it the question stands alone. */
+  sendtMed?: ((kontekst: readonly KontekstElement[]) => ReactNode) | undefined;
   /** With a conversation store: hides the thread and leaves the running answer running. */
   skjul?: (() => void) | undefined;
   /** Desktop: closes the thread. The button shows only on a screen without a mouse, where there is no Esc. */
@@ -36,7 +39,7 @@ type Props = {
   varselOppe?: boolean | undefined;
 };
 
-function Statuser({ tur, tekster }: { tur: BarTur; tekster: BarTekster }) {
+function Statuser({ tur, tekster }: { tur: BarTur; tekster: TraadTekster }) {
   const venter = tur.tilstand === "venter" && tur.statuser.length === 0;
   if (!venter && tur.statuser.length === 0) return null;
   const naa = erAktiv(tur) && !tur.tekst;
@@ -101,7 +104,7 @@ function useRomForVarsel(ref: RefObject<HTMLElement | null>, oppe: boolean) {
 }
 
 export function Traad({
-  traad, tekster, renderData, renderTekst, provIgjen, skjul, lukk, varselOppe = false,
+  traad, tekster, renderData, renderTekst, provIgjen, sendtMed, skjul, lukk, varselOppe = false,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const { visNyttSvar, tilBunns } = useStaINederst(ref, traad);
@@ -120,9 +123,9 @@ export function Traad({
       <div ref={ref} className="cw-bar-thread" data-varsel={varselOppe ? "true" : undefined} role="log" aria-label={tekster.arkTittel} aria-live="off">
         {traad.turer.map((tur) => (
           <div key={tur.id} className="cw-bar-turn">
-            {tur.kontekst?.length ? (
+            {tur.kontekst?.length && sendtMed ? (
               <div className="cw-bar-sent">
-                <SendteBrikker liste={tur.kontekst} tekster={tekster} />
+                {sendtMed(tur.kontekst)}
                 <div className="cw-bar-message" data-rolle="bruker">{tur.sporsmal}</div>
               </div>
             ) : <div className="cw-bar-message" data-rolle="bruker">{tur.sporsmal}</div>}

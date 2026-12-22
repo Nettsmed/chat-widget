@@ -1,5 +1,5 @@
 // The inline card's contract (docs/bar-contract.md § The inline card). Types only: no editor, no `ai`, no framework.
-import type { BarHendelse } from "../types";
+import type { BarHendelse } from "../../kjerne/types";
 
 /** Where the marked text stands, in viewport coordinates. A `DOMRect` fits. */
 export type InlineRekt = { left: number; top: number; bottom: number };

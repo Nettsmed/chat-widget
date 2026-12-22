@@ -2,8 +2,8 @@
 // The toast for an answer that ended off screen: «Ferdig: … Åpne» for 6 seconds. The region is in the page before
 // its text, so a screen reader announces the text when it arrives.
 import { useEffect, useState } from "react";
-import { kortTittel } from "./jobber";
-import type { SamtaleLager, SamtaleVarsel } from "./samtaler";
+import { kortTittel } from "../kjerne/jobber";
+import type { SamtaleLager, SamtaleVarsel } from "../kjerne/samtaler";
 import type { BarTekster } from "./tekster";
 
 export const VARSEL_MS = 6000;

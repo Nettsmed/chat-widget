@@ -1,8 +1,8 @@
 "use client";
 // Whether the thread (desktop) or the sheet (mobile) shows, where the focus goes when that changes, and the bar's keys.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { fokuserFelt } from "./fokus";
-import { fokuserbare } from "./Ark";
+import { fokuserFelt } from "../klosser/fokus";
+import { fokuserbare } from "../klosser/Ark";
 
 export type BarRefs = {
   /** The bar's root: Esc acts only when the focus is in here. */

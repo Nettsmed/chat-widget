@@ -3,7 +3,7 @@
 // the app puts on its own rows. No JSX here; the drawing is in KontekstBrikker.tsx.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BarTekster } from "./tekster";
-import type { KontekstElement } from "./types";
+import type { KontekstElement } from "../kjerne/types";
 
 /** How long a new chip, and the row it came from, shows its mark (ms). */
 export const BLINK_MS = 1200;

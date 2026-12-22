@@ -1,0 +1,61 @@
+# Three layers
+
+One package, three layers. A fix in a lower layer reaches every format in the next version.
+
+| Layer | Folder | Holds | Knows |
+|---|---|---|---|
+| Core | `kjerne/` | the stream, one conversation (send, stop, retry, a cut connection), the store that keeps conversations, `sendFraRute` | nothing else: no React, no CSS, no `ai`, no server |
+| Shared parts | `klosser/` | the thread, the field, Send and Stopp, the phone's sheet, staying at the bottom, what a screen reader hears, the tokens | the core |
+| Formats | `bar/`, `panel/` | what makes one surface different: commands and context in the bar, the corner button and the greeting in the panel | the core and the shared parts, never another format |
+
+`test/lag.test.ts` holds the rule. `server/` stands beside them and is reached over HTTP only.
+
+## Where does a change go?
+
+- It is about the answer, the connection or what a turn is: `kjerne/`.
+- Every surface would want it (focus, keyboard, scrolling, wording for a screen reader): `klosser/`.
+- Only one surface wants it: its own folder.
+
+A shared part gets its texts from the format and has no default of its own (`klosser/tekster.ts`), so a site in another
+language never meets a Norwegian text it did not choose.
+
+## Entries
+
+| Import | For |
+|---|---|
+| `@nettsmed/chat-widget/kjerne` | the engine without a UI: a route handler, a script, or a surface of the app's own |
+| `@nettsmed/chat-widget/kjerne/react` | the same as hooks: `useSamtale`, `useStaINederst`, `useSvarMelding` |
+| `@nettsmed/chat-widget/bar`, `/bar/stream`, `/bar.css` | the dashboard bar ([bar-contract.md](bar-contract.md)) |
+
+`sendFraRute` is the whole connection to a route made with `createChatHandler`:
+
+```ts
+import { lagSamtaleLager, sendFraRute } from "@nettsmed/chat-widget/kjerne";
+
+const send = sendFraRute({
+  url: "/api/chat",
+  oktId: () => sessionId,
+  felter: () => ({ pageUrl: location.href, pageTitle: document.title }),
+  tekster: {
+    forMange: "Too many questions at once. Try again in a minute.",
+    feil: "I cannot answer right now.",
+    brutt: "The connection was lost before the answer was done.",
+    avkortet: "The answer got too long and was cut here.",
+  },
+});
+```
+
+- An answer is whole only when the server says so. A lost connection, an error, and with `avkortet` an answer cut at the
+  model's length limit, end in `feil` with the text so far kept.
+- Nothing the server writes on a failed request is shown, and a tool's own name never is: give `verktoyStatus` a text.
+- A long conversation is trimmed to what the server takes (`STANDARD_GRENSER`: 30 messages, 4,000 characters each,
+  16,000 in all).
+
+## What is not shared yet
+
+- The shared styles are still in `bar/bar.css`, which `panel.css` imports. The class names say `cw-bar-`.
+- `src/ChatWidget.tsx` (the first widget) runs on `useChat` and stands outside the layers. Two of its files,
+  `src/MessageText.tsx` and `src/scrollStickiness.ts`, are used by the shared parts. They stay in `src/` because apps scan
+  that folder for class names.
+- The bar has two engines: the store, and `useBarSamtale` for an app that keeps the thread itself. Both run an answer
+  through the same `lesStrom`.

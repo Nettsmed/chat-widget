@@ -5,10 +5,11 @@ import {
   useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore,
   type KeyboardEvent, type MouseEvent, type MutableRefObject, type PointerEvent, type ReactNode, type RefObject,
 } from "react";
-import { OppIkon, SmaaLukkIkon } from "./ikoner";
+import { OppIkon, SmaaLukkIkon } from "../klosser/ikoner";
 import { BRIKKE_GAP, erMac, fyll, nokler, useNyeIder, velgSynlige } from "./kontekst";
+import { ikkeGjenta } from "../klosser/tast";
 import { STANDARD_TEKSTER, type BarTekster } from "./tekster";
-import type { KontekstElement } from "./types";
+import type { KontekstElement } from "../kjerne/types";
 
 /** Where the focus goes when the chip it was on goes away. */
 type Fokusmal = { felt: () => void; komponist: () => void; feltHarFokus: () => boolean };
@@ -189,11 +190,6 @@ function useFjerning({ liste, onFjern, fokus, rad, keys, noekkel }: Kobling) {
   };
   return { fjern, merkPeker: (type: string) => { peker.current = type; }, slippPeker: () => { peker.current = ""; } };
 }
-
-/** A key held down repeats Enter (and Space on some browsers): the first press acts, the repeats do not. */
-export const ikkeGjenta = (e: KeyboardEvent) => {
-  if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
-};
 
 /** The field has the focus (a keyboard is up): a press on a chip control must not take it away. */
 const behold = (fokus: Fokusmal) => (e: MouseEvent) => { if (fokus.feltHarFokus()) e.preventDefault(); };

@@ -1,13 +1,13 @@
 // The threads and the streams behind them: sends, stops and retries turns. The thread may be controlled by the app.
 // One answer can run per conversation (`BarTraad.id`); showing another conversation never stops it.
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { medJobb, uten, type BarJobb } from "./jobber";
-import { erAbortError, lagAvbrudd, lesStrom, type AvbruddArsak } from "./kjor";
+import { medJobb, uten, type BarJobb } from "../kjerne/jobber";
+import { erAbortError, lagAvbrudd, lesStrom, type AvbruddArsak } from "../kjerne/kjor";
 import {
   erAktiv, medTur, nyTur, ryddTraad, stoppet, TOM_TRAAD, type BarTraad, type BarTur,
-} from "./traad";
-import type { Samtale } from "./samtaler";
-import type { KontekstElement, Send } from "./types";
+} from "../kjerne/traad";
+import type { BarSamtale } from "../klosser/samtale";
+import type { KontekstElement, Send } from "../kjerne/types";
 
 type Valg<K> = {
   send: Send<K>;
@@ -19,26 +19,6 @@ type Valg<K> = {
   kontekstGitt?: boolean;
   /** The text for a stream that ended or threw without an end event. */
   feilUtenSlutt: string;
-};
-
-export type BarSamtale = {
-  traad: BarTraad;
-  /** True while a stream runs in the thread shown. */
-  strommer: boolean;
-  /** Answers running, and answers that ended and are not seen yet, newest last. */
-  jobber: readonly BarJobb[];
-  /** Forget the ended answer of one conversation: the user has it in front of them. */
-  sett: (samtaleId: string | undefined) => void;
-  /** `kontekst`: the chips the question goes out with. The turn keeps them, and a retry sends the same. */
-  /** True when the question was taken; false while an answer runs (nothing is sent; the field keeps its text). */
-  sporr: (tekst: string, nestenKommando?: boolean, kontekst?: readonly KontekstElement[]) => boolean;
-  /** Stops the answer of `samtaleId`, or of the conversation shown. An ended one leaves the capsule. */
-  stopp: (samtaleId?: string) => void;
-  provIgjen: (turId: string) => void;
-  /** With a conversation store: shows another conversation (the capsule of one that is not shown). */
-  velg?: (samtaleId: string) => void;
-  /** With a conversation store: every conversation, for the status pills. */
-  samtaler?: readonly Samtale[];
 };
 
 let teller = 0;
