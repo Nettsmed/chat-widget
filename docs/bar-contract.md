@@ -188,6 +188,94 @@ conversation, and showing another one does not stop it. Then:
 
 Without `id` the bar has one conversation, as before 0.17.
 
+## Background conversations
+
+For an app whose server finishes answers on its own: the bar shows them, and can take them back after a reload. The
+state lives in a **store** above the bar, so hiding, unmounting or changing the page never stops a job. Without a store
+the bar works as in § Several conversations, unchanged. Everything below is optional (0.22).
+
+```ts
+type SamtaleStatus = "kjorer" | "ferdig" | "feil" | "stoppet";     // running | done | failed | stopped
+type Samtale = {
+  id: string;
+  tittel: string;        // the first question, one line (the app may hand back its own)
+  status: SamtaleStatus; // read from the last turn: venter/strommer = kjorer
+  lest: boolean;         // false: it ended while not on screen, and has not been shown since
+  start: number;         // epoch ms of the last question
+  traad: BarTraad;       // the thread (BarTur's are plain data, as before)
+};
+
+const lager = lagSamtaleLager({ onStopp, onApnet, onLest, onMistet });   // `@nettsmed/chat-widget/bar`, no React
+<SamtaleLeverandor lager={lager}> …pages… </SamtaleLeverandor>           // above every layout that has an AiBar
+<AiBar send={send} … />                                                  // takes the store from the provider, or `samtaler={lager}`
+```
+
+**The store** (`SamtaleLager`; `lager.les()` is the snapshot `{ samtaler, valgt, apen }`, `lager.abonner(fn)` listens):
+
+| Call | Does |
+|---|---|
+| `ny()` | A new empty conversation, shown. Any answer that runs goes on. Returns the id. |
+| `velg(id)` | Shows that conversation. It is read from now on if the bar is open. |
+| `apne(id)` | `velg`, and opens the thread or sheet. For a history list. |
+| `stopp(id)` | Stopp: ends that conversation's running answer as «stoppet». |
+| `fjern(id)` | `stopp` and forget. |
+| `leggInn(samtaler)` | The app hands back conversations (after a reload, a poll, a change in another tab). |
+| `merkLest(id)` | Read. |
+| `avslutt()` | Tears down: aborts every stream with `avmontert`. The package never calls it; for tests and a page that really ends. |
+
+- **Events by conversation.** `send` is called with the conversation it is for, so the events of one conversation
+  land in that conversation only: `BarUtsending` gets `samtaleId`, `turId` (the message) and `jobbId` (one per
+  question), set only with a store. A stream belongs to its turn: nothing it yields reaches another conversation, also
+  when the user has gone to another one.
+- **Stopp is the only end.** Hiding the thread or sheet, `ny()`, `velg`, unmounting the bar and changing the page abort
+  nothing. `signal` is aborted only by Stopp (and by `avslutt()`), and `signal.reason` says which:
+  `avbruddArsak(signal)` is `"stopp"` or `"avmontert"` (`undefined` while not aborted). The reason is an `Error` named
+  `AbortError`, so `fetch` rejects with it and the stream ends quiet. An app that keeps its job on the server stops it
+  on `"stopp"` and leaves it on `"avmontert"`. Without a store (§ Several conversations) an unmounting bar still
+  aborts with `"avmontert"`; Stopp gives `"stopp"` there too.
+- **Stopp without a stream.** A job this tab follows without a stream (handed back after a reload, or a stream that
+  was lost) is stopped by `stopp(id)` as well: `onStopp({ samtaleId, turId })` is called, only then (with a stream the
+  signal carries it). The app stops the job on the server; the turn shows «stoppet» at once.
+- **A lost connection.** A stream that ends or throws without an end event, and was not aborted, is a failed turn
+  as before. With `onMistet({ samtaleId, turId })` given it is not: the turn stays running without a stream, and the
+  app polls and hands the answer back (`leggInn`).
+- **Handing back.** `leggInn` takes conversations as the server has them. A running one is shown running (the clock
+  from `start`) and is the app's to poll. For a conversation with a stream here the bar's copy is the newest and the
+  handed one is ignored; otherwise the handed one replaces ours, except that a turn we hold finished stays finished if
+  the copy shows it running. One that was running and comes back ended, while not on screen, is news like any other
+  (toast, not read). `lest` absent: ours, else `true`. `jobbTilSamtale({ id, tittel?, sporsmal, turId, status, tekst?,
+  feil?, start, lest? })` builds one from a job with the states `running | done | failed | stopped`.
+- **On screen** means: shown conversation, with the thread (desktop) or the sheet (mobile) open, in a mounted bar.
+- **Not read.** A turn that ends as `ferdig` or `feil` while its conversation is not on screen sets `lest: false` and
+  `BarTur.ferdigUtenSyn: true`. The conversation is read when it is on screen (`onLest(id)`). The mark on the turn is
+  plain data in the thread: it survives a remount and storage, and is never cleared. `RenderData` gets it as
+  `info.ferdigUtenSyn`: a suggestion card holds its action until the user presses it, and the app keeps its own mark of
+  what was pressed.
+- **The toast.** The same event gives the toast «Ferdig: {tittel}» with «Åpne» for 6 s (`feilet` for `feil`), in a
+  polite region that stands before its text. «Åpne» is `apne(id)`. A turn that ends on screen gives none.
+- **Status pills (desktop).** Above the field: up to three, one per conversation that runs or ended unread and is not
+  the one on screen: a dot while it runs, the title, the clock, and a ✓ when it is done (a ! when it failed). More fold into «+N»,
+  which opens the rest in the same shape. A press is `apne(id)`. 44 px tall on touch.
+- **The phone.** The capsule is as in § The mobile sheet, fed from the store; with more than one running it reads
+  «N jobber». The stopped answer is not news.
+- **Hide or stop.** While the shown answer runs the thread has «Skjul, la den jobbe» (hides the thread or the sheet,
+  stops nothing) and the field has Stopp. Only Stopp ends it.
+- **The shown conversation is the store's**, with the open state: a remount (another layout) shows the same conversation
+  and an open sheet stays open; `onApenEndret(true)` is called at mount when the sheet starts open. Sending, clearing
+  the chips or marks and a new `kontekstListe` never change which conversation is shown. `traad` and `onTraadEndret`
+  are not used with a store.
+- **The handle** (`AiBarHandle`) has `samtaleId()` (the one shown) and `kapsel()` (`{ tilstand: "jobber" | "ferdig" |
+  "feil", antall } | null`, what the capsule shows).
+- **Texts.** `skjulJobb` «Skjul, la den jobbe», `varselFerdig` «Ferdig: {tittel}», `varselFeil` «Feilet: {tittel}»,
+  `varselApne` «Åpne», `pillerFlere` «+{n}, vis {n} til», `pillFerdig`, `pillFeil`, `pillJobber` (accessible names; the pill shows icons).
+  Colours are the existing tokens: ✓ and the dot use `--primary`, ! uses `--danger`.
+
+What an app with the server routes of a job (a POST that starts and streams NDJSON, a GET of the list, a GET of one,
+a POST that stops) does: `send` posts with the three ids and reads the stream with `fraNdjson`, and stops the job on
+`avbruddArsak(signal) === "stopp"`; on a lost stream `onMistet` starts a poll of the one job; on mount it GETs the list
+and calls `lager.leggInn(jobber.map(jobbTilSamtale))`; `onStopp`, `onLest` and `onApnet` post what the server needs.
+The app keeps no copy of the state.
+
 ## Exports
 
 | Export | What |
