@@ -1,6 +1,7 @@
 "use client";
 // Whether the thread (desktop) or the sheet (mobile) shows, where the focus goes when that changes, and the bar's keys.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { fokuserFelt } from "./fokus";
 import { fokuserbare } from "./Ark";
 
 export type BarRefs = {
@@ -33,14 +34,14 @@ export function useApen({ mobil, refs, snarveier, onApenEndret }: Valg) {
   const fokuser = useCallback(() => {
     skalFokusere.current = true;
     settApen(true);
-    refs.felt.current?.focus({ preventScroll: mobil });
+    fokuserFelt(refs.felt.current, { preventScroll: mobil });
   }, [mobil, refs]);
   const lukk = useCallback(() => settApen(false), []);
   useSnarveier(fokuser, lukk, snarveier, refs.rot);
   useFokusflyt(mobil && apen, skalFokusere, refs);
   useFokusvakt(mobil, refs);
   useLayoutEffect(() => {
-    if (apen && skalFokusere.current) refs.felt.current?.focus({ preventScroll: mobil });
+    if (apen && skalFokusere.current) fokuserFelt(refs.felt.current, { preventScroll: mobil });
     skalFokusere.current = false;
   }, [apen, mobil, refs]);
   return { apen, apne, fokuser, lukk };

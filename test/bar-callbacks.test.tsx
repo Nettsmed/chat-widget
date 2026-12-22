@@ -120,7 +120,7 @@ describe("AiBar: onApenEndret", () => {
   it("fires false when Esc hides the thread and true when ⌘J shows it (desktop)", () => {
     const onApenEndret = vi.fn();
     oppsett({ onApenEndret });
-    // Focus outside the bar: Esc belongs to whatever has it (0.17.0).
+    // Focus outside the bar: Esc belongs to whatever has it (0.19.0).
     tast({ key: "Escape" });
     expect(onApenEndret).not.toHaveBeenCalled();
     act(() => felt()!.focus());

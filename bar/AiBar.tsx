@@ -218,11 +218,12 @@ function useHandtak(
  */
 function knapper(refs: BarRefs, mobil: boolean, utfor: () => boolean, apne: () => void, stopp: () => void) {
   return {
-    stoppOgFokuser: () => { stopp(); refs.felt.current?.focus(); },
+    stoppOgFokuser: () => { stopp(); refs.felt.current?.focus({ preventScroll: mobil }); },
     send: () => {
       if (!utfor()) return;
       apne();
-      if (document.activeElement !== refs.felt.current) (mobil ? refs.ark : refs.felt).current?.focus();
+      if (document.activeElement === refs.felt.current) return;
+      (mobil ? refs.ark : refs.felt).current?.focus({ preventScroll: mobil });
     },
   };
 }

@@ -442,64 +442,236 @@ describe("the page behind", () => {
     document.body.style.overflow = "";
   });
 
-  it("the lock has its rule in bar.css", () => {
+  it("the lock has its rule in bar.css, and the surface below the sheet covers its border", () => {
     const css = readFileSync("bar/bar.css", "utf8");
+    expect(css).toMatch(/\.cw-bar-sheet::after \{[^}]*left: -1px;\s+right: -1px;/);
     expect(css).toMatch(/\[data-cw-bar-las\] \{\s+overflow: hidden !important;\s+\}/);
   });
 
-  it("goes back to where it was if the keyboard shifted it, and stays where the app scrolled it", async () => {
+  /** The page's place as jsdom has none: `til` moves it as the browser does, `er` reads it. */
+  function sideplass(start: number) {
+    let y = start;
+    const spion = [
+      vi.spyOn(window, "scrollY", "get").mockImplementation(() => y),
+      vi.spyOn(window, "scrollTo").mockImplementation(((v: ScrollToOptions) => {
+        expect(v.behavior).toBe("instant");
+        y = v.top!;
+      }) as typeof window.scrollTo),
+    ];
+    return {
+      er: () => y,
+      til: (ny: number) => { y = ny; window.dispatchEvent(new Event("scroll")); },
+      slipp: () => spion.forEach((s) => s.mockRestore()),
+    };
+  }
+
+  it("holds its place while the sheet is open, whatever moves it, and lets go on close", async () => {
+    const side = sideplass(700);
+    const { ref } = oppsett();
+    await trykk(pille());
+    side.til(1175); // iOS, as the keyboard comes up again
+    expect(side.er()).toBe(700);
+    act(() => ref.current!.lukk());
+    expect(side.er()).toBe(700);
+    side.til(1175);
+    expect(side.er()).toBe(1175);
+    // Moved without a scroll event before the close: put back as it closes.
+    const plass = vi.spyOn(window, "scrollY", "get").mockReturnValue(1300);
+    await trykk(pille());
+    plass.mockReturnValue(1390);
+    act(() => ref.current!.lukk());
+    expect(window.scrollTo).toHaveBeenLastCalledWith({ left: 0, top: 1300, behavior: "instant" });
+    side.slipp();
+  });
+
+  /** The user's next touch, on the sheet's title. */
+  const beror = () => en(".cw-bar-sheet-head b")!.dispatchEvent(
+    Object.assign(new Event("touchstart", { bubbles: true }), { touches: [{ clientX: 50, clientY: 100 }] }),
+  );
+
+  it("follows the page after a navigation or a turn, and holds again from the next touch", async () => {
+    const side = sideplass(700);
+    const { ref } = oppsett();
+    await trykk(pille());
+    const adresse = location.href;
+    history.replaceState(null, "", "?status=open#rad"); // a command of the app's: the same page
+    side.til(1175);
+    expect(side.er()).toBe(700);
+    history.pushState(null, "", "/ny");
+    felt()!.dispatchEvent(new Event("focusin", { bubbles: true })); // the new page takes the focus first
+    for (const y of [650, 300, 0]) side.til(y); // the router scrolls in steps
+    expect(side.er()).toBe(0);
+    beror();
+    side.til(475); // the keyboard
+    expect(side.er()).toBe(0);
+    const bredde = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(844);
+    window.dispatchEvent(new Event("resize"));
+    side.til(320);
+    beror();
+    side.til(410);
+    act(() => ref.current!.lukk());
+    expect(side.er()).toBe(320);
+    history.replaceState(null, "", adresse);
+    bredde.mockRestore();
+    side.slipp();
+  });
+
+  it("a navigation that does not scroll is seen at the next touch", async () => {
+    const side = sideplass(0);
+    const { ref } = oppsett();
+    act(() => ref.current!.apne());
+    const adresse = location.href;
+    history.pushState(null, "", "/ny");
+    beror();
+    side.til(475); // the keyboard
+    act(() => ref.current!.lukk());
+    expect(side.er()).toBe(0);
+    history.replaceState(null, "", adresse);
+    side.slipp();
+  });
+
+  it("closing on the way to a new page leaves that page alone", async () => {
+    const plass = vi.spyOn(window, "scrollY", "get").mockReturnValue(700);
+    const rull = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const { ref } = oppsett();
+    await trykk(pille());
+    const adresse = location.href;
+    beror();
+    history.pushState(null, "", "/ny");
+    en(".cw-bar-sheet-head button")!.focus();
+    plass.mockReturnValue(0); // the router's scroll, before its event
+    act(() => ref.current!.lukk());
+    expect(rull).not.toHaveBeenCalled();
+    history.replaceState(null, "", adresse);
+    plass.mockRestore();
+    rull.mockRestore();
+  });
+
+  it("closing removes every listener on the window, the visible part and the sheet", async () => {
     const vv = Object.assign(new EventTarget(), { width: 390, height: 844, offsetLeft: 0, offsetTop: 0, scale: 1 });
     vi.stubGlobal("visualViewport", vv);
     const { ref } = oppsett();
-    const rull = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-    const staar = vi.spyOn(window, "scrollY", "get");
-    const klokke = vi.spyOn(performance, "now");
-    const side = (t: number, y: number) => {
-      klokke.mockReturnValue(t);
-      staar.mockReturnValue(y);
-      window.dispatchEvent(new Event("scroll"));
+    const igjen: [EventTarget, string, unknown][] = [];
+    /** Records what is bound through `eier`: an object of its own, or the prototype all elements share. */
+    const folg = (eier: EventTarget) => {
+      const { addEventListener: legg, removeEventListener: ta } = eier;
+      const paa = vi.spyOn(eier, "addEventListener").mockImplementation(function (this: EventTarget, type, f, valg) {
+        igjen.push([this ?? eier, type, f]);
+        legg.call(this, type, f, valg);
+      });
+      const av = vi.spyOn(eier, "removeEventListener").mockImplementation(function (this: EventTarget, type, f, valg) {
+        const i = igjen.findIndex((l) => l[0] === (this ?? eier) && l[1] === type && l[2] === f);
+        if (i >= 0) igjen.splice(i, 1);
+        ta.call(this, type, f, valg);
+      });
+      return () => { paa.mockRestore(); av.mockRestore(); };
     };
-    const tastatur = (t: number, height: number) => act(() => {
-      klokke.mockReturnValue(t);
-      vv.height = height;
-      vv.dispatchEvent(new Event("resize"));
-    });
-    /** Opens at 1500, runs `skjer`, closes. Returns where the page was sent, if anywhere. */
-    const lukkEtter = async (skjer: () => void, fokus = true) => {
-      rull.mockClear();
-      klokke.mockReturnValue(0);
-      staar.mockReturnValue(1500);
-      vv.height = 844;
-      if (fokus) await trykk(pille());
-      else act(() => ref.current!.apne());
-      skjer();
+    let elementer: object = HTMLElement.prototype;
+    while (!Object.hasOwn(elementer, "addEventListener")) elementer = Object.getPrototypeOf(elementer);
+    const slipp = [window, vv, elementer as EventTarget].map(folg);
+    try {
+      await trykk(pille());
+      const arket = ark()!;
+      const typer = (mal: EventTarget) => igjen.filter((l) => l[0] === mal).map((l) => l[1]);
+      expect(typer(window)).toEqual(expect.arrayContaining(["scroll", "resize", "touchstart", "touchend"]));
+      expect(typer(arket)).toEqual(expect.arrayContaining(["touchstart", "touchmove"]));
       act(() => ref.current!.lukk());
-      return rull.mock.calls.map(([til]) => (til as ScrollToOptions).top);
-    };
-    expect(await lukkEtter(() => tastatur(200, 508))).toEqual([]);
-    expect(await lukkEtter(() => { tastatur(200, 508); side(300, 1590); })).toEqual([1500]);
-    expect(rull).toHaveBeenCalledWith({ left: 0, top: 1500, behavior: "instant" });
-    // The field is tapped long after, and iOS shifts the page before it tells about the keyboard.
-    const sent = () => {
-      klokke.mockReturnValue(5000);
-      act(() => felt().focus());
-      side(5010, 1590);
-      tastatur(5200, 508);
-    };
-    expect(await lukkEtter(sent, false)).toEqual([1500]);
-    // The app's own scrolls stand: later, in the handler that closes the sheet, as the keyboard goes, without one.
-    expect(await lukkEtter(() => { tastatur(200, 508); side(5000, 200); })).toEqual([]);
-    expect(await lukkEtter(() => {
-      tastatur(200, 508);
-      side(300, 1590);
-      staar.mockReturnValue(200);
-    })).toEqual([]);
-    expect(await lukkEtter(() => { tastatur(200, 508); tastatur(5000, 844); side(5100, 200); })).toEqual([]);
-    expect(await lukkEtter(() => side(300, 200))).toEqual([]);
-    // The app scrolled first, then the keyboard shifted that place: back to the app's.
-    const begge = () => { side(5000, 200); tastatur(6000, 508); side(6100, 290); };
-    expect(await lukkEtter(begge, false)).toEqual([200]);
-    for (const s of [rull, staar, klokke]) s.mockRestore();
+      expect([window, vv, arket].map(typer)).toEqual([[], [], []]);
+    } finally {
+      slipp.reverse().forEach((f) => f());
+    }
+  });
+});
+
+describe("a tap in a field of the sheet", () => {
+  /** A touch from y=100 through `punkter`. Returns its `touchend`: prevented means the sheet took the tap. */
+  async function trykkFelt(mal: Element, punkter: number[] = [], fingre = 1) {
+    let slutt: Event | undefined;
+    await act(async () => {
+      const vei: [string, number][] = [["touchstart", 100], ...punkter.map((y): [string, number] => ["touchmove", y])];
+      for (const [type, y] of [...vei, ["touchend", 0] as const]) {
+        slutt = new Event(type, { bubbles: true, cancelable: true });
+        const touches = type === "touchend" ? [] : Array(fingre).fill({ clientX: 50, clientY: y });
+        Object.defineProperty(slutt, "touches", { value: touches });
+        mal.dispatchEvent(slutt);
+      }
+    });
+    return slutt!;
+  }
+
+  it("focuses it without the browser's scroll, and leaves a field that has the focus alone", async () => {
+    const { ref } = oppsett();
+    act(() => ref.current!.apne());
+    const fokus = vi.spyOn(felt()!, "focus");
+    expect((await trykkFelt(felt()!, [102])).defaultPrevented).toBe(true);
+    expect(fokus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+    expect(document.activeElement).toBe(felt());
+    expect((await trykkFelt(felt()!)).defaultPrevented).toBe(false); // the tap that places the caret
+  });
+
+  it("goes on at the end of a kept draft, and where the caret was", async () => {
+    const { ref } = oppsett();
+    act(() => ref.current!.settTekst("flytt møtet"));
+    act(() => ref.current!.apne());
+    felt()!.setSelectionRange(0, 0); // as the browser mounts it
+    await trykkFelt(felt()!);
+    expect(felt()!.selectionStart).toBe(11);
+    felt()!.setSelectionRange(5, 5);
+    act(() => ark()!.focus());
+    await trykkFelt(felt()!);
+    expect(felt()!.selectionStart).toBe(5);
+  });
+
+  it("gives an app's field its one click, and leaves a readonly one alone", async () => {
+    const klikk = vi.fn();
+    const eget = <input id="eget" onClick={klikk} onTouchEnd={(e) => e.preventDefault()} />;
+    const felter = <><input id="sok" type="email" onClick={klikk} /><input id="dato" readOnly />{eget}</>;
+    const { ref } = oppsett({ arkHoyre: felter });
+    act(() => ref.current!.apne());
+    expect((await trykkFelt(en("#sok")!)).defaultPrevented).toBe(true);
+    expect(klikk).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(en("#sok"));
+    expect((await trykkFelt(en("#dato")!)).defaultPrevented).toBe(false);
+    // A tap the app has taken itself is the app's.
+    act(() => ark()!.focus());
+    await trykkFelt(en("#eget")!);
+    expect(klikk).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(ark());
+    // A field outside the sheet is never the sheet's, even if the last touch in the sheet did not end there.
+    const ute = document.body.appendChild(document.createElement("input"));
+    const start = Object.assign(new Event("touchstart", { bubbles: true }), { touches: [{ clientX: 1, clientY: 1 }] });
+    felt()!.dispatchEvent(start);
+    const slutt = Object.assign(new Event("touchend", { bubbles: true, cancelable: true }), { touches: [] });
+    ute.dispatchEvent(slutt);
+    expect(slutt.defaultPrevented).toBe(false);
+  });
+
+  it("Stop and Send move the focus without the browser's scroll too", async () => {
+    oppsett();
+    await spor();
+    const [iFelt, iArk] = [vi.spyOn(felt()!, "focus"), vi.spyOn(ark()!, "focus")];
+    await trykk(en('[data-stopp="true"]'));
+    expect(iFelt).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+    skriv("En til");
+    act(() => en<HTMLButtonElement>(".cw-bar-send")!.focus());
+    await trykk(en(".cw-bar-send"));
+    expect(iArk).toHaveBeenCalledWith({ preventScroll: true });
+    expect(iArk.mock.calls.every(([v]) => v?.preventScroll)).toBe(true);
+  });
+
+  it("does not take a drag, a pinch, a button, or a control that needs its click", async () => {
+    const { ref } = oppsett({
+      feltVerktoy: <button type="button" id="mik">Mik</button>,
+      arkHoyre: <input type="checkbox" id="kryss" />,
+      startforslag: ["w fre"],
+    });
+    act(() => ref.current!.apne());
+    expect((await trykkFelt(felt()!, [120, 160])).defaultPrevented).toBe(false);
+    expect((await trykkFelt(felt()!, [], 2)).defaultPrevented).toBe(false);
+    for (const css of ["#mik", "#kryss", ".cw-bar-send", ".cw-bar-start button"]) {
+      expect((await trykkFelt(en(css)!)).defaultPrevented, css).toBe(false);
+    }
+    expect(document.activeElement).toBe(ark());
   });
 });
 

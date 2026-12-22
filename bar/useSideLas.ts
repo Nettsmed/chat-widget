@@ -2,6 +2,8 @@
 // The page behind the open sheet stands still. `overflow: hidden` on the page is not enough on iOS, so a touch that
 // has nothing to scroll in the sheet is stopped as well.
 import { useEffect, type RefObject } from "react";
+import { fokuserFelt } from "./fokus";
+import { lasRetning } from "./sveip";
 
 const RULLER = /auto|scroll/;
 
@@ -26,90 +28,95 @@ function sideRuller(): HTMLElement {
   return overflow && overflow !== "visible" ? rot : document.body;
 }
 
-const FELT = "textarea, input, select, [contenteditable]:not([contenteditable='false'])";
-/** How long (ms) after a field got focus, or the visible part shrank, a scroll of the page is the keyboard's doing. */
-const TASTATUR_MS = 700;
-
-/** A visible part that shrinks less than this (px) is not a keyboard. */
-const TASTATUR_PX = 80;
-
-/** Whether the keyboard may be coming up now (a field in `ark` got focus, or the visible part shrank), and was up. */
-function folgTastatur(ark: HTMLElement | null) {
-  const vv = window.visualViewport;
-  const iFelt = (el: Element | null) => !!el?.matches(FELT) && !!ark?.contains(el);
-  const full = vv?.height ?? 0;
-  let [hoyde, varOppe] = [full, false];
-  let sist = iFelt(document.activeElement) ? performance.now() : -Infinity;
-  const fokus = (e: FocusEvent) => { if (iFelt(e.target as Element)) sist = performance.now(); };
-  const endret = () => {
-    if (vv!.height < hoyde) sist = performance.now();
-    hoyde = vv!.height;
-    varOppe ||= full - hoyde >= TASTATUR_PX;
-  };
-  ark?.addEventListener("focusin", fokus);
-  vv?.addEventListener("resize", endret);
-  return {
-    kommer: () => performance.now() - sist < TASTATUR_MS,
-    varOppe: () => varOppe,
-    slipp: () => {
-      ark?.removeEventListener("focusin", fokus);
-      vv?.removeEventListener("resize", endret);
-    },
-  };
-}
-
 /**
- * iOS can shift the page for its keyboard, locked or not. The returned function puts the page back, but only from the
- * place the keyboard moved it to: a page the app has scrolled or left stays as it is.
+ * iOS scrolls the page to the caret when the keyboard comes up again, whatever `overflow` says: put it back. After a
+ * new path (the app navigated) or width (the phone was turned) the page moves freely, since a router may scroll late or
+ * in steps. The next touch holds it again: the keyboard comes after one. A new query or hash is the same page, as an
+ * app writes its filters there.
  */
-function huskPlass(ark: HTMLElement | null): () => void {
-  const [bredde, adresse] = [window.innerWidth, location.href];
-  const tastatur = folgTastatur(ark);
-  const her = (): [number, number] => [window.scrollX, window.scrollY];
-  let [plass, skift] = [her(), null as [number, number] | null];
-  const rullet = () => {
-    if (tastatur.kommer()) skift = her();
-    else [plass, skift] = [her(), null];
+function holdPlass(): () => void {
+  const side = () => `${document.documentElement.clientWidth} ${location.pathname}`;
+  let [forrige, fri, x, y] = [side(), false, window.scrollX, window.scrollY];
+  const hold = () => {
+    if (side() !== forrige) [forrige, fri] = [side(), true];
+    if (fri) [x, y] = [window.scrollX, window.scrollY];
+    else if (window.scrollX !== x || window.scrollY !== y) window.scrollTo({ left: x, top: y, behavior: "instant" });
   };
-  window.addEventListener("scroll", rullet, { passive: true });
+  const beror = () => { hold(); fri = false; };
+  window.addEventListener("scroll", hold);
+  window.addEventListener("resize", hold);
+  window.addEventListener("touchstart", beror, { capture: true, passive: true });
   return () => {
-    tastatur.slipp();
-    window.removeEventListener("scroll", rullet);
-    // A turned phone has another layout, where the old position means nothing.
-    if (!skift || !tastatur.varOppe() || window.innerWidth !== bredde || location.href !== adresse) return;
-    const [x, y] = her();
-    if (x !== skift[0] || y !== skift[1] || (x === plass[0] && y === plass[1])) return;
-    window.scrollTo({ left: plass[0], top: plass[1], behavior: "instant" });
+    window.removeEventListener("scroll", hold);
+    window.removeEventListener("resize", hold);
+    window.removeEventListener("touchstart", beror, { capture: true });
+    hold();
   };
 }
 
 /**
  * Stops the window from scrolling, with a rule in bar.css. An attribute and not an inline style: app dialogs save and
- * restore the inline `overflow`, and would keep the sheet's lock after it closed. The cleanup unlocks, and undoes what
- * the keyboard did.
+ * restore the inline `overflow`, and would keep the sheet's lock after it closed.
  */
-function lasVindu(ark: HTMLElement | null): () => void {
+function lasVindu(): () => void {
   const side = sideRuller();
-  const tilbake = huskPlass(ark);
   side.setAttribute("data-cw-bar-las", "");
+  const slippPlass = holdPlass();
   return () => {
+    slippPlass(); // before the lock goes: a scrollbar that comes back changes the width
     side.removeAttribute("data-cw-bar-las");
-    tilbake();
   };
 }
 
-/** Locks the page while the sheet is mounted, and puts it back as it was. Two fingers (zoom) are left alone. */
+/** Fields the keyboard comes up for. Other inputs (a checkbox, a date) need the click of their tap. */
+const SKRIVEFELT = "textarea, input:not([type]), "
+  + ["text", "search", "email", "url", "tel", "password", "number"].map((t) => `input[type='${t}']`).join(", ");
+
+/**
+ * A tap in a field focuses it from here, because iOS scrolls the page to a field it focuses itself. The browser then
+ * sends no click, so the field gets it from here too.
+ */
+function fokuserUtenRulling(ark: HTMLElement): () => void {
+  let start: Touch | null = null;
+  const ned = (e: TouchEvent) => { start = e.touches.length === 1 ? e.touches[0]! : null; };
+  const flytt = (e: TouchEvent) => {
+    const t = e.touches[0];
+    if (start && t && lasRetning(t.clientX - start.clientX, t.clientY - start.clientY) !== "vent") start = null;
+  };
+  const opp = (e: TouchEvent) => {
+    const felt = (e.target as Element).closest<HTMLTextAreaElement | HTMLInputElement>(SKRIVEFELT);
+    if (!felt || !start || !ark.contains(felt) || felt === document.activeElement) return;
+    if (felt.disabled || felt.readOnly || !e.cancelable || e.defaultPrevented) return;
+    e.preventDefault();
+    fokuserFelt(felt, { preventScroll: true });
+    felt.click();
+  };
+  ark.addEventListener("touchstart", ned, { passive: true });
+  ark.addEventListener("touchmove", flytt, { passive: true });
+  // On the window: after React's handlers, so a tap the app has taken itself is known.
+  window.addEventListener("touchend", opp, { passive: false });
+  return () => {
+    ark.removeEventListener("touchstart", ned);
+    ark.removeEventListener("touchmove", flytt);
+    window.removeEventListener("touchend", opp);
+  };
+}
+
+/** Locks the page while the sheet is mounted, and holds its place. Two fingers (zoom) are left alone. */
 export function useSideLas(ark: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const el = ark.current;
-    const losVindu = lasVindu(el);
+    if (!el) return;
+    const losVindu = lasVindu();
+    const slippFelt = fokuserUtenRulling(el);
     const stopp = (e: TouchEvent) => {
-      if (e.touches.length === 1 && e.cancelable && !kanRulle(e.target as Element, el!)) e.preventDefault();
+      if (e.touches.length === 1 && e.cancelable && !kanRulle(e.target as Element, el)) e.preventDefault();
     };
-    el?.addEventListener("touchmove", stopp, { passive: false });
+    el.addEventListener("touchmove", stopp, { passive: false });
     return () => {
       losVindu();
-      el?.removeEventListener("touchmove", stopp);
+      slippFelt();
+      el.removeEventListener("touchmove", stopp);
     };
   }, [ark]);
 }

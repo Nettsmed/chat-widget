@@ -43,10 +43,11 @@ async function prov(browser, base, { css, indre }, tastatur) {
   if (tastatur) await page.evaluate(() => window.tastatur(336));
   await page.mouse.move(195, 4);
   await page.mouse.wheel(0, 300);
+  // iOS shifts the page itself for the keyboard, locked or not.
+  if (tastatur) await page.evaluate(() => window.scrollBy({ top: 475, behavior: "instant" }));
   await page.waitForTimeout(200);
   const apen = await hent();
-  // iOS may shift the page itself for the keyboard, locked or not.
-  if (tastatur) await page.evaluate(() => { window.scrollBy({ top: 90, behavior: "instant" }); window.tastatur(0); });
+  if (tastatur) await page.evaluate(() => window.tastatur(0));
   await page.locator(".cw-bar-sheet-head [aria-label='Lukk']").tap();
   await page.waitForTimeout(200);
   const stil = await page.evaluate(() => document.documentElement.style.cssText + document.body.style.cssText);

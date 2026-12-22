@@ -46,10 +46,13 @@ not change what they claim.
   thread, without momentum on iOS.
 - **Keyboard and zoom:** the sheet stands in the visible part of the page (`visualViewport`), head included. A change
   under 80 px, or a zoom, is not a keyboard. Text controls in the sheet, the app's too, are 16px: less makes iOS zoom.
+  The sheet focuses a text field itself on a tap, so the first tap does not place the caret (it goes on where
+  it was, or at the end of a kept draft); the next one does.
 - **Page behind:** locked while the sheet is open: `data-cw-bar-las` (`overflow: hidden`) on the element the window
-  scrolls by (`<html>`, or `<body>` when `<html>` sets no overflow), gone on close. The page keeps its scroll position,
-  and gets it back if the keyboard shifted it (a scroll within 0.7 s of the keyboard coming up). An inner scroller of
-  the app's is not styled; the sheet and scrim stop the touches.
+  scrolls by (`<html>`, or `<body>` when `<html>` sets no overflow), gone on close. The page's place is held while the
+  sheet is open, since iOS scrolls the page for its keyboard: after a new path (not a new query or hash) or a
+  turned phone the page moves freely until the next touch. An app that scrolls the page itself does it after the sheet
+  has closed. An inner scroller of the app's is not styled; the sheet and scrim stop the touches.
   Do not set `overflow` on `<html>` yourself while the sheet is open: a `<body>` with a height then jumps to its top.
 - **Capsule:** with the sheet hidden, the pill shows an answer that runs, and one that ended until it is opened.
 - **Focus:** Tab stays in the open sheet. Focus the app moves elsewhere (its own popover) is left alone. On close the

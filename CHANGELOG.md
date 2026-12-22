@@ -4,7 +4,7 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
-## [0.17.0] - 2026-12-21
+## [0.19.0] - 2026-12-22
 
 All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile sheet and § Several conversations.
 
@@ -19,13 +19,14 @@ All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile s
 ### Changed
 - Esc acts only when the focus is inside the bar, so closing the app's own popover leaves the thread open.
 - The open sheet keeps Tab inside it and gives the focus back to the pill when it closes.
-- The open sheet locks the page behind it: the attribute `data-cw-bar-las` (`overflow: hidden` in bar.css) on `<html>`, or on `<body>` when `<html>` sets no overflow. The page keeps its scroll position while the sheet is open and after it closes. An app that locks the page itself for the sheet must drop that.
+- The open sheet locks the page behind it: the attribute `data-cw-bar-las` (`overflow: hidden` in bar.css) on `<html>`, or on `<body>` when `<html>` sets no overflow. The page's place is held while the sheet is open, also when iOS scrolls the page for its keyboard. An app that locks the page itself for the sheet must drop that, and one that scrolls the page does it after the sheet has closed.
 - A placeholder that does not fit ends in an ellipsis. The visible one is `.cw-bar-placeholder`; styling `.cw-bar-field::placeholder` no longer shows.
 - On a phone the context chip has its own row above the field, so neither is cut.
 - The bar paints no background of its own. An app that lets content scroll under it gives it one, through its own wrapper. `--page` leaves the token list.
 - `.cw-bar-pill` is now a button inside `.cw-bar-pill-shell`, which carries the border, shadow and position.
 
 ### Fixed
+- Opening the sheet with a kept draft puts the caret at the end of it, not at the start.
 - A bar that unmounts reports its running answer as `stoppet` instead of leaving it as running.
 - A phone no longer paints the desktop bar first, neither from the server's HTML nor for one frame in the browser.
 - The other half of 0.16.1: sizes and colours declared for the bar's buttons apply too, and the app's own text controls in the sheet are 16px.
