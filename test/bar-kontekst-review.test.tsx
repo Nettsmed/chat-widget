@@ -220,6 +220,33 @@ describe("KontekstTast: the key shown follows the platform", () => {
   });
 });
 
+describe("two status regions: the capsule's and the chips'", () => {
+  it("on a phone only one of them is in the page at a time, so they never speak over each other", () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({
+      matches: !q.includes("reduced-motion"), media: q, addEventListener: () => {}, removeEventListener: () => {},
+    }));
+    const el = document.createElement("div");
+    document.body.append(el);
+    const r = createRoot(el);
+    const tegnListe = (l: KontekstElement[]) => act(() => r.render(
+      <AiBar tolkKommando={() => ({ slag: "tom" })} send={svar} kontekst={null} kontekstListe={l}
+        onFjernKontekst={() => {}} />));
+    const regioner = () => el.querySelectorAll('[role="status"]').length;
+    tegnListe([A]);
+    expect(el.querySelector(".cw-bar-pill")).not.toBeNull();       // the sheet is closed: the pill's region only
+    expect(regioner()).toBe(1);
+    tegnListe([A, B]);                                              // a change while closed is not spoken twice
+    expect(regioner()).toBe(1);
+    act(() => el.querySelector<HTMLButtonElement>(".cw-bar-pill")!.click());
+    expect(el.querySelector(".cw-bar-sheet")).not.toBeNull();       // the sheet is open: the chips' region only
+    expect(el.querySelector(".cw-bar-pill")).toBeNull();
+    expect(regioner()).toBe(1);
+    act(() => r.unmount());
+    el.remove();
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("smaller faults", () => {
   it("a label with $ or braces in it is written as it is", () => {
     tegn([{ id: "x", label: "Pris $& {n} $1" }]);
