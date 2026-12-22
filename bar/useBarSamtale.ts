@@ -30,7 +30,8 @@ export type BarSamtale = {
   /** Forget the ended answer of one conversation: the user has it in front of them. */
   sett: (samtaleId: string | undefined) => void;
   /** `kontekst`: the chips the question goes out with. The turn keeps them, and a retry sends the same. */
-  sporr: (tekst: string, nestenKommando?: boolean, kontekst?: readonly KontekstElement[]) => void;
+  /** True when the question was taken; false while an answer runs (nothing is sent; the field keeps its text). */
+  sporr: (tekst: string, nestenKommando?: boolean, kontekst?: readonly KontekstElement[]) => boolean;
   /** Stops the answer of `samtaleId`, or of the conversation shown. An ended one leaves the capsule. */
   stopp: (samtaleId?: string) => void;
   provIgjen: (turId: string) => void;
@@ -178,10 +179,11 @@ export function useBarSamtale<K>(valg: Valg<K>): BarSamtale {
 
   const sporr = useCallback((tekst: string, nestenKommando = false, kontekst?: readonly KontekstElement[]) => {
     const id = naa.current.id;
-    if (aktive.current.has(id)) return;
+    if (aktive.current.has(id)) return false;
     const tur = nyTur(nyId(), tekst, nestenKommando, kontekst);
     oppdater(id, (t) => ({ ...t, turer: [...t.turer, tur] }));
     void kjor(tur.id, tekst, kontekst);
+    return true;
   }, [kjor, naa, oppdater]);
 
   const provIgjen = useCallback((turId: string) => {

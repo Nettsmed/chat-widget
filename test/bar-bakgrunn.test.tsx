@@ -205,7 +205,7 @@ describe("the store: hand-back after a reload", () => {
     lager.sporr("c1", "Hei", { send, kontekst: K });
     kanaler[0]!.kast(new TypeError("network"));
     await tick();
-    expect(onMistet).toHaveBeenCalledWith({ samtaleId: "c1", turId: NYTT(lager)[0]!.traad.turer[0]!.id });
+    expect(onMistet).toHaveBeenCalledWith({ samtaleId: "c1", jobbId: kanaler[0]!.melding.jobbId, turId: NYTT(lager)[0]!.traad.turer[0]!.id });
     expect(status(lager, "c1")).toBe("kjorer");
     const uten = lagSamtaleLager();
     uten.sporr("c1", "Hei", { send, kontekst: K });
@@ -566,6 +566,7 @@ describe("the hold rule fails closed", () => {
   it("A: a turn the user stopped stays stopped when a late «done» comes, and gets no mark", () => {
     const onStopp = vi.fn();
     const lager = lagSamtaleLager({ onStopp });
+    lager.settSynlig("c1"); // on screen: a stop that is seen is not held (off screen it is, see the review round)
     lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "running", start: 1 })]);
     lager.stopp("c1");
     lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "done", start: 1, tekst: "sent svar" })]);
@@ -705,6 +706,7 @@ describe("a stopped copy that carries parts is held", () => {
 
   it("from stopped here: our own parts stay, nothing new comes in", () => {
     const lager = lagSamtaleLager();
+    lager.settSynlig("c1"); // on screen: the stop is seen; the copy's parts are what must not come in
     lager.leggInn([jobbTilSamtale({ id: "c1", sporsmal: "Q", turId: "m1", status: "running", start: 1 })]);
     lager.stopp("c1");
     lager.leggInn([stoppetKopi()]);

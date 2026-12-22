@@ -236,20 +236,46 @@ and `settSynlig` itself; the app does the rest:
   on `"stopp"` and leaves it on `"avmontert"`. Without a store (§ Several conversations) an unmounting bar still
   aborts with `"avmontert"`; Stopp gives `"stopp"` there too.
 - **Stopp without a stream.** A job this tab follows without a stream (handed back after a reload, or a stream that
-  was lost) is stopped by `stopp(id)` as well: `onStopp({ samtaleId, turId })` is called, only then (with a stream the
+  was lost) is stopped by `stopp(id)` as well: `onStopp({ samtaleId, turId, jobbId? })` is called, only then (with a stream the
   signal carries it). The app stops the job on the server; the turn shows «stoppet» at once.
 - **A lost connection.** A stream that ends or throws without an end event, and was not aborted, is a failed turn
-  as before. With `onMistet({ samtaleId, turId })` given it is not: the turn stays running without a stream, and the
-  app polls and hands the answer back (`leggInn`).
-- **Handing back.** `leggInn` takes conversations as the server has them. A running one is shown running (the clock
-  from `start`) and is the app's to poll. For a conversation with a stream here the bar's copy is the newest and the
-  handed one is ignored; otherwise the handed one replaces ours, except that a turn we hold finished stays finished if
-  the copy shows it running. One that was running and comes back ended, while not on screen, is news like any other
-  (toast, not read). `lest` absent: ours, else `true` (an unknown read state is not news, so old history is not unread; the mark below is a separate thing). A conversation that is not in the list any more is not dropped; `fjern(id)` does that. `jobbTilSamtale({ id, tittel?, sporsmal, turId, status, tekst?,
-  feil?, start, lest? })` builds one from a job with the states `running | done | failed | stopped`.
-- **On screen** means: shown conversation, with the thread (desktop) or the sheet (mobile) open, in a mounted bar.
+  as before; so is an `AbortError` the bar did not cause (a cut `fetch`) unless `onMistet` is given. With
+  `onMistet({ samtaleId, turId, jobbId? })` given neither is a failure: the turn stays running without a stream, and the
+  app polls and hands the answer back (`leggInn`). `jobbId` is the one `send` was given for a question asked here, or
+  the one the app handed in with `jobbTilSamtale`; absent when the app gave none.
+- **Handing back.** `leggInn` takes conversations as the server has them, one entry per **job** is fine: entries with
+  the same conversation `id` are merged **per turn id**. A turn the entry has replaces ours by the rule below; a turn it
+  does not mention stays (nothing is ever removed by a hand-in, so a poll with only the last job loses nothing); a turn
+  we do not have comes in by its `start`, so the order is the same whichever job is handed in first (newest first
+  works). The title is the app's `tittel` if it gave one, else the first question of the thread. `start` of the
+  conversation is the latest. A running copy without text, data or status lines does not wipe what is on screen.
+  For a conversation with a running stream here the bar's copy is the newest and the handed one is ignored; a turn we
+  hold finished stays finished if the copy shows it running. One that was running and comes back ended, while not on
+  screen, is news like any other (toast, not read). `lest` absent: ours, else `true` (an unknown read state is not news,
+  so old history is not unread; the mark below is a separate thing). A conversation that is not in the list any
+  more is not dropped; `fjern(id)` does that (and a shown one is no longer shown). A conversation with no turns is not
+  running. The chips the question was sent with, its `jobbId` and `start` are kept when the copy lacks them, so «Prøv igjen»
+  sends what was sent first. The recipe, as written:
+
+  ```ts
+  lager.leggInn(jobber.map((j) => jobbTilSamtale({
+    id: j.conversationId,   // the conversation: every job of it carries the same id
+    turId: j.messageId,     // the turn: one per question
+    jobbId: j.jobId,        // optional: given back on onStopp and onMistet
+    sporsmal: j.question, status: j.state, // "running" | "done" | "failed" | "stopped"
+    tekst: j.text, data: j.parts, feil: j.error, nestenKommando: j.suggestOnly, start: j.createdAt, lest: j.read,
+  })));
+  ```
+
+  `jobbTilSamtale({ id, turId, jobbId?, tittel?, sporsmal, status, tekst?, data?, feil?, nestenKommando?, start, lest? })`.
+- **On screen** means: shown conversation, with the thread (desktop) or the sheet (mobile) open, in a mounted bar, **and
+  the browser tab is visible** (`document.visibilityState` is not `hidden`). What is suggested while the user is away waits
+  for «Kjør»: an answer that ends in a hidden tab is held, unread and gives the toast; one that ends after the tab came
+  back is not held. Coming back marks the shown conversation read (the badge); the hold mark stays. Store mode only; the
+  single `traad` mode is unchanged.
 - **Not read, and the hold mark.** Two things. `lest: false` is the badge: a turn that ends as `ferdig` or `feil` while its
-  conversation is not on screen sets it, and it goes when the conversation is on screen (`onLest(id)`). `BarTur.ferdigUtenSyn`
+  conversation is not on screen sets it, and it goes when the conversation is on screen (`onLest(id)`; also called when an
+  answer ends on screen, so the server does not hand it back unread). `BarTur.ferdigUtenSyn`
   is the hold mark, decided by one rule that fails closed and asks about the content, not the turn (`avgjorTur`,
   bar/holdmerke.ts): **an action part (a `data` part) may act without a press only if it was in the answer this store showed
   on screen when the turn ended, or the app said `lest: true` explicitly on that hand-in. In every other case the turn gets
@@ -265,7 +291,12 @@ and `settSynlig` itself; the app does the rest:
     `true`, (c) we had the turn and the conversation is on screen now, or (d) we had it ended or stopped, unmarked, and its
     `data` parts equal ours. A stopped copy that carries parts is therefore held, from nothing, from running or from stopped
     (where our own parts stay). A new state is held by default.
+  - every **local** end passes one place: done, failed, stopped (Stopp) and aborted (an `AbortError` from `send`) while
+    the conversation is not on screen give the mark; only done and failed give the toast and the badge.
   A late event of a stream that was stopped or failed changes nothing: an ended turn takes no more events.
+- **Busy** is one thing: the conversation's last turn has not ended. `sporr` returns `false` only then, and the bar then
+  keeps the typed question in the field (`BarSamtale.sporr` returns whether it was taken). A stream that is still
+  closing after its end event is not busy.
 - **The hold marks are never taken off.** `ferdigUtenSyn` is set by the package (and by an app that hands back a turn
   carrying it); `nestenKommando` is set by the reading that sent the turn (`jobbTilSamtale` takes it). Opening, reading,
   an explicit `lest: true` on a later hand-in, an older copy or a copy in any state keeps them; when two copies of one

@@ -12,7 +12,8 @@ export const PILLER_SYNLIGE = 3;
 /** Running, or ended and not read, and not the conversation on screen: running first, the oldest first. */
 export const pillerFra = (samtaler: readonly Samtale[], paaSkjerm: string | null): readonly Samtale[] =>
   samtaler
-    .filter((s) => s.id !== paaSkjerm && (s.status === "kjorer" || (!s.lest && ENDT.has(s.status))))
+    .filter((s) => s.id !== paaSkjerm && s.traad.turer.length > 0)
+    .filter((s) => s.status === "kjorer" || (!s.lest && ENDT.has(s.status)))
     .sort((a, b) => Number(b.status === "kjorer") - Number(a.status === "kjorer") || a.start - b.start);
 
 const ENDT = new Set<string>(["ferdig", "feil"]);

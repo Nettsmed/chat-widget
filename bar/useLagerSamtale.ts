@@ -4,13 +4,13 @@
 import { useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import type { BarJobb } from "./jobber";
 import type { BarSamtale } from "./useBarSamtale";
-import type { Samtale, SamtaleLager, SamtaleOversikt } from "./samtaler";
+import { erOpptatt, type Samtale, type SamtaleLager, type SamtaleOversikt } from "./samtaler";
 import type { KontekstElement, Send } from "./types";
 
 const INGEN: SamtaleOversikt = { samtaler: [], valgt: "", apen: false };
 const ingenAbonnement = () => () => {};
 
-type Valg<K> = { send: Send<K>; kontekst: K; feilUtenSlutt: string };
+type Valg<K> = { send: Send<K>; kontekst: K; feilUtenSlutt: string; kontekstGitt?: boolean };
 
 /** What the capsule tells about: answers that run, and ones that ended and are not read. */
 export function jobberFra(samtaler: readonly Samtale[]): readonly BarJobb[] {
@@ -30,16 +30,18 @@ export function useLagerSamtale<K>(lager: SamtaleLager | null, valg: Valg<K>): B
   const id = snap.valgt;
   const traad = useMemo(() => snap.samtaler.find((s) => s.id === id)?.traad ?? { id, turer: [] }, [snap, id]);
   const jobber = useMemo(() => jobberFra(snap.samtaler), [snap]);
-  const strommer = snap.samtaler.find((s) => s.id === id)?.status === "kjorer";
+  const strommer = erOpptatt(snap.samtaler.find((s) => s.id === id));
   const sett = useCallback((samtaleId: string | undefined) => {
     if (samtaleId !== undefined) lager?.merkLest(samtaleId);
   }, [lager]);
   const sporr = useCallback((tekst: string, nestenKommando = false, kontekstListe?: readonly KontekstElement[]) => {
-    lager?.sporr(lager.les().valgt, tekst, { ...siste.current, kontekstListe, nestenKommando });
+    return lager?.sporr(lager.les().valgt, tekst, { ...siste.current, kontekstListe, nestenKommando }) ?? false;
   }, [lager]);
   const stopp = useCallback((samtaleId?: string) => lager?.stopp(samtaleId ?? lager.les().valgt), [lager]);
   const provIgjen = useCallback((turId: string) => {
-    lager?.provIgjen(lager.les().valgt, turId, siste.current);
+    // Chips were given, so the first send had a list: a retry sends the same, also when it was empty.
+    const kontekstListe = siste.current.kontekstGitt ? [] : undefined;
+    lager?.provIgjen(lager.les().valgt, turId, { ...siste.current, kontekstListe });
   }, [lager]);
   const velg = useCallback((samtaleId: string) => lager?.velg(samtaleId), [lager]);
   if (!lager) return null;

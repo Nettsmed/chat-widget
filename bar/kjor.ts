@@ -64,8 +64,10 @@ export async function lesStrom<K>(l: Lesing<K>): Promise<boolean> {
     endre((t) => feilet(t, feilUtenSlutt));
   } catch (e) {
     // The thrown message never reaches the user: it can carry provider or internal detail.
-    if (signal.aborted || erAbortError(e)) endre(stoppet);
+    // An `AbortError` the bar did not cause (a fetch that was cut) is a lost stream when the app polls for the answer.
+    if (signal.aborted) endre(stoppet);
     else if (l.beholdVedBrudd) return true;
+    else if (erAbortError(e)) endre(stoppet);
     else endre((t) => feilet(t, feilUtenSlutt));
   }
   return false;

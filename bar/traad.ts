@@ -32,6 +32,10 @@ export type BarTur = {
    * storage, and is never cleared, so an app can hold a suggestion card until the user presses it.
    */
   ferdigUtenSyn?: true;
+  /** Epoch ms of the question. A hand-in is merged into the thread in this order. */
+  start?: number;
+  /** The job this turn runs as on the server (the one `send` was given, or the one the app handed in). */
+  jobbId?: string;
 };
 
 export type BarTraad = {

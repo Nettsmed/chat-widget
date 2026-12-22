@@ -157,11 +157,11 @@ function useFelt<K>(
 
   const endreTekst = (ny: string) => { sett(ny); settUtfall(null); settVenter(false); };
   const sporr = (q: string, nesten: boolean): boolean => {
-    if (samtale.strommer) {
+    // Busy is the conversation's own answer: if it says no, nothing was sent and the field keeps the text.
+    if (samtale.strommer || !samtale.sporr(q, nesten, kontekstListe && kopierKontekst(kontekstListe))) {
       settVenter(true);
       return false;
     }
-    samtale.sporr(q, nesten, kontekstListe && kopierKontekst(kontekstListe));
     endreTekst("");
     return true;
   };
@@ -318,6 +318,7 @@ export function AiBar<K>(props: AiBarProps<K>) {
   });
   const fraLager = useLagerSamtale(lager, {
     send: props.send, kontekst: props.kontekst, feilUtenSlutt: tekster.feilUtenSlutt,
+    kontekstGitt: props.kontekstListe !== undefined,
   });
   const samtale = fraLager ?? egen;
   const kontekstListe = props.kontekstListe;

@@ -1,6 +1,7 @@
 // The one rule for the hold mark (`BarTur.ferdigUtenSyn`) when a copy of a turn is handed in. Pure. It fails closed,
 // and it asks whether THIS CONTENT was seen, not whether the turn was: an action part may act without a press only
-// if it was in the answer this store showed on screen when the turn ended, or the app said `lest: true` on that hand-in.
+// if it was in the answer this store showed on screen when the turn ended, or the app said `lest: true` on that
+// hand-in.
 // Everything else is held.
 
 /**

@@ -27,6 +27,11 @@ the same calls and the same bar as in 0.21.0. See docs/bar-contract.md § Backgr
   with a store, after a remount).
 - `BarTekster`: `skjulJobb`, `varselFerdig`, `varselFeil`, `varselApne`, `pillerTittel`, `pillJobber`, `pillFerdig`,
   `pillFeil`, `pillerFlere`, `pillerFaerre`.
+- `leggInn` merges per turn id and never removes a turn it does not mention (one entry per job works, newest first too);
+  `jobbTilSamtale` takes `jobbId` and `data`; `onStopp` and `onMistet` carry `jobbId`. `onLest` is also called when an answer
+  ends on screen. «On screen» needs a visible browser tab (what is suggested while the user is away waits for «Kjør»).
+  Every local end off screen (also Stopp and an aborted `send`) gives the hold mark. `BarSamtale.sporr` returns whether the
+  question was taken, so a question that was not taken is never cleared from the field.
 - Demo: `?jobber=1|3|5` (and `&ferdig=1`) runs the bar on a store; `demo/bakgrunn-probe.mjs`.
 
 ### Changed

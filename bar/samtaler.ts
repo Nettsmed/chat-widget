@@ -27,7 +27,7 @@ export type SamtaleInn = Pick<Samtale, "id" | "traad"> & Partial<Omit<Samtale, "
 export type SamtaleOversikt = { samtaler: readonly Samtale[]; valgt: string; apen: boolean };
 
 export type SamtaleVarsel = { samtaleId: string; tittel: string; status: "ferdig" | "feil" };
-type Ref = { samtaleId: string; turId: string };
+type Ref = { samtaleId: string; turId: string; jobbId?: string };
 
 export type SamtaleValg = {
   /** Stopp on a job this tab holds no stream for: stop it on the server. With a stream the signal carries it. */
@@ -65,11 +65,15 @@ export type SamtaleLager = {
   avslutt(): void;
 };
 
+/** A conversation with no turns is not running. */
 const statusAv = (t: BarTraad): SamtaleStatus => {
   const s = t.turer.at(-1)?.tilstand;
-  if (s === "ferdig" || s === "feil" || s === "stoppet") return s;
-  return "kjorer";
+  if (s === undefined || s === "ferdig") return "ferdig";
+  return s === "feil" || s === "stoppet" ? s : "kjorer";
 };
+
+/** Busy: the one answer per conversation has not ended. The bar and the store both ask this, and nothing else. */
+export const erOpptatt = (s: Samtale | undefined) => s?.status === "kjorer";
 
 let teller = 0;
 function nyId(prefiks: string): string {
@@ -78,11 +82,15 @@ function nyId(prefiks: string): string {
   return `${prefiks}-${Date.now().toString(36)}-${(teller++).toString(36)}-${tilfeldig}`;
 }
 
-const erSlutt = (t: BarTur) => t.tilstand === "ferdig" || t.tilstand === "feil";
+const erEndt = (t: BarTur) => t.tilstand === "ferdig" || t.tilstand === "feil" || t.tilstand === "stoppet";
 
-/** The turns of `inn` that have just ended on their own: active in `for`, ended in `inn`. */
+/** The turns of `inn` that have just ended, in any way: active in `foer`, ended in `inn`. */
 const nyligSlutt = (foer: BarTraad | undefined, inn: BarTraad) =>
-  inn.turer.filter((t) => erSlutt(t) && foer?.turer.some((x) => x.id === t.id && erAktiv(x)));
+  inn.turer.filter((t) => erEndt(t) && foer?.turer.some((x) => x.id === t.id && erAktiv(x)));
+
+const ref = (samtaleId: string, t: BarTur): Ref =>
+  ({ samtaleId, turId: t.id, ...(t.jobbId ? { jobbId: t.jobbId } : {}) });
+const derivert = (t: BarTraad) => kortTittel(t.turer[0]?.sporsmal ?? "");
 
 const foerAv = (l: BarTur | undefined): Foer => {
   if (!l) return "ingen";
@@ -96,6 +104,25 @@ const innAv = (t: BarTur): Inn => {
   return t.tilstand === "stoppet" || t.tilstand === "feil" ? t.tilstand : "ferdig";
 };
 
+/** What only we know about a turn (the chips it was sent with, its job, its start) is kept when the copy lacks it. */
+function arvet(tur: BarTur, l: BarTur | undefined): BarTur {
+  if (!l) return tur;
+  return {
+    ...tur,
+    ...(tur.kontekst === undefined && l.kontekst ? { kontekst: l.kontekst } : {}),
+    ...(tur.jobbId === undefined && l.jobbId ? { jobbId: l.jobbId } : {}),
+    ...(tur.start === undefined && l.start !== undefined ? { start: l.start } : {}),
+  };
+}
+
+/** A running copy that has not got as far as ours (no text yet) does not wipe what is on screen. */
+function ikkeTomere(t: BarTur, l: BarTur): BarTur {
+  return {
+    ...t, tekst: t.tekst || l.tekst, data: t.data.length > 0 ? t.data : l.data,
+    statuser: t.statuser.length > 0 ? t.statuser : l.statuser,
+  };
+}
+
 /** One incoming turn against ours: `avgjorTur` decides state and mark; a mark on either copy is kept. */
 function flettTur(t: BarTur, l: BarTur | undefined, paaSkjerm: boolean, lest: boolean | undefined): BarTur {
   const a = avgjorTur(foerAv(l), innAv(t), paaSkjerm, lest, likeData(t.data, l?.data ?? []));
@@ -105,33 +132,58 @@ function flettTur(t: BarTur, l: BarTur | undefined, paaSkjerm: boolean, lest: bo
     const { feil: _f, kanProvesIgjen: _k, ...rest } = t;
     tur = { ...rest, tilstand: l.tilstand, data: l.data };
   }
+  if (a.bruk === "inn" && l && erAktiv(t) && erAktiv(l)) tur = ikkeTomere(t, l);
+  tur = arvet(tur, l);
   const nesten = l?.nestenKommando === true || t.nestenKommando === true;
   const merke = a.merke || l?.ferdigUtenSyn === true || t.ferdigUtenSyn === true;
   return { ...tur, ...(merke ? { ferdigUtenSyn: true as const } : {}), ...(nesten ? { nestenKommando: true } : {}) };
 }
 
+/** Where a turn that we do not have goes: by start time, else just before the next turn of its copy that we have. */
+function plass(turer: readonly BarTur[], t: BarTur, inn: readonly BarTur[]): number {
+  if (t.start !== undefined) {
+    const i = turer.findIndex((x) => x.start !== undefined && x.start > t.start!);
+    return i < 0 ? turer.length : i;
+  }
+  const neste = inn.slice(inn.indexOf(t) + 1).map((x) => turer.findIndex((y) => y.id === x.id)).find((i) => i >= 0);
+  return neste ?? turer.length;
+}
+
 /**
- * The incoming thread against ours, turn by turn, and never shorter than ours when it is an older copy. The hold marks
- * survive from either side; the decision for an ended turn is `avgjorTur` (bar/holdmerke.ts).
+ * The incoming thread merged into ours per turn id: a turn it has replaces ours by the rule (`avgjorTur`,
+ * bar/holdmerke.ts), a turn it does not mention stays, and a turn we do not have comes in by its start time. Nothing is
+ * ever removed here, so the jobs of one conversation can be handed in one by one, in any order.
  */
 function sammenslatt(
   inn: BarTraad, eks: BarTraad | undefined, paaSkjerm: boolean, lest: boolean | undefined,
 ): BarTraad {
   const lokale = new Map((eks?.turer ?? []).map((t) => [t.id, t]));
-  let turer = inn.turer.map((t) => flettTur(t, lokale.get(t.id), paaSkjerm, lest));
-  if (eks && turer.length < eks.turer.length && turer.every((t) => lokale.has(t.id))) {
-    turer = eks.turer.map((l) => turer.find((t) => t.id === l.id) ?? l);
+  const turer = [...(eks?.turer ?? [])];
+  for (const t of inn.turer) {
+    const flettet = flettTur(t, lokale.get(t.id), paaSkjerm, lest);
+    const i = turer.findIndex((x) => x.id === t.id);
+    if (i >= 0) turer[i] = flettet;
+    else turer.splice(plass(turer, t, inn.turer), 0, flettet);
   }
   return { ...inn, turer };
 }
 
 type Kjoring = { turId: string; ctrl: AbortController };
+type Effekt = () => void;
+
+/** The tab is visible, or there is no tab to ask. Hidden counts as away. */
+const faneSynlig = () => typeof document === "undefined" || document.visibilityState !== "hidden";
+
+/** A turn the user just asked: its own job id and start, which `send` is given and a retry or a stop reports. */
+const lokalTur = (id: string, sporsmal: string, nesten: boolean, kontekst?: readonly KontekstElement[]): BarTur =>
+  ({ ...nyTur(id, sporsmal, nesten, kontekst), jobbId: nyId("jobb"), start: Date.now() });
 
 export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
   let samtaler: readonly Samtale[] = [];
   let valgt = nyId("samtale");
   let apen = false;
   let synlig: string | null = null;
+  let slippFane: (() => void) | null = null;
   let oversikt: SamtaleOversikt = { samtaler, valgt, apen };
   const kjorer = new Map<string, Kjoring>();
   const lyttere = new Set<() => void>();
@@ -141,28 +193,47 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
     oversikt = { samtaler, valgt, apen };
     for (const f of [...lyttere]) f();
   };
+  /** What the app is told (toast, `onLest`) comes after the state is saved and announced, never before. */
+  const etterpaa = (effekter: readonly Effekt[]) => { for (const f of effekter) f(); };
   const finn = (id: string) => samtaler.find((s) => s.id === id);
   const sett = (s: Samtale) => {
     samtaler = samtaler.some((x) => x.id === s.id) ? samtaler.map((x) => (x.id === s.id ? s : x)) : [...samtaler, s];
   };
+  /** On screen: shown conversation, thread or sheet open in a mounted bar, and the tab is visible. */
+  const paaSkjerm = (id: string) => synlig === id && faneSynlig();
   const lestNaa = (id: string) => {
     const s = finn(id);
     if (!s || s.lest) return;
     sett({ ...s, lest: true });
     valg.onLest?.(id);
   };
+  const folgFane = () => {
+    if (slippFane || typeof document === "undefined") return;
+    const f = () => { if (synlig !== null && faneSynlig()) { lestNaa(synlig); emit(); } };
+    document.addEventListener("visibilitychange", f);
+    slippFane = () => { document.removeEventListener("visibilitychange", f); slippFane = null; };
+  };
 
-  /** Marks the turns that ended off screen, and says so. */
+  /**
+   * The one place every end passes (done, failed, stopped, aborted, and a copy handed in): an end while the
+   * conversation is not on screen marks the turn held; done and failed also say so (toast, not read).
+   */
   function medNyhet(id: string, tittel: string, traad: BarTraad, sluttet: readonly BarTur[], lest: boolean) {
-    if (sluttet.length === 0) return { traad, lest };
-    if (synlig === id) return { traad, lest };
+    const effekter: Effekt[] = [];
+    if (sluttet.length === 0) return { traad, lest, effekter };
+    const nyheter = sluttet.filter((t) => t.tilstand !== "stoppet");
+    if (paaSkjerm(id)) {
+      if (nyheter.length > 0) effekter.push(() => valg.onLest?.(id));
+      return { traad, lest, effekter };
+    }
     const ider = new Set(sluttet.map((t) => t.id));
-    const sist = sluttet.at(-1)!;
-    for (const f of [...varsler]) f({ samtaleId: id, tittel, status: sist.tilstand === "feil" ? "feil" : "ferdig" });
-    return {
-      traad: { ...traad, turer: traad.turer.map((t) => (ider.has(t.id) ? { ...t, ferdigUtenSyn: true as const } : t)) },
-      lest: false,
-    };
+    const merk = (t: BarTur): BarTur => (ider.has(t.id) ? { ...t, ferdigUtenSyn: true } : t);
+    const merket = { ...traad, turer: traad.turer.map(merk) };
+    const sist = nyheter.at(-1);
+    if (!sist) return { traad: merket, lest, effekter };
+    const v: SamtaleVarsel = { samtaleId: id, tittel, status: sist.tilstand === "feil" ? "feil" : "ferdig" };
+    effekter.push(() => { for (const f of [...varsler]) f(v); });
+    return { traad: merket, lest: false, effekter };
   }
 
   function endreTraad(id: string, f: (t: BarTraad) => BarTraad) {
@@ -173,10 +244,11 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
     const r = medNyhet(id, s.tittel, ny, nyligSlutt(s.traad, ny), s.lest);
     sett({ ...s, traad: r.traad, status: statusAv(r.traad), lest: r.lest });
     emit();
+    etterpaa(r.effekter);
   }
 
   async function kjor<K>(id: string, tur: BarTur, o: Sporring<K>, run: Kjoring) {
-    const ids: Utsendingsid = { samtaleId: id, turId: tur.id, jobbId: nyId("jobb") };
+    const ids: Utsendingsid = { samtaleId: id, turId: tur.id, jobbId: tur.jobbId ?? nyId("jobb") };
     let mistet = false;
     try {
       mistet = await lesStrom({
@@ -189,29 +261,50 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
     } finally {
       if (kjorer.get(id) === run) {
         kjorer.delete(id);
-        if (mistet) valg.onMistet?.({ samtaleId: id, turId: tur.id });
+        if (mistet) valg.onMistet?.(ref(id, tur));
       }
     }
   }
 
-  function start<K>(id: string, tekst: string, o: Sporring<K>, lag: (t: BarTraad) => [BarTraad, BarTur]) {
+  function start<K>(id: string, tur: BarTur, o: Sporring<K>, lag: (t: BarTraad) => BarTraad) {
     const eks = finn(id);
-    const [traad, tur] = lag(eks?.traad ?? { id, turer: [] });
-    sett({ id, tittel: eks?.tittel ?? kortTittel(tekst), status: "kjorer", lest: true, start: Date.now(), traad });
+    const traad = lag(eks?.traad ?? { id, turer: [] });
+    const tittel = eks?.tittel ?? kortTittel(tur.sporsmal);
+    sett({ id, tittel, status: "kjorer", lest: true, start: tur.start ?? Date.now(), traad });
     const run: Kjoring = { turId: tur.id, ctrl: new AbortController() };
+    // A run whose answer has ended but whose stream is still closing is not busy: the new one takes its place.
     kjorer.set(id, run);
     emit();
     void kjor(id, tur, o, run);
   }
 
-  /** The bar is showing something: what it shows is now this conversation, and it is read. */
+  /** The bar is showing something: what it shows is now this conversation, and it is read (if the tab is visible). */
   const visning = (id: string) => {
     if (synlig === null) return;
     synlig = id;
-    lestNaa(id);
+    if (faneSynlig()) lestNaa(id);
   };
 
-  const opptatt = (id: string) => kjorer.has(id) || finn(id)?.status === "kjorer";
+  /** One handed-in conversation merged into the store (no emit). Returns what the app is told afterwards. */
+  function haandterInn(s: SamtaleInn): Effekt[] {
+    const eks = finn(s.id);
+    const traad = sammenslatt(s.traad, eks?.traad, paaSkjerm(s.id), s.lest);
+    // A title the app gave (or we kept from it) stays; one we derived follows the first question of the thread.
+    const egen = eks !== undefined && eks.tittel !== derivert(eks.traad);
+    const tittel = s.tittel ?? (egen ? eks.tittel : derivert(traad));
+    // The badge and the mark are two things: an unknown `lest` is not news (the badge), but it is held (the mark).
+    // Read is read: the same ended turn that we hold read does not become unread by a copy.
+    const sist = traad.turer.at(-1);
+    const forrigeSist = eks?.traad.turer.at(-1);
+    const holdtLest = eks?.lest === true && forrigeSist !== undefined && forrigeSist.id === sist?.id
+      && !erAktiv(forrigeSist);
+    const lest = (s.lest ?? eks?.lest ?? true) || holdtLest;
+    // `lest: true` said by the app: nothing to tell, and the turn may act.
+    const r = medNyhet(s.id, tittel, traad, s.lest === true ? [] : nyligSlutt(eks?.traad, traad), lest);
+    const start = Math.max(s.start ?? 0, eks?.start ?? 0) || Date.now();
+    sett({ id: s.id, tittel, traad: r.traad, status: statusAv(r.traad), lest: paaSkjerm(s.id) ? true : r.lest, start });
+    return r.effekter;
+  }
 
   return {
     les: () => oversikt,
@@ -222,22 +315,29 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
     velg(id) { if (valgt !== id) { valgt = id; visning(id); emit(); } },
     apne(id) { valgt = id; apen = true; visning(id); emit(); valg.onApnet?.(id); },
     settApen(a) { if (apen !== a) { apen = a; emit(); } },
-    settSynlig(id) { synlig = id; if (id) { lestNaa(id); emit(); } },
+    settSynlig(id) {
+      synlig = id;
+      if (id === null) { slippFane?.(); return; }
+      folgFane();
+      if (faneSynlig()) lestNaa(id);
+      emit();
+    },
     sporr(id, tekst, o) {
-      if (opptatt(id)) return false;
-      const tur = nyTur(nyId("tur"), tekst, o.nestenKommando ?? false, o.kontekstListe);
-      start(id, tekst, o, (t) => [{ ...t, turer: [...t.turer, tur] }, tur]);
+      if (erOpptatt(finn(id))) return false;
+      const tur = lokalTur(nyId("tur"), tekst, o.nestenKommando ?? false, o.kontekstListe);
+      start(id, tur, o, (t) => ({ ...t, turer: [...t.turer, tur] }));
       return true;
     },
     provIgjen(id, turId, o) {
       const gammel = finn(id)?.traad.turer.find((t) => t.id === turId);
-      if (!gammel || opptatt(id)) return;
+      if (!gammel || erOpptatt(finn(id))) return;
       // The last turn answers in place. An older one asks again at the end, with the whole history.
       const siste = finn(id)!.traad.turer.at(-1)?.id === turId;
-      const tur = nyTur(siste ? turId : nyId("tur"), gammel.sporsmal, gammel.nestenKommando ?? false, gammel.kontekst);
-      start(id, gammel.sporsmal, { ...o, kontekstListe: gammel.kontekst ?? o.kontekstListe }, (t) => [
-        siste ? medTur(t, turId, () => tur) : { ...t, turer: [...t.turer, tur] }, tur,
-      ]);
+      const nyttId = siste ? turId : nyId("tur");
+      const tur = lokalTur(nyttId, gammel.sporsmal, gammel.nestenKommando ?? false, gammel.kontekst);
+      start(id, tur, { ...o, kontekstListe: gammel.kontekst ?? o.kontekstListe }, (t) => (
+        siste ? medTur(t, turId, () => tur) : { ...t, turer: [...t.turer, tur] }
+      ));
     },
     stopp(id) {
       const run = kjorer.get(id);
@@ -248,39 +348,30 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
       }
       if (!aktiv) return;
       endreTraad(id, (t) => medTur(t, aktiv.id, stoppet));
-      if (!run) valg.onStopp?.({ samtaleId: id, turId: aktiv.id });
+      if (!run) valg.onStopp?.(ref(id, aktiv));
     },
     fjern(id) {
       this.stopp(id);
       samtaler = samtaler.filter((s) => s.id !== id);
+      if (valgt === id) valgt = nyId("samtale");
       emit();
     },
     merkLest(id) { if (finn(id)?.lest === false) { lestNaa(id); emit(); } },
     leggInn(inn) {
+      const effekter: Effekt[] = [];
       for (const s of inn) {
-        if (kjorer.has(s.id)) continue;
-        const eks = finn(s.id);
-        const traad = sammenslatt(s.traad, eks?.traad, synlig === s.id, s.lest);
-        const tittel = s.tittel ?? eks?.tittel ?? kortTittel(traad.turer[0]?.sporsmal ?? "");
-        // The badge and the mark are two things: an unknown `lest` is not news (the badge), but it is held (the mark).
-        // Read is read: the same ended turn that we hold read does not become unread by a copy.
-        const sist = traad.turer.at(-1);
-        const forrigeSist = eks?.traad.turer.at(-1);
-        const holdtLest = eks?.lest === true && forrigeSist?.id === sist?.id && !erAktiv(forrigeSist!);
-        const lest = (s.lest ?? eks?.lest ?? true) || holdtLest;
-        // `lest: true` said by the app: nothing to tell, and the turn may act.
-        const r = medNyhet(s.id, tittel, traad, s.lest === true ? [] : nyligSlutt(eks?.traad, traad), lest);
-        const lestNaaOk = synlig === s.id ? true : r.lest;
-        const start = s.start ?? eks?.start ?? Date.now();
-        sett({ id: s.id, tittel, traad: r.traad, status: statusAv(r.traad), lest: lestNaaOk, start });
+        if (kjorer.has(s.id) && erOpptatt(finn(s.id))) continue;
+        effekter.push(...haandterInn(s));
       }
       emit();
+      etterpaa(effekter);
     },
     avslutt() {
       for (const [id, run] of [...kjorer]) {
         kjorer.delete(id);
         run.ctrl.abort(lagAvbrudd("avmontert"));
       }
+      slippFane?.();
     },
   };
 }
@@ -292,18 +383,18 @@ const TILSTAND = { running: "strommer", done: "ferdig", failed: "feil", stopped:
 /** One conversation from a job on the server: the job states `running | done | failed | stopped`. */
 export function jobbTilSamtale(
   j: {
-    id: string; tittel?: string; sporsmal: string; turId: string; status: JobbStatus; tekst?: string; feil?: string;
-    start: number; lest?: boolean; nestenKommando?: boolean; data?: readonly BarDataDel[];
+    id: string; tittel?: string; sporsmal: string; turId: string; jobbId?: string; status: JobbStatus; tekst?: string;
+    feil?: string; start: number; lest?: boolean; nestenKommando?: boolean; data?: readonly BarDataDel[];
   },
 ): SamtaleInn {
   const tur: BarTur = {
     id: j.turId, sporsmal: j.sporsmal, statuser: [], tekst: j.tekst ?? "", data: j.data ?? [],
-    tilstand: TILSTAND[j.status],
+    tilstand: TILSTAND[j.status], start: j.start, ...(j.jobbId ? { jobbId: j.jobbId } : {}),
     ...(j.nestenKommando ? { nestenKommando: true } : {}),
     ...(j.status === "failed" ? { feil: j.feil ?? STANDARD_TEKSTER.feilUtenSlutt, kanProvesIgjen: true } : {}),
   };
   return {
-    id: j.id, tittel: j.tittel ?? kortTittel(j.sporsmal), start: j.start,
+    id: j.id, ...(j.tittel ? { tittel: j.tittel } : {}), start: j.start,
     ...(j.lest === undefined ? {} : { lest: j.lest }),
     traad: { id: j.id, turer: [tur] },
   };
