@@ -415,6 +415,27 @@ describe("status pills, toast and capsule", () => {
     lager.avslutt();
   });
 
+  it("pills: running first, then the newest first, so the one that just finished is not folded into «+N»", async () => {
+    const { send } = lagSend();
+    const lager = lagSamtaleLager();
+    await act(async () => rot.render(bar(lager, send)));
+    const naa = Date.now();
+    const kjorer = (id: string, alder: number) =>
+      jobbTilSamtale({ id, sporsmal: `Tittel ${id}`, turId: `m-${id}`, status: "running", start: naa - alder });
+    const ferdig = (id: string, alder: number) => jobbTilSamtale({
+      id, sporsmal: `Tittel ${id}`, turId: `m-${id}`, status: "done", tekst: "x", start: naa - alder, lest: false });
+    await act(async () => lager.leggInn([
+      kjorer("gammel", 90_000), ferdig("ferdig-ny", 1_000), kjorer("midt", 50_000), kjorer("ny", 10_000),
+      ferdig("ferdig-gammel", 80_000),
+    ]));
+    const titler = () => alle(".cw-bar-statuspill").map((p) => p.getAttribute("title") ?? p.textContent ?? "");
+    expect(titler().slice(0, 3).map((t) => t.match(/Tittel [\w-]+/)![0])).toEqual(["Tittel ny", "Tittel midt", "Tittel gammel"]);
+    await trykk(en(".cw-bar-statuspill-flere")!);
+    expect(titler().map((t) => t.match(/Tittel [\w-]+/)![0]))
+      .toEqual(["Tittel ny", "Tittel midt", "Tittel gammel", "Tittel ferdig-ny", "Tittel ferdig-gammel"]);
+    lager.avslutt();
+  });
+
   it("a running pill has a dot, the title and a clock; a finished one a ✓ and no dot", async () => {
     const { send } = lagSend();
     const lager = lagSamtaleLager();
