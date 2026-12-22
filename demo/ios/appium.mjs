@@ -132,7 +132,8 @@ export async function startSafari(valg) {
     /** The screen as XCUITest sees it, to find out why a step got stuck. */
     kilde: () => native("GET", "/source"),
     /** What the device's screen shows: Safari's own bars and the keyboard included. */
-    bilde: (fil) => kjor("xcrun", ["simctl", "io", capabilities.udid, "screenshot", fil]),
+    bilde: (fil) => kjor("xcrun", ["simctl", "io", capabilities.udid, "screenshot", fil])
+      .catch((feil) => { throw new DriverFeil(feil.message); }),
     slutt,
   };
 }

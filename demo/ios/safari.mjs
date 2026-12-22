@@ -1,7 +1,7 @@
 // Drives the bar in Safari on an iOS simulator with real touches and the software keyboard, and checks what only iOS
 // gets wrong: focus zoom, the keyboard over the sheet, the page behind. Needs Appium on port 4723 (see
-// .github/workflows/ios-safari.yml). Exit 1: a check failed. Exit 2: the simulator or Appium did, which says nothing
-// about the bar.
+// .github/workflows/ios-safari.yml). Exit 1: a check failed. Exit 2: no check failed, but the simulator or Appium did,
+// so the run says nothing about the bar.
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { setTimeout as vent } from "node:timers/promises";
 import sharp from "sharp";
@@ -296,7 +296,7 @@ async function aapneSide(sporring) {
   if (!await til(async () => (await les()).pille)) throw new Error("the demo never showed the pill");
   const indre = sporring.includes("indre"); // the document itself has nothing to scroll there
   await s.side((y, i) => { i ? document.querySelector(".demo-view").scrollTop = y : scrollTo(0, y); }, RULL, indre);
-  if (!await til(async () => Math.abs((await les()).scrollY - (indre ? 0 : RULL)) <= 1)) {
+  if (!await til(async () => Math.abs((await les()).scrollY - RULL) <= 1)) {
     throw new Error(`the page stands at ${(await les()).scrollY}, not where it was put`);
   }
   await s.side(noterHendelser);
@@ -330,8 +330,10 @@ try {
   });
   await kjor();
 } catch (feil) {
-  console.error(`::error::The simulator or Appium failed, not a check: ${feil.message}`);
-  process.exitCode = 2;
+  if (feil instanceof DriverFeil) {
+    console.error(`::error::The simulator or Appium failed, not a check: ${feil.message}`);
+    process.exitCode = 2;
+  } else sjekk("the demo could be opened and driven", false, feil.message);
 } finally {
   const tittel = `## ${s?.versjon ?? "no simulator"}, bar ${version}`;
   await writeFile(`${UT}/checks.json`, JSON.stringify({ tittel, rader: rapport.rader }, null, 2));
@@ -341,4 +343,4 @@ try {
   await s?.slutt().catch(() => {});
   await demo.lukk();
 }
-if (!process.exitCode && rapport.feilet()) process.exitCode = 1;
+if (rapport.feilet()) process.exitCode = 1; // also when the simulator died afterwards: the red check still stands

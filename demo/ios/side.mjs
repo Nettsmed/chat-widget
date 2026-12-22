@@ -48,7 +48,7 @@ export function maal() {
   return {
     vv: { left: vv.offsetLeft, top: vv.offsetTop, width: vv.width, height: vv.height, scale: vv.scale },
     layout: { width: document.documentElement.clientWidth, height: innerHeight },
-    scrollY,
+    scrollY: scrollY + document.querySelector(".demo-view").scrollTop, // only one of the two can scroll
     side: boks(".demo-props"),
     fast: boks(".fast"),
     pille: boks(".cw-bar-pill"),
@@ -81,7 +81,12 @@ export function noterHendelser() {
   const vv = window.visualViewport;
   const hoyde = () => { logg.hoyder = [...logg.hoyder.slice(-7), [Math.round(vv.height), Math.round(vv.offsetTop)]]; };
   for (const navn of ["resize", "scroll"]) vv.addEventListener(navn, hoyde);
-  addEventListener("scroll", () => logg.rullet.push(Math.round(window.scrollY)));
+  const indre = document.querySelector(".demo-view");
+  const rulle = () => {
+    const y = Math.round(window.scrollY + indre.scrollTop);
+    if (logg.rullet.at(-1) !== y) logg.rullet.push(y);
+  };
+  addEventListener("scroll", rulle, true); // an inner scroller's event does not bubble
 }
 
 /** Collects the checks. A failed one never stops the run, so one run gives the whole list. */
