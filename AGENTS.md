@@ -28,5 +28,5 @@ the contract changed first.
   store; only Stopp does (`avbruddArsak`). An event of one conversation never lands in another.
 - Every export of `./bar` stays; an existing assert is never weakened to make a change pass.
 
-Checks: `npm run typecheck`, `npm test`, and the probes
-`demo/{trykk,bredde,snu,scroll,fokus,kontekst,felt,bakgrunn,brikker}-probe.mjs`.
+Checks: `npm run typecheck`, `npm test` and `npm run probes` (every `demo/*-probe.mjs`, in a real browser). CI runs all
+three, and a failure stops the publish. A layout or focus fix gets a probe: jsdom sees no layout.

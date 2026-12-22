@@ -211,7 +211,7 @@ Without `id` the bar has one conversation, as before 0.17.
 
 For an app whose server finishes answers on its own: the bar shows them, and can take them back after a reload. The
 state lives in a **store** above the bar, so hiding, unmounting or changing the page never stops a job. Without a store
-the bar works as in § Several conversations, unchanged. Everything below is optional (0.22).
+the bar works as in § Several conversations, unchanged. Everything below is optional (0.23).
 
 ```ts
 type SamtaleStatus = "kjorer" | "ferdig" | "feil" | "stoppet";     // running | done | failed | stopped
