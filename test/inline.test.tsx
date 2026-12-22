@@ -915,6 +915,7 @@ describe("AiInline: on a phone", () => {
     expect(side).not.toHaveBeenCalled();
     vert.style.overflowY = "auto";
     const maal = { scrollHeight: { value: 900 }, clientHeight: { value: 700 }, scrollBy: { value: rute } };
+    vert.getBoundingClientRect = () => new DOMRect(0, 0, 360, 714);
     Object.defineProperties(vert, maal);
     await trykk("Be om endring");
     expect(side).not.toHaveBeenCalled();
@@ -938,6 +939,52 @@ describe("AiInline: on a phone", () => {
     expect(fase()).toBe("ferdig");
     expect(rull).not.toHaveBeenCalled();
     annet.remove();
+  });
+
+  it("an answer is still followed when the focus is on something the user does not type in", async () => {
+    let gi: (h: BarHendelse) => void = () => {};
+    oppsett(async function* () {
+      yield await new Promise<BarHendelse>((ok) => { gi = ok; });
+      yield { type: "ferdig" as const };
+    });
+    await trykk("Spør AI");
+    await trykk("Skriv bedre");
+    const dialog = document.body.appendChild(document.createElement("div"));
+    dialog.tabIndex = -1;
+    dialog.focus();
+    rull.mockClear();
+    await act(async () => { gi({ type: "tekst", delta: NY }); await vi.advanceTimersByTimeAsync(0); });
+    expect(rull.mock.contexts).toContain(kort());
+    dialog.remove();
+  });
+
+  it("turning the phone is not the keyboard coming up", async () => {
+    Object.assign(vv, { width: 402 });
+    await paaTelefon();
+    await trykk("Skriv bedre");
+    await trykk("Be om endring");
+    const rekt = staar(-200, 50);
+    act(() => { document.dispatchEvent(new Event("wheel")); document.dispatchEvent(new Event("scroll")); });
+    rull.mockClear();
+    for (const [width, height] of [[714, 365], [714, 330]]) { // turned, then Safari's own bar
+      Object.assign(vv, { width, height });
+      act(() => { vv.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(50); });
+    }
+    expect(rull).not.toHaveBeenCalled();
+    rekt.mockRestore();
+  });
+
+  it("the card is put at the text again before it is brought into view, when the window changes", async () => {
+    await paaTelefon();
+    await trykk("Skriv bedre");
+    const rekkefolge: string[] = [];
+    rull.mockImplementation(() => { rekkefolge.push("rull"); });
+    const bredde = vi.spyOn(kort()!.style, "width", "set").mockImplementation(() => { rekkefolge.push("plass"); });
+    vv.height = 700;
+    act(() => { vv.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(50); });
+    expect(rekkefolge).toEqual(["plass", "rull"]);
+    bredde.mockRestore();
+    rull.mockReset();
   });
 
   it("a field the user scrolled away from stays away when the keyboard or the browser's bar goes", async () => {

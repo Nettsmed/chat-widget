@@ -2,7 +2,7 @@
 // Where the pill stands on a phone. The numbers are measured in Safari on iOS 26.5: its callout menu (Cut, Copy, Paste)
 // takes the 15 to 62 px next to the marked text, over or under it, and the keyboard leaves `innerHeight` as it was.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { plasserPille, visFeltet } from "../bar/inline/usePlassering";
+import { plasserPille, synligDel, visFeltet, visKortet } from "../bar/inline/usePlassering";
 
 const HOYDE = 44;
 
@@ -90,5 +90,39 @@ describe("visFeltet, when the keyboard is up", () => {
 
   it("brings the field out when the card is too tall for what shows", () => {
     expect(rullet([-50, 400], [339, 383])).toEqual([81]);
+  });
+});
+
+describe("what shows", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+  });
+
+  it("does not count a margin on the page itself, as an admin bar gives", () => {
+    vi.stubGlobal("innerHeight", 714);
+    vi.stubGlobal("visualViewport", { height: 714, scale: 1, pageTop: 0 });
+    vi.spyOn(document.documentElement, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 46, 360, 2000));
+    document.documentElement.style.marginTop = "46px";
+    expect(synligDel()).toEqual({ topp: 0, bunn: 714 });
+    document.documentElement.style.marginTop = "";
+  });
+
+  it("keeps the card's top under the edge of the pane it scrolls in", () => {
+    vi.stubGlobal("innerHeight", 365);
+    vi.stubGlobal("visualViewport", { height: 314, scale: 1 });
+    const rute = document.body.appendChild(document.createElement("div"));
+    rute.style.overflowY = "auto";
+    const scrollBy = vi.fn();
+    Object.defineProperties(rute, {
+      scrollHeight: { value: 900 }, clientHeight: { value: 305 }, scrollBy: { value: scrollBy },
+    });
+    rute.getBoundingClientRect = () => new DOMRect(0, 60, 360, 305);
+    const kort = rute.appendChild(document.createElement("div"));
+    kort.className = "cw-inline-kort";
+    kort.getBoundingClientRect = () => new DOMRect(0, 80, 340, 270);
+    visKortet(kort);
+    expect(scrollBy.mock.calls.map(([o]) => (o as ScrollToOptions).top)).toEqual([8]); // to 72, 12 under the edge
   });
 });

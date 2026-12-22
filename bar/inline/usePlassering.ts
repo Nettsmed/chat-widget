@@ -35,7 +35,9 @@ export const plasserKort: Plasser = (el, rekt, rot) => {
 export function synligDel(): { topp: number; bunn: number } {
   const vv = window.visualViewport;
   if (!vv || Math.abs(vv.scale - 1) >= 0.01) return { topp: 0, bunn: window.innerHeight };
-  const topp = Math.max(0, (vv.pageTop ?? 0) + document.documentElement.getBoundingClientRect().top) || 0;
+  const side = document.documentElement;
+  const marg = Number.parseFloat(getComputedStyle(side).marginTop) || 0; // an admin bar's room, for one
+  const topp = Math.max(0, (vv.pageTop ?? 0) + side.getBoundingClientRect().top - marg) || 0;
   return { topp, bunn: topp + Math.min(window.innerHeight, vv.height) };
 }
 
@@ -49,6 +51,15 @@ function rulleflate(el: Element): Element | Window | null {
   return window;
 }
 
+/** What shows of the place `el` scrolls in: the window over the keyboard, and inside that its own pane. */
+function rom(el: Element): { topp: number; bunn: number } {
+  const del = synligDel();
+  const flate = rulleflate(el);
+  if (!(flate instanceof Element)) return del;
+  const { top, bottom } = flate.getBoundingClientRect();
+  return { topp: Math.max(del.topp, top), bunn: Math.min(del.bunn, bottom) };
+}
+
 /**
  * Brings `el` into view, moving the page no more than needed. Safari on iOS 26 counts the page behind its floating bar
  * and the keyboard as in view, and leaves the foot there, so the rest is measured. The top wins if not all fits.
@@ -57,7 +68,7 @@ function visHele(el: Element, block: "nearest" | "center") {
   // Not smooth, also where the page is: the place is read right after.
   el.scrollIntoView?.({ block, behavior: "instant" });
   const { top, bottom } = el.getBoundingClientRect();
-  const { topp, bunn } = synligDel();
+  const { topp, bunn } = rom(el);
   const nede = bottom + LUFT - bunn;
   const oppe = top - LUFT - topp;
   let mangler = 0;
@@ -79,12 +90,14 @@ export function visKortet(el: Element | null) {
 export function visFeltet(felt: Element) {
   const dekket = (el: Element) => {
     const { top, bottom } = el.getBoundingClientRect();
-    return top < synligDel().topp || bottom > synligDel().bunn;
+    const { topp, bunn } = rom(el);
+    return top < topp || bottom > bunn;
   };
   if (dekket(felt)) visHele(felt, "center");
-  const { topp, bunn } = synligDel();
   const kort = felt.closest(".cw-inline-kort");
-  if (kort && kort.getBoundingClientRect().height + 2 * LUFT <= bunn - topp && dekket(kort)) visHele(kort, "nearest");
+  if (!kort || !dekket(kort)) return;
+  const { topp, bunn } = rom(kort);
+  if (kort.getBoundingClientRect().height + 2 * LUFT <= bunn - topp) visHele(kort, "nearest");
 }
 
 /**
@@ -137,6 +150,7 @@ export function usePlassering(
     document.addEventListener("scroll", senere, { capture: true, passive: true });
     window.addEventListener("resize", senere);
     window.visualViewport?.addEventListener("resize", senere); // the keyboard
+    window.visualViewport?.addEventListener("scroll", senere); // the page panned over it
     // The container can change without the window doing so: its width (a side panel), its height (text or images above).
     const vakt = typeof ResizeObserver === "function" ? new ResizeObserver(senere) : undefined;
     if (rotRef.current) vakt?.observe(rotRef.current);
@@ -147,6 +161,7 @@ export function usePlassering(
       document.removeEventListener("scroll", senere, { capture: true });
       window.removeEventListener("resize", senere);
       window.visualViewport?.removeEventListener("resize", senere);
+      window.visualViewport?.removeEventListener("scroll", senere);
     };
   }, [aktiv, oppdater, rotRef]);
 }

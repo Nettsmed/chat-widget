@@ -50,6 +50,7 @@ export type AiInlineProps<M> = {
 };
 
 const PILLE_VENTER_MS = 150;
+const SKRIVEFELT = "input, textarea, select, iframe, [contenteditable]:not([contenteditable='false'])";
 /** What a user scrolls with: wheel, finger, keys, the scrollbar. */
 const GESTER = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
 
@@ -67,10 +68,10 @@ function useRo(nokkel: string | null): boolean {
   return nokkel !== null && rolig === nokkel;
 }
 
-/** The user writes in another field, so the page is theirs to place. */
+/** The user writes in another field, so the page is theirs to place. A focused button or dialog is no such field. */
 function skriverAnnetSted(kort: HTMLElement | null): boolean {
   const naa = document.activeElement;
-  return !!naa && naa !== document.body && !kort?.contains(naa);
+  return !!naa?.matches(SKRIVEFELT) && !kort?.contains(naa);
 }
 
 /** Focus and view per phase. The focus is taken when the user opens or starts, and never from another field later. */
@@ -131,24 +132,38 @@ function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synl
   useEffect(() => {
     const vv = window.visualViewport;
     if (!apen || !vv) return;
-    let forrige = vv.height;
-    let full = vv.height;
+    let { width: bredde, height: forrige } = vv;
+    let full = forrige;
+    let ramme = 0;
+    let tastatur = false;
     const endret = () => {
       if (Math.abs(vv.scale - 1) >= 0.01) return; // a pinch
+      if (vv.width !== bredde) { // turned, or a window dragged: no keyboard
+        bredde = vv.width;
+        full = forrige = vv.height;
+      }
       const krympet = vv.height < forrige;
       forrige = vv.height;
       full = Math.max(full, vv.height);
+      // The browser's own bar takes less than a keyboard, and then the user may have scrolled away.
+      tastatur ||= krympet && full - vv.height > 100;
+      cancelAnimationFrame(ramme);
+      // After `usePlassering`, which puts the card at the text in the next frame.
+      ramme = requestAnimationFrame(() => { ramme = requestAnimationFrame(vis); });
+    };
+    const vis = () => {
+      const oppe = tastatur;
+      tastatur = false;
       if (skriverAnnetSted(kortRef.current)) return;
       const felt = document.activeElement?.closest(".cw-inline-composer");
-      if (!felt) {
-        if (synlig.current) visKortet(kortRef.current);
-        return;
-      }
-      // The keyboard came up. The browser's own bar takes less, and then the user may have scrolled away.
-      if (krympet && full - vv.height > 100) visFeltet(felt);
+      if (felt && oppe) visFeltet(felt);
+      else if (!felt && synlig.current) visKortet(kortRef.current);
     };
     vv.addEventListener("resize", endret);
-    return () => vv.removeEventListener("resize", endret);
+    return () => {
+      cancelAnimationFrame(ramme);
+      vv.removeEventListener("resize", endret);
+    };
   }, [apen, kortRef, synlig]);
 }
 
