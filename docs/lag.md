@@ -46,8 +46,8 @@ const send = sendFraRute({
 });
 ```
 
-- An answer is whole only when the server says so. A lost connection, an error, and with `avkortet` an answer cut at the
-  model's length limit, end in `feil` with the text so far kept.
+- An answer is whole only when the server says so. A lost connection, an error, the model's length limit, a filter and a
+  model that still had tools to run all end in `feil` with the text so far kept. So does an answer without a word.
 - Nothing the server writes on a failed request is shown, and a tool's own name never is: give `verktoyStatus` a text.
 - A long conversation is trimmed to what the server takes (`STANDARD_GRENSER`: 30 messages, 4,000 characters each,
   16,000 in all).

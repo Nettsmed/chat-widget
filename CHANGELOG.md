@@ -30,13 +30,15 @@ exports, the same markup and the same events.
   ready `send` for a route made with `createChatHandler`: reads the SSE, stops with the signal, trims a long conversation
   to what the server takes, and never shows a cut answer as a whole one.
 - `@nettsmed/chat-widget/kjerne/react`: `useSamtale`, `useStaINederst`, `useSvarMelding`.
-- `fraUiMeldingsDeler`: `brutt` (the text when the source ends too early), `avkortet` (an answer cut at the length limit
-  ends in `feil`), `dataStatus` (a `data-*` part as a status line), and `verktoyStatus` may return `undefined` for none.
+- `fraUiMeldingsDeler`: `brutt` (the text when the source ends too early), `avkortet` (with it, an answer that is not
+  whole ends in `feil`: cut at the length limit, stopped by a filter, or left with tools to run), `dataStatus` (a
+  `data-*` part as a status line).
 - `test/lag.test.ts` stops an import that goes the wrong way.
 
 ### Changed
 - The files of `bar/` that are not the bar's own moved to `kjerne/` and `klosser/`. Only an import past the package's
   `exports` would notice, and those never worked.
+- `verktoyStatus` that returns `undefined` gives no status line. It gave the tool's name, which is not for users.
 
 ## [0.25.0] - 2026-12-22
 
@@ -45,7 +47,7 @@ none answers as in 0.24.0. See README § Caps on use and cost.
 
 ### Added
 - `maxOutputTokens`: the most the model may write per step. An answer cut before it had any text shows `errorMessage`.
-- `visitorCap: { tenantKey, sessionTokens?, ipTokens?, windowHours? }`: tokens per chat session and per IP address, 24
+- `visitorCap: { tenantKey, ipTokens, sessionTokens?, windowHours? }`: tokens per IP address and per chat session, 24
   hours from the first use. A new, empty or malformed session id does not get past the IP cap.
 - `spendCap.monthlyTokens`: a cap for the calendar month (UTC) beside the daily one.
 - `checkVisitorCap`, `recordVisitorUsage` and the types `VisitorCapOptions` and `Visitor` from `./server`.
@@ -54,6 +56,7 @@ none answers as in 0.24.0. See README § Caps on use and cost.
 - A turn the visitor leaves (closes the chat, presses Stopp) is counted. Nobody read the model's stream to its end, so
   the tokens were spent and never reached `spendCap`, PostHog, the log or `checkAnswer`. A model now finishes an answer
   nobody reads.
+- A turn where a later step fails counts what the steps before it used. It counted nothing.
 
 ## [0.24.0] - 2026-12-22
 

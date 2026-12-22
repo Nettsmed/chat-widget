@@ -214,6 +214,13 @@ function afterTurnResponse(
   return createUIMessageStreamResponse({ stream, ...(headers ? { headers } : {}) });
 }
 
+type Bruk = { totalTokens?: number | undefined };
+
+/** What the turn used. After a step that failed the SDK gives no total: then what the steps before it used. */
+function brukteTokens(total: Bruk | undefined, steg: readonly { usage?: Bruk }[] = []): number {
+  return total?.totalTokens || steg.reduce((sum, s) => sum + (s.usage?.totalTokens || 0), 0);
+}
+
 /**
  * Builds the generic POST handler for the chat endpoint. Everything tenant-
  * specific (model, system prompt, content source, tools, access seam, copy,
@@ -405,13 +412,10 @@ export function createChatHandler(cfg: ChatHandlerConfig) {
       messages: [...systemMessages, ...modelMessages],
       stopWhen: stepCountIs(stepCount),
       tools,
-      onFinish: async ({ text, totalUsage }) => {
-        if (cfg.spendCap && totalUsage?.totalTokens) {
-          recordUsage(cfg.spendCap, totalUsage.totalTokens);
-        }
-        if (cfg.visitorCap && totalUsage?.totalTokens) {
-          recordVisitorUsage(cfg.visitorCap, visitor, totalUsage.totalTokens);
-        }
+      onFinish: async ({ text, totalUsage, steps }) => {
+        const tokens = brukteTokens(totalUsage, steps);
+        if (cfg.spendCap) recordUsage(cfg.spendCap, tokens);
+        if (cfg.visitorCap) recordVisitorUsage(cfg.visitorCap, visitor, tokens);
         if (cfg.posthog && totalUsage) {
           sendGenerationEvent(
             cfg.posthog,
