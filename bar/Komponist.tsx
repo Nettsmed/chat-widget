@@ -75,13 +75,24 @@ type Props = {
 
 const MAKS_HOYDE = 140;
 
+/**
+ * Lets the field scroll only when it has more text than room. `scrollHeight` is a whole number while a line is 22.4px, so
+ * a field that fits can be a fraction too low, and `overflow: auto` then draws a scrollbar beside one line of text.
+ */
+function settRull(el: HTMLTextAreaElement) {
+  el.style.overflowY = el.scrollHeight > el.clientHeight + 1 ? "auto" : "hidden";
+}
+
 /** Gives the field the height of its text, measured again when a new width breaks the lines anew (a turned phone). */
 function useFeltHoyde(feltRef: Props["feltRef"], tekst: string) {
   const tilpass = useCallback(() => {
     const el = feltRef.current;
     if (!el) return;
+    // Measured without a scrollbar: one takes width, and the lines would break as if it were to stay.
+    el.style.overflowY = "hidden";
     el.style.height = "auto";
     el.style.height = `${Math.min(MAKS_HOYDE, el.scrollHeight)}px`;
+    settRull(el);
   }, [feltRef]);
   useLayoutEffect(tilpass, [tekst, tilpass]);
   useLayoutEffect(() => {
@@ -89,11 +100,12 @@ function useFeltHoyde(feltRef: Props["feltRef"], tekst: string) {
     if (!el || typeof ResizeObserver === "undefined") return;
     let [bredde, ramme] = [el.clientWidth, 0];
     const ro = new ResizeObserver(() => {
-      if (el.clientWidth === bredde) return;
-      bredde = el.clientWidth;
-      // In the next frame: a new height set from here makes the browser report an error on the window.
       cancelAnimationFrame(ramme);
-      ramme = requestAnimationFrame(tilpass);
+      const nyBredde = el.clientWidth !== bredde;
+      bredde = el.clientWidth;
+      // In the next frame: a new height set from here makes the browser report an error on the window. The same width with
+      // a new height is a sheet that gave the field less room (`max-height`): only the scrolling is read again.
+      ramme = requestAnimationFrame(nyBredde ? tilpass : () => settRull(el));
     });
     ro.observe(el);
     return () => {
