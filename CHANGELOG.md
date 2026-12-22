@@ -4,6 +4,15 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-22
+
+One new optional prop [TSK-22712]: an app that does not give it sees the same bar as in 0.21.0.
+
+### Added
+- `renderTekst(tekst, { tur })` on `AiBar` (type `RenderTekst`): the app draws the answer's text itself, in every state
+  and in the mobile sheet. The package's markdown is then never run for an answer, so no link or image of its own can
+  appear. See docs/bar-contract.md § Answer text drawn by the app. `ChatWidget` and `AiInline` are unchanged.
+
 ## [0.21.0] - 2026-12-22
 
 Review findings of the context chips and the inline card [TSK-22702]. What `send` gets for the last turn is unchanged,

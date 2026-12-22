@@ -24,7 +24,7 @@ export { useErMobil } from "./useErMobil";
 export { KontekstTast, useKontekstTast } from "./KontekstBrikker";
 export { erKontekstTast, erMac, useKontekstRad, type RadMerke } from "./kontekst";
 export { STANDARD_TEKSTER, type BarTekster } from "./tekster";
-export type { RenderData } from "./TraadVisning";
+export type { RenderData, RenderTekst } from "./TraadVisning";
 export {
   medHendelse, ryddTraad, tilHistorikk, TOM_TRAAD,
   type BarDataDel, type BarTraad, type BarTur, type BarTurTilstand,
