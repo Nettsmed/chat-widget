@@ -18,7 +18,8 @@ async function svar(deler: unknown[], grunn: string, ekstra: object) {
   const messages = [{ id: "1", role: "user", parts: [{ type: "text", text: "hei" }] }];
   const res = await handler(new Request("https://x", { method: "POST", body: JSON.stringify({ messages }) }));
   const linjer = (await res.text()).split("\n").filter((l) => l.startsWith("data: {")).map((l) => JSON.parse(l.slice(6)));
-  return { typer: linjer.map((l) => l.type), tekst: linjer.filter((l) => l.type === "text-delta").map((l) => l.delta).join("") };
+  const slutt = linjer.find((l) => l.type === "finish")?.finishReason;
+  return { slutt, typer: linjer.map((l) => l.type), tekst: linjer.filter((l) => l.type === "text-delta").map((l) => l.delta).join("") };
 }
 
 describe.each([["plain", {}], ["afterTurn", { afterTurn: () => {} }]])("an answer cut by the cap, %s", (_navn, ekstra) => {
@@ -28,9 +29,10 @@ describe.each([["plain", {}], ["afterTurn", { afterTurn: () => {} }]])("an answe
     expect(s.tekst).toBe("Prøv igjen.");
     expect(s.typer.at(-1)).toBe("finish");
     expect(s.typer.filter((t) => t === "finish")).toHaveLength(1);
+    expect(s.slutt).toBe("stop"); // a whole message: a client that marks cut answers must not mark this one
   });
   it("with text is left as it is", async () => {
-    expect((await svar(tekst("Halvt"), "length", tak)).tekst).toBe("Halvt");
+    expect(await svar(tekst("Halvt"), "length", tak)).toMatchObject({ tekst: "Halvt", slutt: "length" });
   });
   it("an empty answer that ended by itself is left as it is", async () => {
     expect((await svar([], "stop", tak)).tekst).toBe("");

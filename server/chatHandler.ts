@@ -121,6 +121,9 @@ function medMeldingNarTom(message: string): TransformStream<UIMessageChunk, UIMe
       if (del.type === "text-delta" && del.delta) harTekst = true;
       if (del.type === "finish" && del.finishReason === "length" && !harTekst) {
         for (const d of meldingsDeler(message)) kontroll.enqueue(d);
+        // What the visitor reads now is a whole message, not a cut one.
+        kontroll.enqueue({ ...del, finishReason: "stop" });
+        return;
       }
       kontroll.enqueue(del);
     },
@@ -202,6 +205,7 @@ function afterTurnResponse(
         }
         if (cfg.maxOutputTokens !== undefined && finishReason === "length" && firstTextMs === undefined) {
           for (const d of meldingsDeler(cfg.errorMessage)) writer.write(d);
+          finishReason = "stop";
         }
       }
       writer.write({ type: "finish", finishReason });
