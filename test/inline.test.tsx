@@ -958,6 +958,24 @@ describe("AiInline: on a phone", () => {
     dialog.remove();
   });
 
+  it("a field inside a web component counts as a field the user types in", async () => {
+    let gi: (h: BarHendelse) => void = () => {};
+    oppsett(async function* () {
+      yield await new Promise<BarHendelse>((ok) => { gi = ok; });
+      yield { type: "ferdig" as const };
+    });
+    await trykk("Spør AI");
+    await trykk("Skriv bedre");
+    const vertsel = document.body.appendChild(document.createElement("my-input"));
+    const felt = vertsel.attachShadow({ mode: "closed" }).appendChild(document.createElement("input"));
+    felt.focus();
+    expect(document.activeElement).toBe(vertsel);
+    rull.mockClear();
+    await act(async () => { gi({ type: "tekst", delta: NY }); await vi.advanceTimersByTimeAsync(0); });
+    expect(rull).not.toHaveBeenCalled();
+    vertsel.remove();
+  });
+
   it("turning the phone is not the keyboard coming up", async () => {
     Object.assign(vv, { width: 402 });
     await paaTelefon();
