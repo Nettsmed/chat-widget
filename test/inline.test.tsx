@@ -449,12 +449,22 @@ describe("AiInline: the undo line", () => {
 
   it("says so when the undo failed", async () => {
     const { angre } = oppsett();
-    angre.mockRejectedValue(new Error("hemmelig"));
+    angre.mockRejectedValue(new Error("Teksten er endret siden."));
     await apneOg("Skriv bedre");
     await trykk("Godta");
     await trykk("Angre");
-    expect(linje()?.textContent).toBe("Kunne ikke angre.");
+    expect(linje()?.textContent).toBe("Teksten er endret siden.");
   });
+
+  it.each([new Error(""), new Error("  "), "not an Error", undefined])(
+    "an undo that failed without a message (%j) gives the card's own text", async (grunn) => {
+      const { angre } = oppsett();
+      angre.mockRejectedValue(grunn);
+      await apneOg("Skriv bedre");
+      await trykk("Godta");
+      await trykk("Angre");
+      expect(linje()?.textContent).toBe("Kunne ikke angre.");
+    });
 
   it("survives an app that closes the card because its own write changed the document", async () => {
     const { godta, onApenEndret } = oppsett();

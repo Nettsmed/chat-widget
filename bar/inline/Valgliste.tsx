@@ -1,10 +1,11 @@
 "use client";
 // What the card opens on: the free instruction field and the app's actions, with an optional second level.
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { LukkIkon, SendIkon } from "../ikoner";
 import type { InlineTekster } from "./tekster";
 import { FRI_HANDLING, type InlineHandling, type InlineStart } from "./types";
 import { visKortet } from "./usePlassering";
+import { useTaster } from "./useTaster";
 
 type Props = {
   handlinger: readonly InlineHandling[];
@@ -21,11 +22,11 @@ const NESTE = ["ArrowDown", "ArrowRight"];
 const FORRIGE = ["ArrowUp", "ArrowLeft"];
 
 /** Arrow keys move between the field and the actions. In the field only ↓ leaves it, so ←/→ keep moving the caret. */
-function flyttMedPiler(e: KeyboardEvent<HTMLDivElement>) {
+function flyttMedPiler(e: KeyboardEvent, liste: HTMLElement) {
   const iFelt = e.target instanceof HTMLInputElement;
   const steg = NESTE.includes(e.key) ? 1 : FORRIGE.includes(e.key) ? -1 : 0;
   if (!steg || (iFelt && e.key !== "ArrowDown")) return;
-  const alle = [...e.currentTarget.querySelectorAll<HTMLElement>("input, [data-valg]")];
+  const alle = [...liste.querySelectorAll<HTMLElement>("input, [data-valg]")];
   const neste = alle[alle.indexOf(e.target as HTMLElement) + steg];
   e.preventDefault();
   e.stopPropagation();
@@ -50,26 +51,24 @@ export function Valgliste({ handlinger, friInstruks, merke, tekster, feltRef, st
     valg.find((v) => v.dataset.valg === id)?.focus({ preventScroll: true });
     visKortet(valgRef.current);
   }, [under]);
-  const paaTast = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape" && under && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      e.stopPropagation();
-      settUnder(null);
-    } else flyttMedPiler(e);
-  };
+  const listeRef = useRef<HTMLDivElement>(null);
+  useTaster(listeRef, (e) => {
+    if (e.isComposing) return;
+    const sender = e.key === "Enter" && e.target === feltRef.current;
+    if (!sender && !(e.key === "Escape" && under)) return flyttMedPiler(e, listeRef.current!);
+    e.preventDefault();
+    e.stopPropagation();
+    if (!sender) settUnder(null);
+    else if (!e.repeat) send();
+  });
   return (
-    <div onKeyDown={paaTast}>
+    <div ref={listeRef}>
       {friInstruks ? (
         <div className="cw-inline-composer">
           <span className="cw-bar-chip">{merke}</span>
           <input ref={feltRef} className="cw-inline-felt" value={tekst} placeholder={tekster.plassholder}
             aria-label={tekster.plassholder} enterKeyHint="send" autoComplete="off"
-            onChange={(e) => settTekst(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-              e.preventDefault();
-              if (!e.repeat) send();
-            }} />
+            onChange={(e) => settTekst(e.target.value)} />
           <button type="button" className="cw-inline-ikon" aria-label={tekster.lukk} title={tekster.lukk}
             onClick={lukk}><LukkIkon /></button>
           <button type="button" className="cw-inline-send" aria-label={tekster.send} title={tekster.send}

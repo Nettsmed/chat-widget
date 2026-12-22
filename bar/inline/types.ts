@@ -51,7 +51,7 @@ export type InlineForslag<M> = { tekst: string; bestilling: InlineBestilling<M>;
 
 /**
  * What the app's write to the document gave. With `angre`, the undo line offers it. `angre` must throw, and change
- * nothing, when the document has changed since the write.
+ * nothing, when the document has changed since the write. The user sees the message of the `Error` it throws.
  */
 export type InlineUtfall =
   | { ok: true; melding?: string; angre?: () => void | Promise<void> }

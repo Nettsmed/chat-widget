@@ -185,15 +185,18 @@ Rules for the app:
 - With an async `godta`, write before the first `await`. A `fjernAngre()` while its promise is pending cancels the undo
   that would follow, because the card cannot tell the app's own write from the user's typing. The message still comes,
   without «Angre».
-- `angre` must refuse when the document has changed since the write: throw, and change nothing. The card then shows
-  «Kunne ikke angre.». Without this check an undo can overwrite newer text.
+- `angre` must refuse when the document has changed since the write: throw, and change nothing. The card
+  shows the message of the `Error`, so write it for the user, and catch technical errors yourself. Without a message it
+  shows «Kunne ikke angre.». Without this check an undo can overwrite newer text.
 - ⌘J is taken in the capture phase, only on marked text, and never inside `.cw-bar`. `snarveier={false}` binds no
   `document` key. With several cards on a page, give each its own container: the key goes to
   the card whose parent element is the innermost around the focus.
   `visPille={false}` leaves out the pill, for an app that calls `ref.apne()` from its toolbar.
 
 What the user gets: Enter accepts (or closes an explanation), a held Enter does not; Esc stops, then closes; Prøv
-igjen sends the same again. The undo line stands for 8 seconds. The comparison is of plain text, word by word; a
+igjen sends the same again. The undo line stands for 8 seconds. The card's own keys (Esc, Enter,
+its ⌘J, the arrows it uses) stop at the card and never reach a `document` listener in the app, also when React's root is
+`document`; a listener in the capture phase still sees them. The comparison is of plain text, word by word; a
 rewrite with little in common, or a very long one, shows as the old block and the new block.
 
 Under `mobilBredde` (760 px), and on a touch screen of any width, the pill sits under the text, with room between them

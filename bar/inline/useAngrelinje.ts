@@ -58,8 +58,9 @@ export function useAngrelinje(tekster: { angret: string; angreFeilet: string }):
     let neste: AngreInnhold = { melding: teksterRef.current.angret };
     try {
       await t.angre();
-    } catch {
-      neste = { melding: teksterRef.current.angreFeilet, feil: true };
+    } catch (e) {
+      const grunn = e instanceof Error ? e.message.trim() : "";
+      neste = { melding: grunn || teksterRef.current.angreFeilet, feil: true };
     } finally {
       angrer.current = false;
     }
