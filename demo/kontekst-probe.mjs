@@ -73,6 +73,16 @@ const mal = (apen = false) => {
     // The first row and the field are both on the screen (the visual viewport, over a keyboard).
     forsteRad: !apen || !boks || alle.length === 0 || (alle[0].getBoundingClientRect().top >= -0.5
       && alle[0].getBoundingClientRect().bottom <= (window.visualViewport?.height ?? innerHeight) + 0.5),
+    // Folded: every chip shown has a readable label (40px at least), and its ✕ is hit at its centre.
+    brikkerLesbare: apen || alle.every((c) => {
+      const l = c.querySelector(".cw-bar-ctx-label"), x = c.querySelector(".cw-bar-ctx-x");
+      if (!l) return true;
+      if (l.getBoundingClientRect().width < 40) return false;
+      if (!x) return true;
+      const r = x.getBoundingClientRect();
+      const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return t === x || x.contains(t);
+    }),
     trykkflate: !ark || knapper.every((b) => hoyde(b) >= 36 || b.className.includes("more") && hoyde(b) >= 36),
   };
   return {
@@ -171,7 +181,7 @@ async function skrevetTrinn() {
 
 /** A narrow window with the bar inline (no sheet): Send stays inside the composer, nothing scrolls sideways. */
 async function smalInline() {
-  for (const w of [320, 360, 400, 480]) {
+  for (const w of [320, 340, 360, 380, 400, 420, 440, 460, 480, 520, 600]) {
     for (const n of [1, 3, 8]) {
       const side = await browser.newPage({ viewport: { width: w, height: 700 } });
       await apne(side, `?chips=${n}&mobil=1`);
@@ -179,7 +189,9 @@ async function smalInline() {
         const c = document.querySelector(".cw-bar-composer").getBoundingClientRect();
         const s = document.querySelector(".cw-bar-send").getBoundingClientRect();
         const f = document.querySelector(".cw-bar-field-slot").getBoundingClientRect();
-        return { sendInne: s.left >= c.left - 0.5 && s.right <= c.right + 0.5, felt: Math.round(f.width),
+        // Send stands on the field's row, not alone under it.
+        const paaRad = Math.abs((s.top + s.bottom) / 2 - (f.top + f.bottom) / 2) < 20;
+        return { sendInne: s.left >= c.left - 0.5 && s.right <= c.right + 0.5 && paaRad, felt: Math.round(f.width),
           sideveis: document.documentElement.scrollWidth <= innerWidth };
       });
       sjekk(`${w}px inline, ${n} chips: Send inside the composer`, r.sendInne && r.sideveis && r.felt >= 144,
@@ -220,11 +232,11 @@ async function tastaturTilstander(side, tag, kb) {
   await bilde(side, `${tag}-tastatur-forslag`);
 }
 
-for (const [width, height, touch] of STORRELSER) {
+for (const [width, height, touch] of process.env.KUN === "inline" ? [] : STORRELSER) {
   const side = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch && width < 760 });
   await side.addInitScript(FALSK_TASTATUR);
   const tag = `${width}x${height}`;
-  for (const [navn, query] of [["1", "?chips=1"], ["3", "?chips=3"], ["8", "?chips=8"], ["lang", `?chips=${LANG}`]]) {
+  for (const [navn, query] of [["1", "?chips=1"], ["2", "?chips=2"], ["3", "?chips=3"], ["8", "?chips=8"], ["lang", `?chips=${LANG}`]]) {
     await apne(side, query);
     const r = await side.evaluate(mal);
     sjekk(`${tag} ${navn} chips`, r.brudd.length === 0, `synlige ${r.antall}, felt ${r.felt}px ${r.brudd.join(",")}`);
@@ -242,8 +254,7 @@ for (const [width, height, touch] of STORRELSER) {
   if (touch) await tastaturTilstander(side, tag, width === 844 ? 200 : 336);
   await side.close();
 }
-await lavTrinn();
-await skrevetTrinn();
+if (process.env.KUN !== "inline") { await lavTrinn(); await skrevetTrinn(); }
 await smalInline();
 await browser.close();
 await server.close();

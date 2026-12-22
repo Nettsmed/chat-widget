@@ -187,6 +187,11 @@ describe("erKontekstTast: the key for the app's own rows", () => {
     expect(erKontekstTast(alle, true)).toBe(false);
   });
 
+  it("a keydown without `key` (browser autofill sends them) is not the key, and does not throw", () => {
+    const utenTast = { ...e({ metaKey: true }), key: undefined } as unknown as Parameters<typeof erKontekstTast>[0];
+    expect(erKontekstTast(utenTast, true)).toBe(false);
+  });
+
   it("but in the bar's own field: the focus goes there after the first press and the next row must be addable", () => {
     const eget = document.createElement("textarea");
     eget.className = "cw-bar-field";

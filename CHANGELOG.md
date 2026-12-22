@@ -34,7 +34,10 @@ All new props are optional [TSK-22702]: an app that gives none sees the same cal
 - `KontekstTast` shows «⌘E» on a Mac and «Ctrl+E» elsewhere when the app gives no `tast` (the server renders «Ctrl+E»);
   `useKontekstTast()` gives the same for `aria-keyshortcuts`. A slow removal no longer pulls the focus from a field
   the user went to meanwhile. With chips, the inline bar wraps the field below them in a narrow window instead of
-  pushing Send out. The edge of a box with more chips fades softly instead of showing a line.
+  pushing Send out (the chips have a row of their own under 500px, and Send stays on the field's row). The edge of an
+  opened box with more chips fades softly instead of showing a line; a folded row has no such mark.
+- `erKontekstTast` returns false for a keydown without `key`. A slow removal of the last chip also leaves the focus
+  alone. When the list closes itself with the focus on the arrow, the focus goes to «+N» or the field.
 - The status line keeps its `role="status"` node: only the text inside it is replaced, so screen readers announce it.
 - `erKontekstTast(event)`: the key rule for the app's rows (⌘E on a Mac, Ctrl+E elsewhere, no repeat, not in another
   text field; a checkbox, radio, range or button is no text field, and the target is read from `composedPath()`).

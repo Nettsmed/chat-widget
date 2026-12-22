@@ -297,8 +297,8 @@
  * More chips above or below what the box shows: they fade out at that edge. A zero-height item sticks to the edge of
  * the scrolling box and its blurred shadow, in the surface colour, lies over the chips (the contract has no gradient).
  */
-.cw-bar-ctx[data-mer-under]::after,
-.cw-bar-ctx[data-mer-over]::before {
+.cw-bar-ctx[data-apen][data-mer-under]::after,
+.cw-bar-ctx[data-apen][data-mer-over]::before {
   content: "";
   position: sticky;
   flex: 0 0 100%;
@@ -307,12 +307,12 @@
   box-shadow: 0 0 8px 8px var(--surface);
 }
 
-.cw-bar-ctx[data-mer-under]::after {
+.cw-bar-ctx[data-apen][data-mer-under]::after {
   bottom: 0;
   margin-top: -6px;
 }
 
-.cw-bar-ctx[data-mer-over]::before {
+.cw-bar-ctx[data-apen][data-mer-over]::before {
   top: 0;
   margin-bottom: -6px;
 }
@@ -370,19 +370,6 @@
   border-radius: var(--radius-pill);
 }
 
-/* Read by a screen reader, never drawn. */
-.cw-bar-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
 /* The app's rows (`useKontekstRad`): the key hint on hover and focus, and the mark when a row became a chip. */
 .cw-bar-rad-tast {
   display: none;
@@ -428,9 +415,15 @@
   min-width: 9rem;
 }
 
-/* In a narrow bar the chips and the field cannot share a row without pushing Send out: the field wraps below. */
+/* In a narrow bar (bar/KontekstBrikker.tsx marks it) the chips have a row of their own, as in the sheet: sharing one
+   with the field would push the key hint and Send onto a row of their own. */
 .cw-bar-composer:has(.cw-bar-ctx) {
   flex-wrap: wrap;
+}
+
+.cw-bar-composer[data-smal] .cw-bar-chip-slot:has(.cw-bar-ctx) {
+  flex: 0 0 100%;
+  max-width: 100%;
 }
 
 .cw-bar-field {
@@ -840,7 +833,7 @@
   margin-block: 18px;
 }
 
-/* A state change for a screen reader: said once, by the polite region the pill holds. */
+/* Read by a screen reader, never drawn: the pill's status region and the chips' (a change is said once). */
 .cw-bar-sr {
   position: absolute;
   width: 1px;

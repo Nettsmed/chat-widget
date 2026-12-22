@@ -163,7 +163,7 @@ function annetTekstfelt(mal: EventTarget | null | undefined): boolean {
  * exception: the focus goes there after the first press, and the next row must still be addable.
  */
 export function erKontekstTast(e: TastHendelse, mac: boolean = erMac(), tast = "e"): boolean {
-  if (e.key.toLowerCase() !== tast || e.repeat || e.isComposing || e.altKey || e.shiftKey) return false;
+  if (typeof e.key !== "string" || e.key.toLowerCase() !== tast || e.repeat || e.isComposing || e.altKey || e.shiftKey) return false;
   if (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return false;
   // Inside a shadow root `target` is the host; the path starts at the element that really has the focus.
   return !annetTekstfelt(e.composedPath?.()[0] ?? e.target);

@@ -21,11 +21,15 @@ const naermest = (keys: readonly string[], i: number) => [...keys.slice(i + 1), 
 const RAD_GAP = 6;
 /** The box's own padding (2px) on both sides. */
 const RAMME = 4;
+/** A composer narrower than this (px) gives the chips a row of their own: they and the field would not share one. */
+const SMAL_PX = 500;
 
 /** The box has more above or below what it shows: the edge says so (a shadow, drawn by bar.css). */
 function merkKant(el: HTMLElement) {
-  const under = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
-  const over = el.scrollTop > 1;
+  // Only the opened box scrolls: a folded row has no edge, and a mark there must never take room in it.
+  const apen = el.hasAttribute("data-apen");
+  const under = apen && el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+  const over = apen && el.scrollTop > 1;
   el.toggleAttribute("data-mer-under", under);
   el.toggleAttribute("data-mer-over", over);
 }
@@ -64,6 +68,8 @@ function usePlass(
   useLayoutEffect(() => {
     const el = rad.current;
     if (!el) return;
+    const komp = el.closest(".cw-bar-composer");
+    komp?.toggleAttribute("data-smal", komp.clientWidth < SMAL_PX);
     el.setAttribute("data-maal", "");
     const bredder = [...el.querySelectorAll<HTMLElement>(":scope > .cw-bar-ctx-chip")].map((c) => c.offsetWidth);
     const pluss = el.querySelector<HTMLElement>(".cw-bar-ctx-more")?.offsetWidth ?? 0;
@@ -134,6 +140,8 @@ type Kobling = Pick<BrikkeProps, "liste" | "onFjern" | "fokus"> & {
 function useFjerning({ liste, onFjern, fokus, rad, keys, noekkel }: Kobling) {
   const ventende = useRef<Ventende | null>(null);
   const peker = useRef("");
+  // The list (and `rad`) is gone when the last chip is: remember which document or shadow root to ask for the focus.
+  const rot = useRef<Document | ShadowRoot | null>(null);
   useEffect(() => {
     const v = ventende.current;
     if (!v) return;
@@ -141,7 +149,7 @@ function useFjerning({ liste, onFjern, fokus, rad, keys, noekkel }: Kobling) {
     if (keys.includes(v.fjernet)) return;
     ventende.current = null;
     // The removed ✕ had the focus, so it is on the body now. Anywhere else the user has gone on: leave it.
-    const na = (rad.current?.getRootNode() as Document | ShadowRoot | undefined)?.activeElement;
+    const na = (rot.current ?? document).activeElement;
     if (na && na !== document.body && !na.classList.contains("cw-bar-composer")) return;
     const brikker = [...(rad.current?.querySelectorAll<HTMLElement>(":scope > .cw-bar-ctx-chip:not([hidden])") ?? [])];
     for (const k of v.nokler) {
@@ -158,6 +166,7 @@ function useFjerning({ liste, onFjern, fokus, rad, keys, noekkel }: Kobling) {
 
   const fjern = (i: number, e: MouseEvent) => {
     const id = liste[i]?.id;
+    rot.current = e.currentTarget.getRootNode() as Document | ShadowRoot;
     // The field has the focus (a keyboard is up): it keeps it. Nothing moves to a chip, nothing blurs the field.
     if (fokus.feltHarFokus()) {
       ventende.current = null;
@@ -242,12 +251,18 @@ export function KontekstBrikker(p: BrikkeProps) {
   const ny = useNyeIder(keys);
   const antall = liste.length;
   const maalt = useRef(Number.POSITIVE_INFINITY);
-  const synlige = usePlass(rad, noekkel, antall, apen, maalt, () => settApen(false));
+  // The list closes itself (few chips left, or no room): the arrow goes, so the focus it had goes on, not to the body.
+  const flytt = useRef<"" | "tast" | "peker">("");
+  const lukkSelv = () => {
+    const k = rad.current?.parentElement?.querySelector(".cw-bar-ctx-close");
+    if (k && (k.getRootNode() as Document | ShadowRoot).activeElement === k) flytt.current = "tast";
+    settApen(false);
+  };
+  const synlige = usePlass(rad, noekkel, antall, apen, maalt, lukkSelv);
   const fjerning = useFjerning({ liste, onFjern: p.onFjern, fokus, rad, keys, noekkel });
-  useEffect(() => { if (apen && antall < 2) settApen(false); }, [apen, antall, settApen]);
+  useEffect(() => { if (apen && antall < 2) lukkSelv(); }, [apen, antall]);
   // The focus follows the toggle when the toggle had it: the button that was pressed goes away with the state. Closing
   // waits for the new measure: «+N» is hidden until it says some chips fold; none fold, the focus goes to the field.
-  const flytt = useRef<"" | "tast" | "peker">("");
   useLayoutEffect(() => {
     if (!flytt.current) return;
     const mal = rad.current?.parentElement?.querySelector<HTMLElement>(apen ? ".cw-bar-ctx-close" : ".cw-bar-ctx-more");
@@ -305,8 +320,8 @@ export function SendteBrikker({ liste, tekster }: { liste: readonly KontekstElem
 const ingenAbonnement = () => () => {};
 
 /**
- * «⌘E» on a Mac, «Ctrl+E» elsewhere (the key `erKontekstTast` takes). The server renders «Ctrl+E»; the client reads the
- * platform when it hydrates, so React finds no mismatch.
+ * «⌘E» on a Mac, «Ctrl+E» elsewhere (the key `erKontekstTast` takes). The server renders «Ctrl+E»; the client
+ * reads the platform when it hydrates, so React finds no mismatch.
  */
 export function useKontekstTast() {
   return useSyncExternalStore(ingenAbonnement, () => (erMac() ? "⌘E" : "Ctrl+E"), () => "Ctrl+E");

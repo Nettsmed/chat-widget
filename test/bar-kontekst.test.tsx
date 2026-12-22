@@ -279,6 +279,17 @@ describe("context chips: more than fit", () => {
     expect(document.activeElement).toBe(mer());
   });
 
+  it("the list closing by itself with the focus on the arrow gives the focus to the field, not the body", () => {
+    medBredde(260, 100);
+    const { tegnPaNytt } = tegn({ kontekstListe: fem, onFjernKontekst: vi.fn() });
+    act(() => mer()?.focus());
+    act(() => mer()?.click());
+    expect(document.activeElement).toBe(lukkKnapp());
+    tegnPaNytt({ kontekstListe: fem.slice(0, 1), onFjernKontekst: vi.fn() });
+    expect(lukkKnapp()).toBeNull();
+    expect(document.activeElement).toBe(felt());
+  });
+
   it("closing with no «+N» to go to puts the focus in the field", () => {
     medBredde(260, 100);
     const { tegnPaNytt } = tegn({ kontekstListe: fem, onFjernKontekst: vi.fn() });
@@ -375,6 +386,28 @@ describe("context chips: focus after a removal", () => {
     const annet = vert.querySelector<HTMLInputElement>("#annet")!;
     act(() => annet.focus());                         // the user goes on to another field
     act(() => fjern("b"));                            // and the chip goes after all
+    expect(document.activeElement).toBe(annet);
+  });
+
+  it("a slow removal of the LAST chip does not pull the focus either (the list is gone by then)", () => {
+    let fjern: (id: string) => void = () => {};
+    function Treg() {
+      const [l, settL] = useState([A]);
+      fjern = (id) => settL((x) => x.filter((k) => k.id !== id));
+      return (
+        <>
+          <input id="annet" />
+          <AiBar tolkKommando={() => ({ slag: "tom" })} send={svar} kontekst={KONTEKST} kontekstListe={l}
+            onFjernKontekst={() => {}} />
+        </>
+      );
+    }
+    act(() => rot.render(<Treg />));
+    act(() => fjernKnapp("Rad A")?.click());
+    const annet = vert.querySelector<HTMLInputElement>("#annet")!;
+    act(() => annet.focus());
+    act(() => fjern("a"));
+    expect(vert.querySelector(".cw-bar-ctx")).toBeNull();
     expect(document.activeElement).toBe(annet);
   });
 
