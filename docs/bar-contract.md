@@ -315,7 +315,7 @@ and `settSynlig` itself; the app does the rest:
   never over the chips, the field or «Skjul, la den jobbe». After a press on «Åpne» or a status pill (which go away) the focus
   is in the field on the desktop and in the sheet on the phone. A turn that ends on screen gives none.
 - **Status pills (desktop).** Above the field: up to three, one per conversation that runs or ended unread and is not
-  the one on screen: a dot while it runs, the title, the clock, and a ✓ when it is done (a ! when it failed), the ones that run first. More fold into «+N»,
+  the one on screen: a dot while it runs, the title, the clock, and a ✓ when it is done (a ! when it failed), the ones that run first, then the newest first, so what just finished is not the one folded away. More fold into «+N»,
   which opens the rest in the same shape. A press is `apne(id)`. 44 px tall on touch.
 - **The phone.** The capsule is as in § The mobile sheet, fed from the store; with more than one running it reads
   «N jobber». The stopped answer is not news.

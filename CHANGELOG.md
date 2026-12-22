@@ -18,9 +18,9 @@ the same calls and the same bar as in 0.21.0. See docs/bar-contract.md § Backgr
   `running | done | failed | stopped`.
 - `send` gets `samtaleId`, `turId` and `jobbId` with a store; `avbruddArsak(signal)` tells Stopp (`"stopp"`) from a
   torn-down bar or store (`"avmontert"`). Hiding and unmounting abort nothing.
-- Desktop: up to three status pills over the bar (dot, title, clock, then ✓), the rest in «+N»; the toast «Ferdig: … Åpne»
+- Desktop: up to three status pills over the bar (dot, title, clock, then ✓), the rest in «+N» (running first, then the newest first); the toast «Ferdig: … Åpne»
   for 6 seconds when an answer ends off screen; the conversation is marked not read, the turn gets `ferdigUtenSyn`
-  (also in `RenderData`'s `info`). Phone: the capsule reads «N jobber».
+  (also in `RenderData`'s `info`). Phone: the capsule reads «N jobber».  In the open phone sheet the thread starts below the toast.
 - «Skjul, la den jobbe» under a running answer; only Stopp ends it.
 - `onMistet`: a lost stream leaves the turn running while the app polls, instead of failing it.
 - `AiBarHandle.samtaleId()` and `kapsel()`. `onApenEndret(true)` is called at mount when the sheet starts open (it does,

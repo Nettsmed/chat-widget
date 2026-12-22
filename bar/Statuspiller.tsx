@@ -9,12 +9,12 @@ import type { BarTekster } from "./tekster";
 
 export const PILLER_SYNLIGE = 3;
 
-/** Running, or ended and not read, and not the conversation on screen: running first, the oldest first. */
+/** Running, or ended and not read, and not the conversation on screen: running first, then the newest first. */
 export const pillerFra = (samtaler: readonly Samtale[], paaSkjerm: string | null): readonly Samtale[] =>
   samtaler
     .filter((s) => s.id !== paaSkjerm && s.traad.turer.length > 0)
     .filter((s) => s.status === "kjorer" || (!s.lest && ENDT.has(s.status)))
-    .sort((a, b) => Number(b.status === "kjorer") - Number(a.status === "kjorer") || a.start - b.start);
+    .sort((a, b) => Number(b.status === "kjorer") - Number(a.status === "kjorer") || b.start - a.start);
 
 const ENDT = new Set<string>(["ferdig", "feil"]);
 const NAVN = { kjorer: "pillJobber", ferdig: "pillFerdig", feil: "pillFeil" } as const;
