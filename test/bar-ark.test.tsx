@@ -336,6 +336,51 @@ describe("the keyboard", () => {
     expect([felt()!.value, signaler[0]!.aborted, send.mock.calls.length]).toEqual(["mer", false, 1]);
   });
 
+  // Measured on iOS 27.2 with the keyboard up: 411, then 511, with the last 58 px behind Safari's own bar.
+  it("does not follow a height that grows while someone types", async () => {
+    const sett = synligFlate();
+    oppsett();
+    await trykk(pille());
+    const hoyde = () => ark()!.style.height;
+    felt()!.focus();
+    await sett(411);
+    await sett(511);
+    expect(hoyde()).toContain("401px");
+    await sett(380); // taller keys: at once
+    expect(hoyde()).toContain("370px");
+    await sett(411);
+    await sett(511); // a real growth, then the false one: still no nearer the bar
+    expect(hoyde()).toContain("370px");
+    await act(async () => { felt()!.blur(); await new Promise((f) => setTimeout(f)); });
+    expect(hoyde()).toContain("501px"); // nobody types: as the browser says
+    felt()!.focus();
+    await sett(411);
+    await sett(800);
+    expect(hoyde()).toBe(""); // the keyboard is gone
+  });
+
+  // Measured on iOS 27.2 when the phone turns back to portrait: 240, then 411.
+  it("does not hold on to the passing height of a phone that turns", async () => {
+    const sett = synligFlate();
+    oppsett();
+    await trykk(pille());
+    felt()!.focus();
+    await sett(240);
+    await sett(411);
+    expect(ark()!.style.height).toContain("401px");
+  });
+
+  it("follows a new width while someone types", async () => {
+    const sett = synligFlate();
+    oppsett();
+    await trykk(pille());
+    felt()!.focus();
+    await sett(300);
+    Object.assign(window.visualViewport!, { width: 844 });
+    await sett(411);
+    expect(ark()!.style.height).toContain("401px");
+  });
+
   /** A thread 1000 px long in a window the test sizes; `endre` is the browser reporting the new size. */
   function maalbarTraad() {
     let endre: () => void = () => {};
@@ -406,6 +451,44 @@ describe("the keyboard", () => {
     await sett(200);
     expect(t.scrollTop).toBe(300);
     expect(en(".cw-bar-jump")?.textContent).toBe("Nytt svar");
+  });
+});
+
+describe("a phone turned while typing", () => {
+  /** A width the test changes: true is the phone's layout, false the desktop bar. */
+  function skjerm(mobil: boolean) {
+    let naa = mobil;
+    const lyttere = new Set<() => void>();
+    vi.stubGlobal("matchMedia", (media: string) => ({
+      get matches() { return media.includes("reduced-motion") || naa; }, media,
+      addEventListener: (_: string, f: () => void) => { lyttere.add(f); },
+      removeEventListener: (_: string, f: () => void) => { lyttere.delete(f); },
+    }));
+    return (ny: boolean) => act(async () => { naa = ny; lyttere.forEach((f) => f()); });
+  }
+  const flate = () => en(".cw-bar")!.dataset.flate;
+
+  it.each([[true, "sheet to bar and back"], [false, "bar to sheet and back"]])("%s: %s", async (mobilForst) => {
+    const snu = skjerm(mobilForst);
+    const { send, signaler, slutt } = oppsett();
+    const apne = async () => { if (flate() === "mobil" && !ark()) await trykk(pille()); };
+    await apne();
+    skriv("Hva er neste steg?");
+    await tast(felt()!, { key: "Enter" });
+    skriv("halvskrevet");
+    for (const mobil of [!mobilForst, mobilForst]) {
+      await snu(mobil);
+      expect(flate()).toBe(mobil ? "mobil" : "desktop");
+      await apne();
+      expect(felt()!.value).toBe("halvskrevet");
+      expect(en('.cw-bar-message[data-tilstand="strommer"]')?.textContent).toContain("Halvt");
+      expect(en('[data-stopp="true"]')).not.toBeNull();
+    }
+    expect(signaler[0]!.aborted).toBe(false);
+    await slutt[0]!({ type: "ferdig" });
+    expect(en('.cw-bar-message[data-tilstand="ferdig"]')?.textContent).toContain("Halvt");
+    expect(felt()!.value).toBe("halvskrevet");
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -575,8 +658,10 @@ describe("the page behind", () => {
       const typer = (mal: EventTarget) => igjen.filter((l) => l[0] === mal).map((l) => l[1]);
       expect(typer(window)).toEqual(expect.arrayContaining(["scroll", "resize", "touchstart", "touchend"]));
       expect(typer(arket)).toEqual(expect.arrayContaining(["touchstart", "touchmove"]));
+      expect(typer(document)).toContain("focusout");
       act(() => ref.current!.lukk());
       expect([window, vv, arket].map(typer)).toEqual([[], [], []]);
+      expect(typer(document)).not.toContain("focusout");
     } finally {
       slipp.reverse().forEach((f) => f());
     }

@@ -45,9 +45,10 @@ not change what they claim.
   decides (the third on a control or in an area that scrolls sideways). If that touch turns up, the sheet scrolls the
   thread, without momentum on iOS.
 - **Keyboard and zoom:** the sheet stands in the visible part of the page (`visualViewport`), head included. A change
-  under 80 px, or a zoom, is not a keyboard. Text controls in the sheet, the app's too, are 16px: less makes iOS zoom.
-  The sheet focuses a text field itself on a tap, so the first tap does not place the caret (it goes on where
-  it was, or at the end of a kept draft); the next one does.
+  under 80 px, or a zoom, is not a keyboard. While someone types, a growth of 120 px or less is not followed: iOS 27
+  can report the height 100 px too tall. Text controls in the sheet, the app's too, are 16px: less makes iOS zoom.
+  The sheet focuses a text field itself on a tap, so the first tap does not place the caret (it goes on where it was,
+  or at the end of a kept draft); the next one does.
 - **Page behind:** locked while the sheet is open: `data-cw-bar-las` (`overflow: hidden`) on the element the window
   scrolls by (`<html>`, or `<body>` when `<html>` sets no overflow), gone on close. The page's place is held while the
   sheet is open, since iOS scrolls the page for its keyboard: after a new path (not a new query or hash) or a

@@ -23,6 +23,26 @@ export function synligFra(layoutHoyde: number, vv: SynligFlate): Synlig | null {
   return { left: vv.offsetLeft, top: vv.offsetTop, width: vv.width, height: vv.height, tastatur };
 }
 
+/**
+ * Largest growth (px) that can be Safari's own bar left out of the count. Measured on iPhone 17, iOS 27.2: that error
+ * is 100 (411 to 511), and the step out of the passing height of a phone that turns is 171 (240 to 411).
+ */
+const SAFARIS_BAR_MAKS_PX = 120;
+
+/**
+ * iOS 27 sometimes leaves Safari's own bar out of the count, some time after the right height, and the field would
+ * follow it down behind that bar. So while someone types, a sheet that has made room for the keyboard keeps to it when
+ * the height grows by no more than that bar; `vekst` is counted from the height reported before. If the growth was
+ * real, the price is a strip of empty sheet above the keys. A phone that turns reports a passing height that is far
+ * too small first, and leaving that one is a bigger step.
+ */
+function holdHoyde(forrige: Synlig | null, ny: Synlig | null, skriver: boolean, vekst: number): Synlig | null {
+  const vokste = forrige?.tastatur && ny?.tastatur && ny.width === forrige.width && ny.height > forrige.height;
+  return skriver && vokste && vekst <= SAFARIS_BAR_MAKS_PX ? { ...ny, height: forrige.height } : ny;
+}
+
+const FELT_I_ARKET = ".cw-bar-sheet :is(textarea, input)";
+
 const lik = (a: Synlig | null, b: Synlig | null) => a === b || (a !== null && b !== null
   && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height && a.tastatur === b.tastatur);
 
@@ -32,16 +52,31 @@ export function useSynlig(): Synlig | null {
   useLayoutEffect(() => {
     const vv = typeof window === "undefined" ? null : window.visualViewport;
     if (!vv) return;
+    let [meldt, venter] = [vv.height, 0];
     const les = () => {
+      const vekst = vv.height - meldt;
+      meldt = vv.height;
       const ny = synligFra(Math.max(window.innerHeight, document.documentElement.clientHeight), vv);
-      settSynlig((forrige) => (lik(forrige, ny) ? forrige : ny));
+      const skriver = document.activeElement?.matches(FELT_I_ARKET) ?? false;
+      settSynlig((forrige) => {
+        const neste = holdHoyde(forrige, ny, skriver, vekst);
+        return lik(forrige, neste) ? forrige : neste;
+      });
+    };
+    // The next field, if any, has the focus only after this event.
+    const sluttet = () => {
+      clearTimeout(venter);
+      venter = window.setTimeout(les);
     };
     les();
     vv.addEventListener("resize", les);
     vv.addEventListener("scroll", les);
+    document.addEventListener("focusout", sluttet);
     return () => {
       vv.removeEventListener("resize", les);
       vv.removeEventListener("scroll", les);
+      document.removeEventListener("focusout", sluttet);
+      clearTimeout(venter);
     };
   }, []);
   return synlig;

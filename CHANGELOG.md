@@ -26,6 +26,7 @@ All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile s
 - `.cw-bar-pill` is now a button inside `.cw-bar-pill-shell`, which carries the border, shadow and position.
 
 ### Fixed
+- The field stays above Safari's floating bar on iOS 27, which sometimes reports the visible height 100 px too tall.
 - Opening the sheet with a kept draft puts the caret at the end of it, not at the start.
 - A bar that unmounts reports its running answer as `stoppet` instead of leaving it as running.
 - A phone no longer paints the desktop bar first, neither from the server's HTML nor for one frame in the browser.
