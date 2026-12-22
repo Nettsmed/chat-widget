@@ -19,6 +19,7 @@ on `./bar`.
 
 ### Changed
 - The guard that brings a lost focus back into the bar is a shared part (`klosser/useFokusvakt.ts`).
+- `@libsql/client` 0.18 is accepted beside 0.17: npm refused to install the package in an app that had moved on.
 
 ## [0.26.0] - 2026-12-23
 
