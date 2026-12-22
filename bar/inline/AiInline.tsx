@@ -138,6 +138,19 @@ function useFokus<M>(
   }, [fase, okt?.tekst, okt?.statuser, okt?.brukFeil, kortRef]);
 }
 
+function lytt(mal: EventTarget, typer: string[], hor: (e: Event) => void): () => void {
+  for (const t of typer) mal.addEventListener(t, hor, { capture: true, passive: true });
+  return () => { for (const t of typer) mal.removeEventListener(t, hor, { capture: true }); };
+}
+
+/** The field being typed in when the keyboard is `oppe`, else the whole card if the user has not left it. */
+function visIgjen(kort: HTMLElement | null, oppe: boolean, synlig: boolean) {
+  if (skriverAnnetSted(kort)) return;
+  const felt = document.activeElement?.closest(".cw-inline-composer");
+  if (felt && oppe) visFeltet(felt);
+  else if (!felt && synlig) visKortet(kort);
+}
+
 /** The phone's keyboard came up or went down: the card's field, or the whole card, back into view. */
 function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synlig: RefObject<boolean>) {
   useEffect(() => {
@@ -147,6 +160,7 @@ function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synl
     let full = forrige;
     let ramme = 0;
     let tastatur = false;
+    let skrevetTil = 0;
     const knepet = () => Math.abs(vv.scale - 1) >= 0.01;
     const endret = () => {
       if (knepet()) return;
@@ -161,12 +175,20 @@ function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synl
       tastatur ||= krympet && full - vv.height > 100;
       senere();
     };
-    // Safari on iOS 27 can move the page while the user types, and «Send» then lies in the strip its bar takes.
+    // Safari on iOS 27 can move the page while the user types, or a moment after, and «Send» then lies in the strip
+    // its bar takes, where no tap reaches the page.
     const skrevet = (e: Event) => {
       if (knepet() || full - vv.height <= 100 || !kortRef.current?.contains(e.target as Node)) return;
+      skrevetTil = Date.now() + 1000;
       tastatur = true;
       senere();
     };
+    const flyttet = () => {
+      if (Date.now() > skrevetTil || knepet()) return;
+      tastatur = true;
+      senere();
+    };
+    const bruker = () => { skrevetTil = 0; };
     const senere = () => {
       cancelAnimationFrame(ramme);
       // After `usePlassering`, which puts the card at the text in the next frame.
@@ -175,17 +197,15 @@ function useTastatur(apen: boolean, kortRef: RefObject<HTMLElement | null>, synl
     const vis = () => {
       const oppe = tastatur;
       tastatur = false;
-      if (skriverAnnetSted(kortRef.current)) return;
-      const felt = document.activeElement?.closest(".cw-inline-composer");
-      if (felt && oppe) visFeltet(felt);
-      else if (!felt && synlig.current) visKortet(kortRef.current);
+      visIgjen(kortRef.current, oppe, synlig.current);
     };
-    vv.addEventListener("resize", endret);
-    document.addEventListener("input", skrevet);
+    const av = [
+      lytt(vv, ["resize"], endret), lytt(vv, ["scroll"], flyttet), lytt(document, ["input"], skrevet),
+      lytt(document, ["scroll"], flyttet), lytt(document, ["wheel", "touchmove"], bruker),
+    ];
     return () => {
       cancelAnimationFrame(ramme);
-      document.removeEventListener("input", skrevet);
-      vv.removeEventListener("resize", endret);
+      for (const f of av) f();
     };
   }, [apen, kortRef, synlig]);
 }

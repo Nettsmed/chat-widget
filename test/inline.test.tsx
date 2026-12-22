@@ -1029,6 +1029,36 @@ describe("AiInline: on a phone", () => {
       pointerType: "touch", clientX: x, clientY: y, changedTouches: [{ clientX: x, clientY: y }],
     });
 
+  it("a page that Safari moves a moment after the typing is brought back too, but not one the user scrolls", async () => {
+    await paaTelefon();
+    await trykk("Skriv bedre");
+    await trykk("Be om endring");
+    vv.height = 404;
+    act(() => { vv.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(50); });
+    const felt = $<HTMLInputElement>(".cw-inline-ekstrafelt input")!;
+    const skriv = () => act(() => {
+      felt.dispatchEvent(new Event("input", { bubbles: true }));
+      vi.advanceTimersByTime(300);
+    });
+    const flytt = () => act(() => { document.dispatchEvent(new Event("scroll")); vi.advanceTimersByTime(50); });
+    skriv();
+    const rekt = staar(380, 50);
+    rull.mockClear();
+    flytt();
+    expect(rull.mock.contexts).toContain($(".cw-inline-ekstrafelt"));
+    skriv();
+    rull.mockClear();
+    act(() => { document.dispatchEvent(new Event("touchmove")); });
+    flytt();
+    expect(rull).not.toHaveBeenCalled();
+    skriv();
+    act(() => vi.advanceTimersByTime(2000));
+    rull.mockClear();
+    flytt(); // long after: nobody typed
+    expect(rull).not.toHaveBeenCalled();
+    rekt.mockRestore();
+  });
+
   it("scrolling the page with a finger keeps the list and what is typed; a tap outside closes it", async () => {
     await paaTelefon();
     const send = (type: string, x: number, y: number) =>
