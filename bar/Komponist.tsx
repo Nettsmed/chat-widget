@@ -1,6 +1,6 @@
 "use client";
 // The field with its hint line: the app's context chip, the text field, and Send (Stop while a stream runs).
-import { useLayoutEffect, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useLayoutEffect, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { SendIkon, StoppIkon } from "./ikoner";
 import type { BarTekster } from "./tekster";
 import type { Tolking } from "./types";
@@ -55,6 +55,8 @@ type Props = {
   onStopp: () => void;
   strommer: boolean;
   kontekstChip?: ReactNode;
+  /** The app's own control in the field row (a mic), before Send. */
+  verktoy?: ReactNode;
   visSnarvei: boolean;
   tekster: BarTekster;
   hint: ReactNode;
@@ -62,31 +64,59 @@ type Props = {
 
 const MAKS_HOYDE = 140;
 
-export function Komponist(p: Props) {
-  useLayoutEffect(() => {
-    const el = p.feltRef.current;
+/** Gives the field the height of its text, measured again when a new width breaks the lines anew (a turned phone). */
+function useFeltHoyde(feltRef: Props["feltRef"], tekst: string) {
+  const tilpass = useCallback(() => {
+    const el = feltRef.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(MAKS_HOYDE, el.scrollHeight)}px`;
-  }, [p.tekst, p.feltRef]);
+  }, [feltRef]);
+  useLayoutEffect(tilpass, [tekst, tilpass]);
+  useLayoutEffect(() => {
+    const el = feltRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let [bredde, ramme] = [el.clientWidth, 0];
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth === bredde) return;
+      bredde = el.clientWidth;
+      // In the next frame: a new height set from here makes the browser report an error on the window.
+      cancelAnimationFrame(ramme);
+      ramme = requestAnimationFrame(tilpass);
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(ramme);
+    };
+  }, [feltRef, tilpass]);
+}
+
+export function Komponist(p: Props) {
+  useFeltHoyde(p.feltRef, p.tekst);
   const tom = !p.tekst.trim();
   return (
     <div className="cw-bar-input">
       {p.hint}
       <div className="cw-bar-composer">
         {p.kontekstChip ? <span className="cw-bar-chip-slot">{p.kontekstChip}</span> : null}
-        <textarea
-          ref={p.feltRef}
-          className="cw-bar-field"
-          rows={1}
-          value={p.tekst}
-          placeholder={p.tekster.plassholder}
-          aria-label={p.tekster.plassholder}
-          enterKeyHint="send"
-          onChange={(e) => p.onTekst(e.target.value)}
-          onKeyDown={p.onTast}
-        />
+        <span className="cw-bar-field-slot">
+          <textarea
+            ref={p.feltRef}
+            className="cw-bar-field"
+            rows={1}
+            value={p.tekst}
+            placeholder={p.tekster.plassholder}
+            aria-label={p.tekster.plassholder}
+            enterKeyHint="send"
+            onChange={(e) => p.onTekst(e.target.value)}
+            onKeyDown={p.onTast}
+          />
+          {/* A textarea cuts its own placeholder without an ellipsis, so the visible one is drawn here. */}
+          <span className="cw-bar-placeholder" aria-hidden="true">{p.tekster.plassholder}</span>
+        </span>
         {p.visSnarvei ? <kbd className="cw-bar-key" aria-hidden="true">⌘J</kbd> : null}
+        {p.verktoy ? <span className="cw-bar-tool-slot">{p.verktoy}</span> : null}
         {p.strommer ? (
           <button type="button" className="cw-bar-send" data-stopp="true" aria-label={p.tekster.stopp}
             title={p.tekster.stopp} onClick={p.onStopp}><StoppIkon /></button>

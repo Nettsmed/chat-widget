@@ -1,8 +1,10 @@
-// The thread and the stream behind it: sends, stops and retries turns. The thread may be controlled by the app.
+// The threads and the streams behind them: sends, stops and retries turns. The thread may be controlled by the app.
+// One answer can run per conversation (`BarTraad.id`); showing another conversation never stops it.
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { medJobb, uten, type BarJobb } from "./jobber";
 import { avgrensStrom, erSlutt } from "./strom";
 import {
-  erAktiv, feilet, medHendelse, medTur, nyTur, stoppet, tilHistorikk, TOM_TRAAD, type BarTraad, type BarTur,
+  feilet, medHendelse, medTur, nyTur, ryddTraad, stoppet, tilHistorikk, TOM_TRAAD, type BarTraad, type BarTur,
 } from "./traad";
 import type { Send } from "./types";
 
@@ -18,10 +20,15 @@ type Valg<K> = {
 
 export type BarSamtale = {
   traad: BarTraad;
-  /** True while a stream runs. */
+  /** True while a stream runs in the thread shown. */
   strommer: boolean;
+  /** Answers running, and answers that ended and are not seen yet, newest last. */
+  jobber: readonly BarJobb[];
+  /** Forget the ended answer of one conversation: the user has it in front of them. */
+  sett: (samtaleId: string | undefined) => void;
   sporr: (tekst: string, nestenKommando?: boolean) => void;
-  stopp: () => void;
+  /** Stops the answer of `samtaleId`, or of the conversation shown. An ended one leaves the capsule. */
+  stopp: (samtaleId?: string) => void;
   provIgjen: (turId: string) => void;
 };
 
@@ -32,20 +39,18 @@ const nyId = () => `tur-${Date.now().toString(36)}-${(teller++).toString(36)}`;
 export const erAbortError = (e: unknown) =>
   typeof e === "object" && e !== null && (e as { name?: unknown }).name === "AbortError";
 
-type Aktiv = { turId: string; ctrl: AbortController };
+type SamtaleId = string | undefined;
+/** A running answer, and its conversation as it stands now. */
+type Aktiv = { turId: string; ctrl: AbortController; traad: BarTraad };
+type Aktive = Map<SamtaleId, Aktiv>;
+type Endring = (t: BarTraad) => BarTraad;
 
 /**
- * A thread taken from outside (a stored one after reload) can hold turns left in `venter` or `strommer` with no
- * stream behind them. Those become `stoppet`; the turn that is streaming now (`aktivId`) is left alone.
+ * Thread state that is the app's when `traad` is given, else the hook's own. Reads are always current. A change to a
+ * conversation that is not shown goes to its running answer's copy and to the app.
  */
-function settStaende(traad: BarTraad, aktivId: string | undefined): BarTraad {
-  const staende = traad.turer.some((t) => erAktiv(t) && t.id !== aktivId);
-  return staende ? { ...traad, turer: traad.turer.map((t) => (t.id === aktivId ? t : stoppet(t))) } : traad;
-}
-
-/** Thread state that is the app's when `traad` is given, else the hook's own. Reads are always current. */
 function useTraadTilstand(
-  traad: BarTraad | undefined, onEndret: ((t: BarTraad) => void) | undefined, aktiv: RefObject<Aktiv | null>,
+  traad: BarTraad | undefined, onEndret: ((t: BarTraad) => void) | undefined, aktive: RefObject<Aktive>,
 ) {
   const [egen, settEgen] = useState<BarTraad>(TOM_TRAAD);
   const styrt = traad !== undefined;
@@ -55,18 +60,27 @@ function useTraadTilstand(
   const meld = useRef(false);
   // Take the source only when it changes: a render between an update and the app storing it keeps the newer thread.
   if (kilde !== sistKilde.current) {
+    const aktiv = aktive.current.get(kilde.id);
+    const byttet = sistKilde.current !== null && sistKilde.current.id !== kilde.id;
     sistKilde.current = kilde;
-    naa.current = settStaende(kilde, aktiv.current?.turId);
-    meld.current = naa.current !== kilde;
+    // Back to a conversation whose answer runs: its live copy is at least as new as the app's.
+    naa.current = byttet && aktiv ? aktiv.traad : ryddTraad(kilde, aktiv?.turId);
+    if (aktiv && !byttet) aktiv.traad = naa.current;
+    meld.current = !(byttet && aktiv) && naa.current !== kilde;
   }
   const endreRef = useRef(onEndret);
   endreRef.current = onEndret;
-  const oppdater = useCallback((f: (t: BarTraad) => BarTraad) => {
-    const neste = f(naa.current);
-    naa.current = neste;
+  const oppdater = useCallback((id: SamtaleId, f: Endring) => {
+    const aktiv = aktive.current.get(id);
+    const vist = naa.current.id === id;
+    const forrige = vist ? naa.current : aktiv?.traad;
+    if (!forrige) return;
+    const neste = f(forrige);
+    if (vist) naa.current = neste;
+    if (aktiv) aktiv.traad = neste;
     if (styrt) endreRef.current?.(neste);
     else settEgen(neste);
-  }, [styrt]);
+  }, [aktive, styrt]);
   // A settled thread is reported after render. The app's copy then has no stale turns, so it does not loop.
   useEffect(() => {
     if (!meld.current) return;
@@ -77,12 +91,14 @@ function useTraadTilstand(
   return { traad: naa.current, naa, oppdater };
 }
 
+type Tilstand = ReturnType<typeof useTraadTilstand>;
+
 type Lesing<K> = Valg<K> & {
   turId: string;
   tekst: string;
   signal: AbortSignal;
   naa: BarTraad;
-  oppdater: (f: (t: BarTraad) => BarTraad) => void;
+  oppdater: (f: Endring) => void;
 };
 
 /** Runs `send` for one turn and folds its events into the thread. Never throws; abort is a quiet stop. */
@@ -104,52 +120,100 @@ async function lesStrom<K>({ send, kontekst, feilUtenSlutt, turId, tekst, signal
   }
 }
 
-export function useBarSamtale<K>(valg: Valg<K>): BarSamtale {
-  const aktiv = useRef<Aktiv | null>(null);
-  const { traad, naa, oppdater } = useTraadTilstand(valg.traad, valg.onTraadEndret, aktiv);
-  const [strommer, settStrommer] = useState(false);
+/** The jobs as state: started, ended with what the turn became, and seen. */
+function useJobber() {
+  const [jobber, settJobber] = useState<readonly BarJobb[]>([]);
+  const start = useCallback((samtaleId: SamtaleId, turId: string, sporsmal: string) => {
+    settJobber((js) => medJobb(js, { samtaleId, turId, sporsmal, start: Date.now(), tilstand: "jobber" }));
+  }, []);
+  /** Only an answer that ended by itself is news; a stopped one is not. */
+  const slutt = useCallback((samtaleId: SamtaleId, turId: string, tur: BarTur | undefined) => {
+    const tilstand = tur?.tilstand;
+    settJobber((js) => (tilstand === "ferdig" || tilstand === "feil"
+      ? js.map((j) => (j.samtaleId === samtaleId && j.turId === turId ? { ...j, tilstand } : j))
+      : uten(js, (j) => j.samtaleId === samtaleId && j.turId === turId)));
+  }, []);
+  const sett = useCallback((samtaleId: SamtaleId) => {
+    settJobber((js) => uten(js, (j) => j.samtaleId === samtaleId && j.tilstand !== "jobber"));
+  }, []);
+  return { jobber, start, slutt, sett };
+}
+
+/** Starts and stops answers. One runs per conversation. */
+function useKjoring<K>(
+  valg: Valg<K>, aktive: RefObject<Aktive>, { naa, oppdater }: Pick<Tilstand, "naa" | "oppdater">,
+  { start, slutt, sett }: Pick<ReturnType<typeof useJobber>, "start" | "slutt" | "sett">,
+) {
   const siste = useRef(valg);
   siste.current = valg;
 
   const kjor = useCallback(async (turId: string, tekst: string) => {
     const ctrl = new AbortController();
-    aktiv.current = { turId, ctrl };
-    settStrommer(true);
+    const id = naa.current.id;
+    const aktiv: Aktiv = { turId, ctrl, traad: naa.current };
+    aktive.current.set(id, aktiv);
+    start(id, turId, tekst);
     try {
-      await lesStrom({ ...siste.current, turId, tekst, signal: ctrl.signal, naa: naa.current, oppdater });
+      await lesStrom({
+        ...siste.current, turId, tekst, signal: ctrl.signal, naa: naa.current,
+        // Once stopped, the run has nothing more to say: the app may have deleted the conversation.
+        oppdater: (f) => { if (aktive.current.get(id) === aktiv) oppdater(id, f); },
+      });
     } finally {
-      if (aktiv.current?.ctrl === ctrl) {
-        aktiv.current = null;
-        settStrommer(false);
+      if (aktive.current.get(id) === aktiv) {
+        aktive.current.delete(id);
+        slutt(id, turId, aktiv.traad.turer.find((t) => t.id === turId));
       }
     }
-  }, [naa, oppdater]);
+  }, [aktive, naa, oppdater, slutt, start]);
 
-  const stopp = useCallback(() => {
-    const a = aktiv.current;
-    if (!a) return;
+  /** Exactly this conversation: a thread without an id has the key `undefined`. */
+  const stoppI = useCallback((id: SamtaleId) => {
+    const a = aktive.current.get(id);
+    if (!a) return sett(id);
     a.ctrl.abort();
-    aktiv.current = null;
-    settStrommer(false);
-    oppdater((t) => medTur(t, a.turId, stoppet));
-  }, [oppdater]);
+    // Before the run is forgotten: a conversation that is not shown has its thread only there.
+    oppdater(id, (t) => medTur(t, a.turId, stoppet));
+    aktive.current.delete(id);
+    slutt(id, a.turId, undefined);
+  }, [aktive, oppdater, sett, slutt]);
+  return { kjor, stoppI };
+}
+
+export function useBarSamtale<K>(valg: Valg<K>): BarSamtale {
+  const aktive = useRef<Aktive>(new Map());
+  const { traad, naa, oppdater } = useTraadTilstand(valg.traad, valg.onTraadEndret, aktive);
+  const { jobber, start, slutt, sett } = useJobber();
+  const { kjor, stoppI } = useKjoring(valg, aktive, { naa, oppdater }, { start, slutt, sett });
 
   const sporr = useCallback((tekst: string, nestenKommando = false) => {
-    if (aktiv.current) return;
+    const id = naa.current.id;
+    if (aktive.current.has(id)) return;
     const tur = nyTur(nyId(), tekst, nestenKommando);
-    oppdater((t) => ({ ...t, turer: [...t.turer, tur] }));
+    oppdater(id, (t) => ({ ...t, turer: [...t.turer, tur] }));
     void kjor(tur.id, tekst);
-  }, [kjor, oppdater]);
+  }, [kjor, naa, oppdater]);
 
   const provIgjen = useCallback((turId: string) => {
+    const id = naa.current.id;
     const gammel = naa.current.turer.find((t) => t.id === turId);
-    if (!gammel || aktiv.current) return;
+    if (!gammel || aktive.current.has(id)) return;
     const tur = nyTur(turId, gammel.sporsmal, gammel.nestenKommando ?? false);
-    oppdater((t) => medTur(t, turId, () => tur));
+    oppdater(id, (t) => medTur(t, turId, () => tur));
     void kjor(turId, gammel.sporsmal);
   }, [kjor, naa, oppdater]);
 
-  useEffect(() => () => aktiv.current?.ctrl.abort(), []);
+  const stopp = useCallback((samtaleId?: string) => stoppI(samtaleId ?? naa.current.id), [naa, stoppI]);
+  const stoppNaa = useRef(stoppI);
+  stoppNaa.current = stoppI;
+  useEffect(() => {
+    const kart = aktive.current;
+    return () => {
+      // Through the bar's own state too: React can hide the bar and show it again with that state (Activity).
+      for (const id of [...kart.keys()]) stoppNaa.current(id);
+    };
+  }, []);
 
-  return { traad, strommer, sporr, stopp, provIgjen };
+  const strommer = jobber.some((j) => j.samtaleId === traad.id && j.tilstand === "jobber");
+  return { traad, strommer, jobber, sett, sporr, stopp, provIgjen };
 }

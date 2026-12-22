@@ -17,11 +17,13 @@ export { fraUiMeldingsDeler, type UiDelerValg } from "./ui-deler";
 export { BAR_TOKENS, type BarToken } from "./tokens";
 
 // The bar UI (docs/bar-contract.md § What the package owns): React, `react-markdown` and `remark-gfm` as peers.
-export { AiBar, useErMobil, type AiBarHandle, type AiBarProps } from "./AiBar";
+export { AiBar, type AiBarHandle, type AiBarProps } from "./AiBar";
+export type { Startforslag } from "./Ark";
+export { useErMobil } from "./useErMobil";
 export { STANDARD_TEKSTER, type BarTekster } from "./tekster";
 export type { RenderData } from "./TraadVisning";
 export {
-  medHendelse, tilHistorikk, TOM_TRAAD,
+  medHendelse, ryddTraad, tilHistorikk, TOM_TRAAD,
   type BarDataDel, type BarTraad, type BarTur, type BarTurTilstand,
 } from "./traad";
 

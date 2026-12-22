@@ -27,7 +27,14 @@ export type BarTur = {
   svarId?: string;
 };
 
-export type BarTraad = { turer: readonly BarTur[] };
+export type BarTraad = {
+  turer: readonly BarTur[];
+  /**
+   * Which conversation this is, chosen by the app. With it the app can show another conversation while an answer runs:
+   * the answer goes on, and `onTraadEndret` reports it with its own `id`.
+   */
+  id?: string;
+};
 
 export const TOM_TRAAD: BarTraad = { turer: [] };
 
@@ -60,6 +67,16 @@ export function medHendelse(tur: BarTur, h: BarHendelse): BarTur {
 
 /** The turn stopped by the user. */
 export const stoppet = (tur: BarTur): BarTur => (erAktiv(tur) ? { ...tur, tilstand: "stoppet" } : tur);
+
+/**
+ * A stored thread can hold turns left in `venter` or `strommer` with no stream behind them (the page was reloaded).
+ * Those become `stoppet`; the turn that streams now (`aktivId`) is left alone. The bar does this for the thread it
+ * shows; use it on the others when they are read from storage.
+ */
+export function ryddTraad(traad: BarTraad, aktivId?: string): BarTraad {
+  const staende = traad.turer.some((t) => erAktiv(t) && t.id !== aktivId);
+  return staende ? { ...traad, turer: traad.turer.map((t) => (t.id === aktivId ? t : stoppet(t))) } : traad;
+}
 
 /** The turn failed without a `feil` event (the stream ended early or threw). */
 export const feilet = (tur: BarTur, melding: string): BarTur =>

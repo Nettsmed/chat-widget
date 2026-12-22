@@ -8,7 +8,6 @@
 @import "./inline/inline.css";
 
 .cw-bar {
-  background: var(--page);
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 15px;
@@ -24,18 +23,14 @@
   box-sizing: border-box;
 }
 
-.cw-bar button {
-  font: inherit;
-  color: inherit;
-}
-
-/* No specificity from .cw-bar, so .cw-bar-field keeps its 16px: under that, iOS zooms the page on focus. */
+/* No specificity of their own, so every class below wins. The field must keep its 16px: under that, iOS zooms on focus. */
+:where(.cw-bar) button,
 :where(.cw-bar) textarea {
   font: inherit;
   color: inherit;
 }
 
-.cw-bar button {
+:where(.cw-bar) button {
   cursor: pointer;
 }
 
@@ -120,6 +115,13 @@
   border-radius: var(--radius-pill);
 }
 
+.cw-bar-field-slot {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
 .cw-bar-field {
   flex: 1;
   min-width: 0;
@@ -139,8 +141,29 @@
   outline: none;
 }
 
+/* .cw-bar-placeholder is the one that shows. */
 .cw-bar-field::placeholder {
+  opacity: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.cw-bar-placeholder {
+  position: absolute;
+  inset: 0;
+  padding: 6px 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 16px;
+  line-height: 1.4;
   color: var(--ink-muted);
+  pointer-events: none;
+}
+
+/* By the field's real value: a page from the server takes text before React does. */
+.cw-bar-field:not(:placeholder-shown) + .cw-bar-placeholder {
+  display: none;
 }
 
 .cw-bar-key,
@@ -161,6 +184,21 @@
 
 .cw-bar-composer > .cw-bar-key {
   align-self: center;
+}
+
+/* The app's control (a mic). While it records it may need room for more than a button. */
+.cw-bar-tool-slot {
+  display: flex;
+  align-items: center;
+  align-self: flex-end;
+  flex: none;
+  min-width: 0;
+  max-width: 60%;
+}
+
+.cw-bar-tool-slot .cw-bar-icon {
+  width: 34px;
+  height: 34px;
 }
 
 .cw-bar-send {
@@ -412,7 +450,7 @@
   background: transparent;
 }
 
-.cw-bar-pill {
+.cw-bar-pill-shell {
   position: fixed;
   left: 12px;
   right: 12px;
@@ -420,12 +458,7 @@
   z-index: 50;
   display: flex;
   align-items: center;
-  gap: 10px;
   height: 56px;
-  padding: 0 18px;
-  font-size: 17px;
-  text-align: left;
-  color: var(--ink-muted);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
@@ -433,14 +466,136 @@
 }
 
 /* pille="innebygd": the pill sits in the app's layout (e.g. its bottom bar) instead of floating over it. */
-.cw-bar-pill--innebygd {
+.cw-bar-pill-shell[data-pille="innebygd"] {
   position: static;
   z-index: auto;
   width: 100%;
 }
 
+.cw-bar-pill {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 18px;
+  font-size: 17px;
+  text-align: left;
+  color: var(--ink-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-pill);
+}
+
 .cw-bar-pill svg {
+  flex: none;
   color: var(--primary);
+}
+
+.cw-bar-pill span,
+.cw-bar-capsule span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Under 360px the app's short pill text (`mobilPilleKort`) stands in for the long one. */
+.cw-bar-pill .cw-bar-pill-kort {
+  display: none;
+}
+
+@media (max-width: 359.98px) {
+  .cw-bar-pill .cw-bar-pill-lang:not(:only-of-type) {
+    display: none;
+  }
+
+  .cw-bar-pill .cw-bar-pill-kort {
+    display: block;
+  }
+}
+
+/* Beside a status capsule the placeholder is shown whole or not at all («S…» says nothing): the pill wraps, and what
+   does not fit beside the ✦ goes to a second line that its height clips. No container, so a pill in a parent that
+   shrinks to its content keeps the width its content gives it. The ✦ keeps its 54px. */
+.cw-bar-pill-shell:has(.cw-bar-capsule) .cw-bar-pill {
+  min-width: 54px;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
+}
+
+.cw-bar-pill-shell:has(.cw-bar-capsule) .cw-bar-pill svg {
+  margin-block: 18px;
+}
+
+/* A state change for a screen reader: said once, by the polite region the pill holds. */
+.cw-bar-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The status capsule: an answer that runs, or has ended and is not seen yet. */
+.cw-bar-capsule {
+  flex: none;
+  /* The state in a word («Jobber 0:12»), never a share of the pill. It leaves the pill its ✦ (54px + the margin). The
+     clock wraps out of the capsule's one line when it does not fit beside the word; the mark and the word are the
+     line's first item, so they are cut by an ellipsis and never wrap. */
+  max-width: calc(100% - 60px);
+  height: 42px;
+  margin-right: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface-sunk);
+  border: 0;
+  border-radius: var(--radius-pill);
+}
+
+.cw-bar-capsule svg,
+.cw-bar-capsule small {
+  flex: none;
+}
+
+.cw-bar-capsule .cw-bar-cap-ord {
+  min-width: 0;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.cw-bar-capsule small {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.cw-bar-capsule[data-tilstand="ferdig"] {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.cw-bar-capsule[data-tilstand="feil"] {
+  color: var(--danger);
+}
+
+.cw-bar-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background: var(--primary);
+  border-radius: var(--radius-pill);
+  animation: cw-bar-puls 1s ease-in-out infinite;
 }
 
 .cw-bar-scrim {
@@ -448,6 +603,8 @@
   inset: 0;
   z-index: 55;
   background: color-mix(in srgb, var(--ink) 22%, transparent);
+  touch-action: none;
+  animation: cw-bar-tone 0.3s ease-out;
 }
 
 .cw-bar-sheet {
@@ -464,21 +621,62 @@
   border-bottom: 0;
   border-top-left-radius: var(--radius-block);
   border-top-right-radius: var(--radius-block);
+  /* A phone on its side: its camera covers one end. */
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   box-shadow: var(--shadow-raised);
+  animation: cw-bar-opp 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The dialog holds the focus when no control in it does; that is not a control to point out. */
+.cw-bar:focus-visible,
+.cw-bar .cw-bar-sheet:focus-visible {
+  outline: none;
+}
+
+.cw-bar-grab {
+  flex: none;
+  height: 20px;
+  display: flex;
+  justify-content: center;
+  padding-top: 8px;
+  touch-action: none;
+}
+
+.cw-bar-grab::before {
+  content: "";
+  width: 38px;
+  height: 5px;
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+  border-radius: var(--radius-pill);
 }
 
 .cw-bar-sheet-head {
   flex: none;
   display: flex;
   align-items: center;
-  height: 52px;
-  padding: 0 6px 0 16px;
+  height: 48px;
+  padding: 0 6px;
   border-bottom: 1px solid var(--line);
+  touch-action: none;
 }
 
 .cw-bar-sheet-head b {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
+}
+
+.cw-bar-sheet-head b:first-child {
+  padding-left: 10px;
+}
+
+.cw-bar-head-slot {
+  flex: none;
+  display: flex;
+  align-items: center;
 }
 
 .cw-bar-icon {
@@ -503,6 +701,8 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  /* The start block's padding keeps it 28px high even in a body of no height, over the hint line: clip it with the room. */
+  overflow: hidden;
 }
 
 .cw-bar-sheet-body .cw-bar-thread-wrap {
@@ -516,10 +716,85 @@
   font-size: 16px;
 }
 
+/* Start chips: at the bottom of the empty thread, next to the field they fill. */
+.cw-bar-start {
+  margin-top: auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 16px 12px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+/* Over a keyboard the suggestions keep their height, and when they do not fit whole (bar/Ark.tsx measures) none of
+   them shows, label included; hidden by visibility, they keep their place to be measured. Without a keyboard they
+   scroll, as before. */
+.cw-bar-sheet[data-tastatur] .cw-bar-start {
+  flex: none;
+  overflow-y: visible;
+}
+
+.cw-bar-sheet[data-tastatur] .cw-bar-start[data-skjult] {
+  visibility: hidden;
+}
+
+.cw-bar-start > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cw-bar-start .cw-bar-chip {
+  display: block;
+  height: 36px;
+}
+
+.cw-bar-start .cw-bar-chip:hover {
+  background: var(--surface);
+}
+
 .cw-bar-sheet-foot {
   flex: none;
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Under the sheet, behind the keyboard: the page never shows between the field and the keyboard. */
+.cw-bar-sheet::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  /* Out over the sheet's own border, or the page shows as a line on each side. */
+  left: -1px;
+  right: -1px;
+  height: 100vh;
+  background: var(--surface);
+}
+
+/* Under 16px iOS zooms the page when a control gets the focus. The app's own controls in the sheet count too. */
+.cw-bar .cw-bar-sheet input,
+.cw-bar .cw-bar-sheet select,
+.cw-bar .cw-bar-sheet textarea {
+  font-size: 16px;
+}
+
+/* The chip has its own row, so neither it nor the placeholder is cut on a phone. */
+.cw-bar-sheet-foot .cw-bar-composer {
+  flex-wrap: wrap;
+}
+
+.cw-bar-sheet-foot .cw-bar-chip-slot {
+  flex: 0 0 100%;
+  max-width: 100%;
+}
+
+/* The keyboard covers the home indicator. */
+.cw-bar-sheet[data-tastatur] .cw-bar-sheet-foot {
+  padding-bottom: 0;
 }
 
 /* No keyboard shortcuts on a phone. */
@@ -527,8 +802,58 @@
   display: none;
 }
 
+.cw-bar-sheet-foot .cw-bar-send,
+.cw-bar-sheet-foot .cw-bar-tool-slot .cw-bar-icon {
+  width: 38px;
+  height: 38px;
+}
+
+.cw-bar-sheet-foot .cw-bar-field {
+  min-height: 38px;
+  padding: 8px 0;
+}
+
+/* On <html> or <body> while the sheet is open (bar/useSideLas.ts): it must win over the app's own overflow. */
+[data-cw-bar-las] {
+  overflow: hidden !important;
+}
+
+.cw-bar-sheet-foot .cw-bar-placeholder {
+  padding: 8px 0;
+}
+
 .cw-bar-sheet-foot .cw-bar-input {
   padding: 8px 10px 10px;
+}
+
+/*
+ * A phone on its side leaves 110 to 146px over the keyboard: room for the field and Send, and little else. With
+ * Safari's address bar out it is down to 46px, and then the field keeps its bottom edge in view.
+ */
+.cw-bar-sheet[data-lav] {
+  justify-content: flex-end;
+}
+
+/* Not while the head has the focus: a field of the app's there would go away as its keyboard comes up. */
+.cw-bar-sheet[data-lav] :is(.cw-bar-grab, .cw-bar-sheet-head:not(:focus-within)) {
+  display: none;
+}
+
+.cw-bar-sheet[data-lav] .cw-bar-input {
+  padding: 4px 10px;
+}
+
+.cw-bar-sheet[data-lav] .cw-bar-composer {
+  flex-wrap: nowrap;
+}
+
+.cw-bar-sheet[data-lav] .cw-bar-chip-slot {
+  flex: none;
+  max-width: 30%;
+}
+
+.cw-bar-sheet[data-lav] .cw-bar-field {
+  max-height: 60px;
 }
 
 @keyframes cw-bar-puls {
@@ -543,7 +868,22 @@
   }
 }
 
+@keyframes cw-bar-opp {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+@keyframes cw-bar-tone {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .cw-bar-sheet,
+  .cw-bar-scrim,
+  .cw-bar-dot,
   .cw-bar-caret,
   .cw-bar-steps li[data-aktiv]::before {
     animation: none;

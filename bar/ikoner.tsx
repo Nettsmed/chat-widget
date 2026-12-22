@@ -17,6 +17,10 @@ export const PilNedIkon = () => (
   <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" {...STREK}><path d="M8 3v10M13 8l-5 5-5-5" /></svg>
 );
 
+export const FerdigIkon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" {...STREK}><path d="M3 8.5l3.5 3.5L13 4.5" /></svg>
+);
+
 export const LukkIkon = () => (
   <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" {...STREK}><path d="M14 4 4 14M4 4l10 10" /></svg>
 );

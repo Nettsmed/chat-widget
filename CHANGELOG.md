@@ -4,6 +4,39 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-22
+
+All new props are optional [TSK-22702]. See docs/bar-contract.md § The mobile sheet and § Several conversations.
+
+### Added
+- Mobile sheet: drag down to hide (grabber, head, or the thread at its top), and `visualViewport` lifts it over the keyboard. The thread stays at the bottom if it was there, else «Nytt svar» shows. Hiding never stops an answer.
+- Status capsule in the pill while the sheet is hidden: «Jobber 0:12» while it runs, «Ferdig» with ✓ when done, «Feilet» with «!» when failed, until the sheet opens. It says the state in one word; the question (cut at 40 characters) is in its accessible name and in the sheet. When the capsule is too wide for its pill the clock wraps out first, never the word; a long `kapselJobber` is cut with an ellipsis. Beside a capsule the placeholder is whole or gone, so it is never cut to «S…». A finished or failed answer is also said once in a polite live region; the clock is not.
+- `feltVerktoy` (the mic's slot in the field row), `arkVenstre` and `arkHoyre` (the sheet's head), `startforslag` (chips in an empty thread; a tap fills the field and sends nothing).
+- `BarTraad.id`: the app can show another conversation while an answer runs; it goes on and `onTraadEndret` reports it by `id`. `onVelgSamtale(id)`: the capsule was tapped for a conversation that is not shown.
+- `AiBarHandle.apne()` (open without the keyboard), `leggTilTekst(tekst)` (add dictated text) and `stopp(samtaleId?)`. Helper `ryddTraad(traad)`.
+- `BarTekster`: `forslag`, `kapselJobber`, `kapselFerdig`, `kapselFeil`, `kapselFlere`, and the optional `mobilPilleKort`: a short pill text for a screen under 360px, swapped by CSS (both texts are in the markup, so nothing flashes). The pill's accessible name is `mobilPille` in every state and width, also when CSS hides its text beside a capsule. Type `Startforslag`.
+
+### Changed
+- Esc acts only when the focus is inside the bar, so closing the app's own popover leaves the thread open.
+- The open sheet keeps Tab inside it and gives the focus back to the pill when it closes.
+- An open sheet stays a sheet until it closes, also when the phone is turned past `mobilBredde`: the field, focus, text and running answer stay. Closed there, the bar takes the desktop form and no keyboard comes up. Two consequences for the app: a slot it chooses by width (`useErMobil` too) goes away in the open sheet at the turn, with a recording in it; and an element around the bar that CSS hides over the breakpoint hides the open sheet and leaves the page locked, so keep it displayed while the sheet is open.
+- With less than 220 px over the keyboard, a phone on its side, the sheet's head gives its place to the field and Send.
+- The open sheet locks the page behind it: the attribute `data-cw-bar-las` (`overflow: hidden` in bar.css) on `<html>`, or on `<body>` when `<html>` sets no overflow. The page's place is held while the sheet is open, also when iOS scrolls the page for its keyboard. An app that locks the page itself for the sheet must drop that, and one that scrolls the page does it after the sheet has closed.
+- A placeholder that does not fit ends in an ellipsis. The visible one is `.cw-bar-placeholder`; styling `.cw-bar-field::placeholder` no longer shows.
+- On a phone the context chip has its own row above the field, so neither is cut.
+- The bar paints no background of its own. An app that lets content scroll under it gives it one, through its own wrapper. `--page` leaves the token list.
+- `.cw-bar-pill` is now a button inside `.cw-bar-pill-shell`, which carries the border, shadow and position.
+
+### Fixed
+- The field stays above Safari's floating bar on iOS 27, which sometimes reports the visible height 100 px too tall.
+- Opening the sheet with a kept draft puts the caret at the end of it, not at the start.
+- A bar that unmounts reports its running answer as `stoppet` instead of leaving it as running.
+- A phone no longer paints the desktop bar first, neither from the server's HTML nor for one frame in the browser.
+- The other half of 0.16.1: sizes and colours declared for the bar's buttons apply too, and the app's own text controls in the sheet are 16px.
+- The sheet stands in the visible part of the page, also when the page is already zoomed, and nothing shows between it and the keyboard.
+- Scrolling the thread up with a finger now stops it from following the answer.
+- The start suggestions and their label «Forslag» are shown whole or not at all: with a keyboard up and no room for all of them they are hidden together, and the sheet body clips, so they cannot stand over the hint line or show a label with its chips cut away.
+
 ## [0.18.0] - 2026-12-21
 
 ### Added

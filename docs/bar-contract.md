@@ -17,11 +17,13 @@ access. The package never knows what a task is.
 The app can drive the field and keep the keys for itself:
 
 - `ref` (`AiBarHandle`): `settTekst(tekst)` puts text in the field as typing would (the hint is read again, the last
-  outcome is cleared); `fokuser()` does what ⌘J does (shows the thread or opens the mobile sheet, focuses the field);
+  outcome is cleared); `leggTilTekst(tekst)` adds to it after a space (dictation); `fokuser()` does what ⌘J does (shows
+  the thread or opens the mobile sheet, focuses the field); `apne()` opens it to read, without the keyboard;
+  `stopp(samtaleId?)` stops the answer of that conversation, or of the one shown;
   `lukk()` does what Esc does (hides the thread or closes the mobile sheet) and is reported through
   `onApenEndret(false)`.
 - `snarveier={false}`: the bar binds no `document` keys, neither ⌘J/Ctrl+J nor Esc. Default `true`. Enter and ⌘⏎ in
-  the field are unchanged. The ⌘J hint in the field shows only when `snarveier` is true (and never on mobile).
+  the field are unchanged. Esc acts only when the focus is inside the bar. The ⌘J hint in the field shows only when `snarveier` is true (and never on mobile).
 - `pille="innebygd"`: the mobile pill sits in normal flow at its container's full width, so the app can place it in
   its own bottom bar. Default `"fast"`: fixed over the page bottom. The sheet is the same either way.
 - `onApenEndret(apen)`: called when the thread (desktop) or the sheet (mobile) opens or closes. Not on mount, and not
@@ -34,6 +36,74 @@ The bar holds the latest callbacks, so the app need not memoize them.
 `./bar` imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/` (`test/bar-framework-free.test.ts`), so an app
 on `ai` 6 and an app on `ai` 7 can both import it. The widget (`.`) and `./server` stay on `ai ^6`; this contract does
 not change what they claim.
+
+## The mobile sheet
+
+- **Hide:** a drag down from the grabber, the head, or the thread when it is at its top. Let go at 96 px or more, or at
+  0.55 px/ms or faster: it hides. An upward flick at 0.3 px/ms or faster keeps it. ✕, the scrim, Esc and `lukk()` hide it
+  too. Hiding stops no answer, keeps the field's text and sends nothing. At the top of the thread the first pixel
+  decides (the third on a control or in an area that scrolls sideways). If that touch turns up, the sheet scrolls the
+  thread, without momentum on iOS.
+- **Keyboard and zoom:** the sheet stands in the visible part of the page (`visualViewport`), head included. A change
+  under 80 px, or a zoom, is not a keyboard. While someone types, a growth of 120 px or less is not followed, up to
+  220 px in all: iOS 27 can report the height 100 px too tall. With less than 220 px over the keyboard (a phone on its
+  side) the head is hidden, unless the focus is in it, so the field and Send have room; it is back when the keyboard
+  goes. Text controls in the sheet, the app's too, are 16px: less makes iOS zoom. The sheet focuses a text field
+  itself on a tap, so the first tap does not place the caret (it goes on where it was, or at the end of a kept draft);
+  the next one does.
+- **Turning the phone:** an open sheet stays a sheet until it closes, with its field, focus, text and running answer,
+  also when the new width is over `mobilBredde`. Closed there, the bar takes the desktop form and no keyboard comes up.
+  So a width query in the app (`useErMobil` too) is not the bar's form: a slot chosen by it goes away in the open sheet
+  when the phone turns, with a recording in it. And the element the bar stands in must stay displayed while the sheet is
+  open, also over `mobilBredde`: hidden with CSS, it hides the sheet and leaves the page locked.
+- **Page behind:** locked while the sheet is open: `data-cw-bar-las` (`overflow: hidden`) on the element the window
+  scrolls by (`<html>`, or `<body>` when `<html>` sets no overflow), gone on close. The page's place is held while the
+  sheet is open, since iOS scrolls the page for its keyboard, at one place for each width of the page. After a new
+  path (not a new query or hash) the page moves freely until the next touch. An app that scrolls the page itself does
+  it after the sheet has closed. An inner scroller of the app's is not styled; the sheet and scrim stop the touches.
+  Do not set `overflow` on `<html>` yourself while the sheet is open: a `<body>` with a height then jumps to its top.
+- **Capsule:** with the sheet hidden, the pill shows an answer that runs, and one that ended until it is opened. It says
+  the state in one word: `kapselJobber` with the clock («Jobber 0:12»), `kapselFerdig`, `kapselFeil`; with several
+  running, `N` + `kapselFlere`. The question is in its accessible name («Ferdig: Hva er neste steg?»), cut at 40
+  characters, and in the sheet; it is never in the capsule. The capsule is not capped at a share of the pill; it leaves
+  the pill its ✦. When it is too wide for the pill the clock wraps out of it first, never the word, and a long
+  `kapselJobber` is cut with an ellipsis. Beside a capsule the placeholder shows whole or not at all, by wrapping: there
+  is no container, so a pill in a parent that shrinks to its content (`pille="innebygd"`) keeps the width its content
+  gives it. A finished or failed answer is said once in a polite live region («Ferdig: …»); the running clock is not.
+- **Pill text:** `tekster.mobilPille` is the pill's text and its accessible name. `tekster.mobilPilleKort` (optional) is
+  shown instead on a screen under 360px, by CSS (both are in the markup, so nothing flashes). The pill's accessible name is
+  `mobilPille` in every state and width.
+- **Focus:** Tab stays in the open sheet. Focus the app moves elsewhere (its own popover) is left alone. On close the
+  focus returns to the pill (the bar itself, if the phone lies on its side), unless the app has moved it.
+- **Slots:** `feltVerktoy` (field row, before Send), `arkVenstre` and `arkHoyre` (head). Class `cw-bar-icon` gives a button
+  the bar's look and size. The sheet and its slots unmount when it hides: keep state that must survive (a recording)
+  in a component above the bar. A menu from a slot: call `lukk()` and open it, or draw it above the
+  sheet's z-index (60).
+- **`startforslag`:** chips in the sheet while the thread is empty. A tap fills the field and focuses it. They step aside
+  for text the user wrote, and are hidden together with their label when a keyboard leaves no room for all of them (without one they scroll).
+- **Known limits:**
+  - iOS 27.2: after a turn both ways with the keyboard up, the page can show behind Safari's floating ✓ bar.
+  - On the smallest iPhone the page can stand about 39 px off after the sheet closes with the phone on its side.
+  - Going to and from the emoji keyboard moves the sheet, and back at the letters a strip of empty sheet can stay
+    above the keys until the field loses the focus or the keyboard goes.
+  - A window made wider with the sheet open keeps the sheet until it closes, on a computer too.
+
+## Several conversations
+
+Give each thread an `id` (`BarTraad.id`) from its first render and never change it. One answer can run per
+conversation, and showing another one does not stop it. Then:
+
+- `onTraadEndret(traad)` can report a conversation that is not shown. Store by `traad.id`; do not show it.
+- To list status, read the last turn's `tilstand`: `venter` or `strommer` runs, `ferdig` and `feil` have ended. What is
+  read is the app's to keep (`onApenEndret` and the `id` shown).
+- `onVelgSamtale(id)`: the capsule was tapped for a conversation that is not shown. Pass it as `traad`.
+- New conversation: pass `{ id: <new>, turer: [] }`, then `fokuser()`. Open an old one: pass it, then `apne()`.
+- Delete one: `stopp(id)` first, else its running answer reports it back and the capsule keeps showing it.
+- Read from storage: pass each thread through `ryddTraad`, so one cut off by a reload is not listed as running.
+- Do not edit a thread that runs while it is not shown: the bar's own copy is the newest.
+- Do not switch with React's `key`: a remount aborts every running answer.
+
+Without `id` the bar has one conversation, as before 0.17.
 
 ## Exports
 
@@ -121,7 +191,7 @@ fallback values in `var()`: a missing token must show in the app's design test. 
 | `--primary`, `--primary-strong`, `--primary-soft` | send button, command hint, focus ring; hover; focus wash |
 | `--ink`, `--ink-muted` | text; hints, labels, timestamps |
 | `--line` | hairlines and borders |
-| `--surface`, `--surface-sunk`, `--page` | composer and sheet; chips and hover; the bar's own background |
+| `--surface`, `--surface-sunk` | composer and sheet; chips and hover |
 | `--selected` | user message bubble, active row |
 | `--danger` | error line and bad-command hint |
 | `--font-sans`, `--font-mono` | text; keys and refs |
