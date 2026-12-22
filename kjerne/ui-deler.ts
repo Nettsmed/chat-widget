@@ -10,8 +10,9 @@ export type UiDelerValg = {
   /** A `data-*` part that only says what is going on: its text is a status line, and no `data` event is given. */
   dataStatus?: (navn: string, verdi: unknown) => string | undefined;
   /**
-   * The model stopped at its length limit. With this text such an answer ends in `feil`, so nobody takes a cut answer
-   * for a whole one. Without it, it ends in `ferdig`.
+   * The model stopped at its length limit. With this text no cut answer passes for a whole one: that one ends in `feil`
+   * with it, and one that ended for any other reason than being done (a filter, a lost model, tools still to run) in
+   * `feil` with `brutt`. Without it they all end in `ferdig`.
    */
   avkortet?: string;
   /** Text for the `feil` of a source that ends or throws without a finish. Default: a generic Norwegian text. */
@@ -33,6 +34,15 @@ const str = (v: unknown): string | undefined => (typeof v === "string" ? v : und
 
 function slutt(t: Tilstand): BarHendelse {
   return t.id === undefined ? { type: "ferdig" } : { type: "ferdig", id: t.id };
+}
+
+/** Reasons that mean the answer is whole. A route that gives none (an older `ai`) is taken at its word. */
+const erHel = (grunn: unknown) => grunn === undefined || grunn === "stop";
+
+function avslutning(del: Record<string, unknown>, t: Tilstand, { avkortet, brutt }: UiDelerValg): BarHendelse {
+  if (avkortet === undefined || erHel(del.finishReason)) return slutt(t);
+  if (del.finishReason === "length") return { type: "feil", melding: avkortet, kanProvesIgjen: false };
+  return { type: "feil", melding: brutt ?? FEIL_UTEN_SLUTT, kanProvesIgjen: true };
 }
 
 /** What a new text block needs before it to be a paragraph of its own: text before a tool, and text after it. */
@@ -70,10 +80,8 @@ function steg(del: Record<string, unknown>, t: Tilstand, valg: UiDelerValg): Sva
     return { hendelser: [{ type: "data", navn, verdi: del.data }] };
   } else if (type === "error") {
     return { hendelser: [{ type: "feil", melding: str(del.errorText) ?? "Ukjent feil" }], slutt: true };
-  } else if (type === "finish") {
-    if (valg.avkortet === undefined || del.finishReason !== "length") return { hendelser: [slutt(t)], slutt: true };
-    return { hendelser: [{ type: "feil", melding: valg.avkortet, kanProvesIgjen: false }], slutt: true };
-  } else if (type === "abort") return { hendelser: [], slutt: true };
+  } else if (type === "finish") return { hendelser: [avslutning(del, t, valg)], slutt: true };
+  else if (type === "abort") return { hendelser: [], slutt: true };
   return { hendelser: [] };
 }
 

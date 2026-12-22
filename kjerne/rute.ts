@@ -1,5 +1,6 @@
 // A ready `send` for a chat route that answers with the AI SDK's UI message stream over SSE, which is what the
 // package's own `createChatHandler` does. A format gives it the address and the texts and gets a stream it can draw.
+import { nyId } from "./id";
 import type { Kilde } from "./ndjson";
 import { somIterabel } from "./ndjson";
 import type { BarHendelse, BarMelding, BarUtsending, Send } from "./types";
@@ -41,10 +42,10 @@ export type RuteTekster = {
   forMange: string;
   /** No answer: the route is down, refuses, or answers with something else than a stream. */
   feil: string;
-  /** The answer began and the stream ended before it was done. */
+  /** The answer ended before it was done: a lost connection, a filter, or a model that still had tools to run. */
   brutt: string;
-  /** The model stopped at its length limit. Without it a cut answer looks whole. */
-  avkortet?: string;
+  /** The model stopped at its length limit. */
+  avkortet: string;
 };
 
 /** What the server takes. The defaults are those of `createChatHandler`. */
@@ -64,21 +65,26 @@ export type RuteValg<K> = Pick<UiDelerValg, "verktoyStatus" | "dataStatus"> & {
   fetch?: typeof globalThis.fetch;
 };
 
+/** The first `maks` characters, never half an emoji. */
+const kutt = (tekst: string, maks: number) => tekst.slice(0, maks).replace(/[\uD800-\uDBFF]$/, "");
+
 /**
  * The newest part of the conversation the server will take, the question last. Without this a long conversation, or one
- * long answer in it, would make the server refuse every later question. It starts with a question, as models want.
+ * long answer in it, would make the server refuse every later question. It starts with a question, as models want, and
+ * a turn without text (tools only, stopped at once) is left out: a provider refuses an empty message.
  */
 export function innenfor(historikk: readonly BarMelding[], sporsmal: string, g: RuteGrenser): BarMelding[] {
   let plass = g.tegnTotalt - sporsmal.length;
   const med: BarMelding[] = [];
-  for (const m of [...historikk].reverse()) {
-    const tekst = m.tekst.slice(0, g.tegnPerMelding);
+  for (const m of historikk.filter((x) => x.tekst.trim()).reverse()) {
+    const tekst = kutt(m.tekst, g.tegnPerMelding);
     if (med.length >= g.meldinger - 1 || tekst.length > plass) break;
     plass -= tekst.length;
     med.unshift({ ...m, tekst });
   }
   while (med[0]?.rolle === "assistent") med.shift();
-  return [...med, { rolle: "bruker", tekst: sporsmal }];
+  // An id of its own: the server's log is keyed by it.
+  return [...med, { rolle: "bruker", tekst: sporsmal, id: nyId("m") }];
 }
 
 const somUiMelding = (m: BarMelding, i: number) => ({
@@ -113,16 +119,23 @@ export function sendFraRute<K>(valg: RuteValg<K>): Send<K> {
     if (!svar.ok || !svar.body || !erStrom(svar)) {
       // Whatever the server wrote is not for the visitor. Let go of the connection.
       await svar.body?.cancel().catch(() => undefined);
-      yield feil(svar.status === 429 ? valg.tekster.forMange : valg.tekster.feil);
+      if (signal.aborted) return;
+      // The same question again gets the same refusal: too long, or a shape the server does not take.
+      yield feil(svar.status === 429 ? valg.tekster.forMange : valg.tekster.feil, svar.status !== 400 && svar.status !== 413);
       return;
     }
     const { avkortet, brutt } = valg.tekster;
+    let tomt = true;
     for await (const h of fraUiMeldingsDeler(lesSse(svar.body), {
       signal, brutt,
       // A tool's name is the developer's word: it shows only when the format has given it a text.
       verktoyStatus: valg.verktoyStatus ?? (() => undefined),
       ...(valg.dataStatus ? { dataStatus: valg.dataStatus } : {}),
-      ...(avkortet === undefined ? {} : { avkortet }),
-    })) yield h;
+      avkortet,
+    })) {
+      if (h.type === "data" || (h.type === "tekst" && h.delta.trim())) tomt = false;
+      // Done, and nothing to show for it: the visitor would see an empty space.
+      yield h.type === "ferdig" && tomt ? feil(valg.tekster.feil) : h;
+    }
   };
 }

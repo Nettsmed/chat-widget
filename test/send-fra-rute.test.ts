@@ -9,6 +9,7 @@ vi.mock("../server/model", () => ({ resolveChatModel: () => m.model }));
 vi.mock("../server/turso", () => ({ logMessage: vi.fn() }));
 import { createChatHandler } from "../server/chatHandler";
 import { nullstillTellere } from "../server/teller";
+import { innenfor, STANDARD_GRENSER } from "../kjerne/rute";
 import { lagSamtaleLager, lesSse, sendFraRute, type BarHendelse, type BarMelding, type RuteValg } from "../kjerne";
 
 const bruk = { inputTokens: { total: 10 }, outputTokens: { total: 5 } };
@@ -85,6 +86,57 @@ describe("sendFraRute and createChatHandler", () => {
     const ut = await samle(kobling(lagRute({ maxOutputTokens: 5 })));
     expect(lest(ut)).toBe("Prisen er fra");
     expect(ut.at(-1)).toEqual({ type: "feil", melding: "AVKORTET", kanProvesIgjen: false });
+  });
+
+  it.each([["a filter", "content-filter"], ["an unknown reason", "other"], ["an error", "error"]])(
+    "an answer that ended for %s is not taken for a whole one either, and can be asked again", async (_n, grunn) => {
+      modell([...tekst("a", "Prisen er fra"), slutt(grunn)]);
+      const ut = await samle(kobling(lagRute()));
+      expect(lest(ut)).toBe("Prisen er fra");
+      expect(ut.at(-1)).toEqual({ type: "feil", melding: "BRUTT", kanProvesIgjen: true });
+    });
+
+  it("nor is one from a model whose stream ended without a finish", async () => {
+    modell(tekst("a", "Prisen er fra"));
+    expect((await samle(kobling(lagRute()))).at(-1)).toEqual({ type: "feil", melding: "BRUTT", kanProvesIgjen: true });
+  });
+
+  it("a model that only calls tools to the step limit says so, and leaves nothing empty for the next question", async () => {
+    const kall = [{ type: "tool-call", toolCallId: "k", toolName: "sok", input: "{}" }, slutt("tool-calls")];
+    const getTools = () => ({ sok: tool({ inputSchema: z.object({}), execute: async () => "x" }) });
+    modell(kall);
+    expect(await samle(kobling(lagRute({ getTools, stepCount: 2 })))).toEqual([{ type: "feil", melding: "BRUTT", kanProvesIgjen: true }]);
+    m.sett = [];
+    modell([...tekst("a", "x"), slutt("stop")]);
+    await samle(kobling(lagRute()), "To", [{ rolle: "bruker", tekst: "En" }, { rolle: "assistent", tekst: " " }]);
+    const roller = (m.sett[0] as { role: string; content: unknown }[]).filter((x) => x.role !== "system");
+    expect(roller.some((x) => x.role === "assistant" || (x.content as unknown[]).length === 0)).toBe(false);
+  });
+
+  it("an answer that is done without a word is an error, not an empty space", async () => {
+    modell([slutt("stop")]);
+    expect(await samle(kobling(lagRute()))).toEqual([{ type: "feil", melding: "FEIL", kanProvesIgjen: true }]);
+  });
+
+  it("every question has an id of its own, as the log is keyed by it", async () => {
+    modell([...tekst("a", "x"), slutt("stop")]);
+    const ider: string[] = [];
+    const rute = async (r: Request) => {
+      ider.push(((await r.json()) as { messages: { id: string }[] }).messages.at(-1)!.id);
+      return new Response(null, { status: 500 });
+    };
+    for (let i = 0; i < 3; i += 1) await samle(kobling(rute), "Hei");
+    expect(new Set(ider).size).toBe(3);
+  });
+
+  it("a question the server refuses as too long cannot be tried again as it is", async () => {
+    modell([...tekst("a", "x"), slutt("stop")]);
+    expect(await samle(kobling(lagRute()), "x".repeat(4500))).toEqual([{ type: "feil", melding: "FEIL", kanProvesIgjen: false }]);
+  });
+
+  it("a long answer is never cut in the middle of an emoji", () => {
+    const [, svar] = innenfor([{ rolle: "bruker", tekst: "a" }, { rolle: "assistent", tekst: `${"x".repeat(3999)}😀` }], "b", STANDARD_GRENSER);
+    expect(svar!.tekst).toBe("x".repeat(3999));
   });
 
   it("a cap and a limit that is met say so", async () => {

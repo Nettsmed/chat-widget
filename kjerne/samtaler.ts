@@ -1,5 +1,6 @@
 // Conversations that run in the background (docs/bar-contract.md § Background conversations): a store above the bar, so
 // hiding or unmounting the bar never stops a job. Pure, no React.
+import { nyId } from "./id";
 import { kortTittel } from "./jobber";
 import { avgjorTur, likeData, type Foer, type Inn } from "./holdmerke";
 import { lagAvbrudd, lesStrom, type Utsendingsid } from "./kjor";
@@ -74,13 +75,6 @@ const statusAv = (t: BarTraad): SamtaleStatus => {
 
 /** Busy: the one answer per conversation has not ended. The bar and the store both ask this, and nothing else. */
 export const erOpptatt = (s: Samtale | undefined) => s?.status === "kjorer";
-
-let teller = 0;
-function nyId(prefiks: string): string {
-  const tilfeldig = typeof crypto !== "undefined" && crypto.randomUUID
-    ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
-  return `${prefiks}-${Date.now().toString(36)}-${(teller++).toString(36)}-${tilfeldig}`;
-}
 
 const erEndt = (t: BarTur) => t.tilstand === "ferdig" || t.tilstand === "feil" || t.tilstand === "stoppet";
 
