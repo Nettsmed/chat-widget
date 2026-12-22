@@ -254,7 +254,13 @@ and `settSynlig` itself; the app does the rest:
   screen, is news like any other (toast, not read). `lest` absent: ours, else `true` (an unknown read state is not news,
   so old history is not unread; the mark below is a separate thing). A conversation that is not in the list any
   more is not dropped; `fjern(id)` does that (and a shown one is no longer shown). A conversation with no turns is not
-  running. The chips the question was sent with, its `jobbId` and `start` are kept when the copy lacks them, so «Prøv igjen»
+  running. **Not read is per turn:** a conversation is unread if any finished turn is unread. `lest: true` on an entry reads
+  that entry's turns, `lest: false` leaves its ended turns unread unless we already hold them read (an older poll that
+  repeats what the user has read changes nothing), so the entries of a conversation can come in any order and twice.
+  **Two jobs for one turn** (a retry): the newest by `start` decides, never the order (jobs are told apart by `jobbId`, or
+  by `start` when neither has one). Reading needs a visible tab: a hidden tab reads nothing and tells the server
+  nothing; the shown conversation is read, and `onLest` called once, when the tab is visible again. The hold mark stays.
+  The chips the question was sent with, its `jobbId` and `start` are kept when the copy lacks them, so «Prøv igjen»
   sends what was sent first. The recipe, as written:
 
   ```ts

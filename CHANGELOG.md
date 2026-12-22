@@ -32,6 +32,8 @@ the same calls and the same bar as in 0.21.0. See docs/bar-contract.md § Backgr
   ends on screen. «On screen» needs a visible browser tab (what is suggested while the user is away waits for «Kjør»).
   Every local end off screen (also Stopp and an aborted `send`) gives the hold mark. `BarSamtale.sporr` returns whether the
   question was taken, so a question that was not taken is never cleared from the field.
+- Read follows the same rule as the hold mark (a visible tab); «not read» is kept per turn, so the jobs of one
+  conversation can be handed in in any order; the newest job of a turn decides.
 - Demo: `?jobber=1|3|5` (and `&ferdig=1`) runs the bar on a store; `demo/bakgrunn-probe.mjs`.
 
 ### Changed

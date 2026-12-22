@@ -123,8 +123,25 @@ function ikkeTomere(t: BarTur, l: BarTur): BarTur {
   };
 }
 
+/**
+ * Two jobs for one turn: both have an id and the ids differ, or neither has one and the starts differ. With an id on
+ * one side only (a question asked here, handed back without the id) it is one job: the clocks are not comparable.
+ */
+function annenJobb(t: BarTur, l: BarTur): boolean {
+  if (t.start === undefined || l.start === undefined) return false;
+  if (t.jobbId && l.jobbId) return t.jobbId !== l.jobbId;
+  return !t.jobbId && !l.jobbId && t.start !== l.start;
+}
+
 /** One incoming turn against ours: `avgjorTur` decides state and mark; a mark on either copy is kept. */
 function flettTur(t: BarTur, l: BarTur | undefined, paaSkjerm: boolean, lest: boolean | undefined): BarTur {
+  if (l && annenJobb(t, l)) {
+    // Two jobs for one turn (a retry): the newest decides, by start and never by the order they come in.
+    if ((t.start ?? 0) <= (l.start ?? 0)) return l;
+    const ny = avgjorTur("ingen", innAv(t), paaSkjerm, lest, false);
+    const nesten = l.nestenKommando === true || t.nestenKommando === true;
+    return { ...arvet(t, l), ...(ny.merke ? { ferdigUtenSyn: true as const } : {}), ...(nesten ? { nestenKommando: true } : {}) };
+  }
   const a = avgjorTur(foerAv(l), innAv(t), paaSkjerm, lest, likeData(t.data, l?.data ?? []));
   let tur: BarTur = t;
   if (a.bruk === "lokal" && l) tur = l;
@@ -171,6 +188,22 @@ function sammenslatt(
 type Kjoring = { turId: string; ctrl: AbortController };
 type Effekt = () => void;
 
+/**
+ * The unread turns of a conversation after one handed-in entry. `lest: true` reads its turns, `lest: false` leaves its
+ * ended turns unread unless we already hold them read (an older poll that repeats what the user has read changes
+ * nothing). Each entry only touches its own turns, so the entries of one conversation can come in any order, twice.
+ */
+function ulestEtter(s: SamtaleInn, eks: Samtale | undefined, foer: ReadonlySet<string> | undefined): Set<string> {
+  const ut = new Set(foer);
+  for (const t of s.traad.turer) {
+    if (!erEndt(t)) continue;
+    const l = eks?.traad.turer.find((x) => x.id === t.id);
+    if (s.lest === true) ut.delete(t.id);
+    else if (s.lest === false && (!l || erAktiv(l) || ut.has(t.id))) ut.add(t.id);
+  }
+  return ut;
+}
+
 /** The tab is visible, or there is no tab to ask. Hidden counts as away. */
 const faneSynlig = () => typeof document === "undefined" || document.visibilityState !== "hidden";
 
@@ -186,6 +219,8 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
   let slippFane: (() => void) | null = null;
   let oversikt: SamtaleOversikt = { samtaler, valgt, apen };
   const kjorer = new Map<string, Kjoring>();
+  /** Per conversation, the ended turns that are not read. `Samtale.lest` is whether this is empty. */
+  const ulest = new Map<string, Set<string>>();
   const lyttere = new Set<() => void>();
   const varsler = new Set<(v: SamtaleVarsel) => void>();
 
@@ -204,6 +239,7 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
   const lestNaa = (id: string) => {
     const s = finn(id);
     if (!s || s.lest) return;
+    ulest.delete(id);
     sett({ ...s, lest: true });
     valg.onLest?.(id);
   };
@@ -231,6 +267,7 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
     const merket = { ...traad, turer: traad.turer.map(merk) };
     const sist = nyheter.at(-1);
     if (!sist) return { traad: merket, lest, effekter };
+    ulest.set(id, new Set([...(ulest.get(id) ?? []), ...nyheter.map((t) => t.id)]));
     const v: SamtaleVarsel = { samtaleId: id, tittel, status: sist.tilstand === "feil" ? "feil" : "ferdig" };
     effekter.push(() => { for (const f of [...varsler]) f(v); });
     return { traad: merket, lest: false, effekter };
@@ -270,6 +307,7 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
     const eks = finn(id);
     const traad = lag(eks?.traad ?? { id, turer: [] });
     const tittel = eks?.tittel ?? kortTittel(tur.sporsmal);
+    ulest.delete(id);
     sett({ id, tittel, status: "kjorer", lest: true, start: tur.start ?? Date.now(), traad });
     const run: Kjoring = { turId: tur.id, ctrl: new AbortController() };
     // A run whose answer has ended but whose stream is still closing is not busy: the new one takes its place.
@@ -293,16 +331,13 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
     const egen = eks !== undefined && eks.tittel !== derivert(eks.traad);
     const tittel = s.tittel ?? (egen ? eks.tittel : derivert(traad));
     // The badge and the mark are two things: an unknown `lest` is not news (the badge), but it is held (the mark).
-    // Read is read: the same ended turn that we hold read does not become unread by a copy.
-    const sist = traad.turer.at(-1);
-    const forrigeSist = eks?.traad.turer.at(-1);
-    const holdtLest = eks?.lest === true && forrigeSist !== undefined && forrigeSist.id === sist?.id
-      && !erAktiv(forrigeSist);
-    const lest = (s.lest ?? eks?.lest ?? true) || holdtLest;
+    ulest.set(s.id, ulestEtter(s, eks, ulest.get(s.id)));
     // `lest: true` said by the app: nothing to tell, and the turn may act.
-    const r = medNyhet(s.id, tittel, traad, s.lest === true ? [] : nyligSlutt(eks?.traad, traad), lest);
+    const r = medNyhet(s.id, tittel, traad, s.lest === true ? [] : nyligSlutt(eks?.traad, traad), true);
+    if (paaSkjerm(s.id)) ulest.delete(s.id);
+    const lest = (ulest.get(s.id)?.size ?? 0) === 0;
     const start = Math.max(s.start ?? 0, eks?.start ?? 0) || Date.now();
-    sett({ id: s.id, tittel, traad: r.traad, status: statusAv(r.traad), lest: paaSkjerm(s.id) ? true : r.lest, start });
+    sett({ id: s.id, tittel, traad: r.traad, status: statusAv(r.traad), lest, start });
     return r.effekter;
   }
 
@@ -342,21 +377,25 @@ export function lagSamtaleLager(valg: SamtaleValg = {}): SamtaleLager {
     stopp(id) {
       const run = kjorer.get(id);
       const aktiv = finn(id)?.traad.turer.findLast(erAktiv);
+      // A stream that has ended but never closed belongs to an older turn: it carries no Stopp for the active one.
+      const strom = run !== undefined && run.turId === aktiv?.id;
       if (run) {
         kjorer.delete(id);
-        run.ctrl.abort(lagAvbrudd("stopp"));
+        run.ctrl.abort(lagAvbrudd(strom ? "stopp" : "avmontert"));
       }
       if (!aktiv) return;
       endreTraad(id, (t) => medTur(t, aktiv.id, stoppet));
-      if (!run) valg.onStopp?.(ref(id, aktiv));
+      if (!strom) valg.onStopp?.(ref(id, aktiv));
     },
     fjern(id) {
       this.stopp(id);
       samtaler = samtaler.filter((s) => s.id !== id);
+      ulest.delete(id);
       if (valgt === id) valgt = nyId("samtale");
       emit();
     },
-    merkLest(id) { if (finn(id)?.lest === false) { lestNaa(id); emit(); } },
+    // Read needs the same thing as the hold mark: a visible tab. A hidden tab reads nothing.
+    merkLest(id) { if (finn(id)?.lest === false && faneSynlig()) { lestNaa(id); emit(); } },
     leggInn(inn) {
       const effekter: Effekt[] = [];
       for (const s of inn) {
