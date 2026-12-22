@@ -698,7 +698,9 @@
 /* Start chips: at the bottom of the empty thread, next to the field they fill. */
 .cw-bar-start {
   margin-top: auto;
-  flex: none;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -707,8 +709,15 @@
   color: var(--ink-muted);
 }
 
-/* Not room for all of it (bar/Ark.tsx measures): none of it, label included. It keeps its place to be measured. */
-.cw-bar-start[data-skjult] {
+/* Over a keyboard the suggestions keep their height, and when they do not fit whole (bar/Ark.tsx measures) none of
+   them shows, label included; hidden by visibility, they keep their place to be measured. Without a keyboard they
+   scroll, as before. */
+.cw-bar-sheet[data-tastatur] .cw-bar-start {
+  flex: none;
+  overflow-y: visible;
+}
+
+.cw-bar-sheet[data-tastatur] .cw-bar-start[data-skjult] {
   visibility: hidden;
 }
 
