@@ -497,3 +497,32 @@ describe("e. the status region says the answer of the conversation on screen, no
     lager.avslutt();
   });
 });
+
+describe("f. a held Tab, arrow or PageDown is not blocked on «Prøv igjen»", () => {
+  let rot: Root;
+  let vert: HTMLDivElement;
+  beforeEach(() => { vert = document.createElement("div"); document.body.append(vert); rot = createRoot(vert); });
+  afterEach(() => { act(() => rot.unmount()); vert.remove(); });
+
+  it("only a repeated Enter and Space are stopped", async () => {
+    const { send, kanaler } = lagSend();
+    const tolk = (t: string) => (t.trim() ? { slag: "ai" as const, tekst: t.trim() } : { slag: "tom" as const });
+    await act(async () => rot.render(<AiBar tolkKommando={tolk} send={send} kontekst={K} />));
+    const felt = vert.querySelector<HTMLTextAreaElement>("textarea")!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+    await act(async () => { setter?.call(felt, "Q"); felt.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(async () => {
+      felt.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    kanaler[0]!.kast(new TypeError("network"));
+    await tick();
+    const prov = [...vert.querySelectorAll("button")].find((b) => b.textContent === "Prøv igjen")!;
+    const trykk = (key: string, repeat: boolean) => {
+      const e = new KeyboardEvent("keydown", { key, repeat, bubbles: true, cancelable: true });
+      prov.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(["Tab", "ArrowDown", "PageDown"].map((k) => trykk(k, true))).toEqual([false, false, false]);
+    expect([trykk("Enter", true), trykk(" ", true), trykk("Enter", false)]).toEqual([true, true, false]);
+  });
+});
