@@ -854,6 +854,8 @@
 
 .cw-bar-svar a {
   color: var(--primary-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .cw-bar-svar code {

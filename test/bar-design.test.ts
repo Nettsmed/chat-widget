@@ -64,6 +64,11 @@ describe("the icon button and the CI workflow", () => {
     expect(regel).toMatch(/position:\s*relative/);
   });
 
+  it("a link in an answer is underlined, whatever the site does with its own links", () => {
+    const bar = readFileSync(new URL("../bar/bar.css", import.meta.url), "utf8");
+    expect(bar).toMatch(/\.cw-bar-svar a \{[^}]*text-decoration: underline/);
+  });
+
   it("every CI job states its token permissions, the tag guard included", () => {
     const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
     const jobber = ci.split(/^jobs:\n/m)[1]?.split(/^  (?=[\w-]+:\s*$)/m).filter(Boolean) ?? [];

@@ -4,6 +4,14 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.30.1] - 2026-12-23
+
+### Fixed
+- A link in an answer is underlined on every site. Where the site takes the underline off its own links, only a colour close
+  to the text's told that it was a link. In all formats [TSK-22683].
+- `Lesehjelp`, `GjestePanel`: the Back button does not bring back a conversation that was forgotten on the page after, such as
+  at a log out. It was shown again, and kept again.
+
 ## [0.30.0] - 2026-12-23
 
 The reading format on a page that learns who reads it after it is shown [TSK-22683]. See docs/lese.md § A reader who logs in.
