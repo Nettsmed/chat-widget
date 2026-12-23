@@ -38,6 +38,30 @@ export const MAKS_KATEGORIER = 20;
 const ENHETER: readonly GrafEnhet[] = ["kr", "ore", "minutter", "timer", "prosent", "antall"];
 const TEKST = { type: "string", minLength: 1, maxLength: 120 } as const;
 
+const SKJEMA: { type: "object"; additionalProperties: false; required: string[]; properties: Record<string, object> } = {
+  type: "object",
+  additionalProperties: false,
+  required: ["verktoy", "x", "serier", "tittel", "enhet"],
+  properties: {
+    verktoy: { ...TEKST, description: "Name of the tool that returned the numbers. Its latest answer is used." },
+    rader: { ...TEKST, description: "Path to the list of rows in that answer, e.g. «data.punkter». Leave out when there is only one list." },
+    x: { ...TEKST, description: "Column for the axis: a date (YYYY-MM or YYYY-MM-DD) or a name. A dot reaches into an object." },
+    serier: {
+      type: "array", minItems: 1, maxItems: MAKS_SERIER,
+      items: {
+        type: "object", additionalProperties: false, required: ["felt", "navn"],
+        properties: { felt: { ...TEKST, description: "Column with the number." }, navn: { ...TEKST, description: "What the user calls it." } },
+      },
+    },
+    tittel: { ...TEKST, description: "Short title in the user's language." },
+    akseNavn: { ...TEKST, description: "What the axis shows, in the user's language, e.g. «Måned»." },
+    enhet: { type: "string", enum: ENHETER, description: "Unit of the numbers as the tool returned them. «ore» is 1/100 kr." },
+    graftype: { type: "string", enum: ["linje", "soyle"], description: "Over time: line (default) or bars. Names are always bars." },
+    antall: { type: "integer", minimum: 1, maximum: MAKS_PUNKTER, description: "Only the latest N dates, or the N largest names." },
+    rekkefolge: { type: "string", enum: ["verdi", "gitt"], description: "Names: largest first (default), or the order of the rows." },
+  },
+};
+
 /** The tool as the model sees it. `skjema` is JSON Schema: `jsonSchema()` in the AI SDK, `input_schema` at Anthropic. */
 export const GRAF_VERKTOY = {
   navn: "vis_tall_som_graf",
@@ -47,29 +71,7 @@ export const GRAF_VERKTOY = {
     "or for a development over time or a comparison that is easier to see than to read. All series share one axis and must have the same unit; " +
     "make two charts for two units. If a call is refused, the error says which rows and columns exist: correct it and call again. " +
     "When the chart is shown, do not repeat its points in a table or a list; say the main thing in a sentence or two.",
-  skjema: {
-    type: "object",
-    additionalProperties: false,
-    required: ["verktoy", "x", "serier", "tittel", "enhet"],
-    properties: {
-      verktoy: { ...TEKST, description: "Name of the tool that returned the numbers. Its latest answer is used." },
-      rader: { ...TEKST, description: "Path to the list of rows in that answer, e.g. «data.punkter». Leave out when there is only one list." },
-      x: { ...TEKST, description: "Column for the axis: a date (YYYY-MM or YYYY-MM-DD) or a name. A dot reaches into an object." },
-      serier: {
-        type: "array", minItems: 1, maxItems: MAKS_SERIER,
-        items: {
-          type: "object", additionalProperties: false, required: ["felt", "navn"],
-          properties: { felt: { ...TEKST, description: "Column with the number." }, navn: { ...TEKST, description: "What the user calls it." } },
-        },
-      },
-      tittel: { ...TEKST, description: "Short title in the user's language." },
-      akseNavn: { ...TEKST, description: "What the axis shows, in the user's language, e.g. «Måned»." },
-      enhet: { type: "string", enum: ENHETER, description: "Unit of the numbers as the tool returned them. «ore» is 1/100 kr." },
-      graftype: { type: "string", enum: ["linje", "soyle"], description: "Over time: line (default) or bars. Names are always bars." },
-      antall: { type: "integer", minimum: 1, maximum: MAKS_PUNKTER, description: "Only the latest N dates, or the N largest names." },
-      rekkefolge: { type: "string", enum: ["verdi", "gitt"], description: "Names: largest first (default), or the order of the rows." },
-    },
-  },
+  skjema: SKJEMA,
 } as const;
 
 type Rad = Record<string, unknown>;

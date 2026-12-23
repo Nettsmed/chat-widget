@@ -1,6 +1,7 @@
 // The chart tool (docs/graf.md): every number comes from a tool's own answer, and a refused call says what to choose.
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { jsonSchema, tool } from "ai";
 import { BAR_TOKENS } from "../bar";
 import { cssBrudd, definerteTokens } from "../bar/kontrakt-test/css";
 import { erGrafData, GRAF_VERKTOY, lagGrafKilder, MAKS_KATEGORIER } from "../kjerne/graf";
@@ -139,5 +140,15 @@ describe("klosser/graf.css", () => {
   it("keeps the bar's token contract", () => {
     expect(cssBrudd(css, BAR_TOKENS)).toEqual([]);
     expect([...definerteTokens(css)]).toEqual([]);
+  });
+});
+
+describe("the tool's schema", () => {
+  it("goes straight into the AI SDK's tool, as docs/graf.md shows (typecheck)", async () => {
+    const vis = tool({ inputSchema: jsonSchema(GRAF_VERKTOY.skjema), execute: async (input: unknown) => lagGrafKilder().lag(input).ok });
+    expect(await (vis.inputSchema as { jsonSchema: unknown }).jsonSchema).toEqual(GRAF_VERKTOY.skjema);
+    // The type Anthropic's SDK has for `input_schema`.
+    const anthropic: { type: "object"; properties?: unknown; required?: string[] | null; [k: string]: unknown } = GRAF_VERKTOY.skjema;
+    expect(Object.keys(anthropic.properties as object)).toEqual(expect.arrayContaining(anthropic.required!));
   });
 });
