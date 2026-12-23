@@ -79,6 +79,8 @@ for (const [navn, width, height, touch, sok] of [
       return getComputedStyle(t).visibility === "hidden" && getComputedStyle(s).opacity === "1"
         && s.getBoundingClientRect().right <= li.getBoundingClientRect().right;
     }));
+    krev(`${navn}: raden er like bred som lista`, await page.locator(".cw-hist li").last().evaluate((li) =>
+      li.getBoundingClientRect().right - li.querySelector(".cw-hist-rad").getBoundingClientRect().right < 1));
   }
   const slett = page.getByRole("button", { name: "Slett «Hva haster i dag?»" }).first();
   if (!touch) await rad.first().hover();

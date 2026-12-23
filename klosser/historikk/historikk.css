@@ -106,7 +106,8 @@
 
 /* With a mouse the button to delete takes the time's place on the row the mouse or the focus is on. */
 @media (hover: hover) {
-  .cw-hist-slett {
+  /* Two classes: it must win over the bar's own `.cw-bar-icon`, which comes later in the same sheet. */
+  .cw-hist .cw-hist-slett {
     position: absolute;
     right: 2px;
     width: 32px;
