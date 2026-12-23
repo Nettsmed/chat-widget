@@ -14,6 +14,10 @@ export type TraadTekster = {
   lukk: string;
   /** Under a running answer that can be hidden and goes on. */
   skjulJobb?: string;
+  /** Over a thread that takes part of a page: more of it, less of it, and the whole of it on a page of its own. */
+  storre?: string;
+  mindre?: string;
+  egenSide?: string;
 };
 
 export type FeltTekster = {

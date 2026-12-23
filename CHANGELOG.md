@@ -4,6 +4,26 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-23
+
+The reading format, and a bar that leaves more of the page in view [TSK-22683] (AR-1464). See docs/lese.md and
+docs/bar-contract.md § The thread's height.
+
+### Added
+- `@nettsmed/chat-widget/lese` with `Lesehjelp`, and `@nettsmed/chat-widget/lese.css`: a field at the foot of a document, the
+  answer about marked text in a card by the text, and a panel to ask on in. `LESE_NORSK` and `LESE_ENGELSK` hold the
+  common texts. The marked text goes into the words of the question, so a route needs nothing new.
+- The bar: «Større» and «Mindre» over a long conversation, and `onEgenSide` for a button that opens it on a page of the app's
+  own. New texts, with Norwegian defaults: `storre`, `mindre`, `egenSide`.
+- `AiInline`: `friSlag`, `tegnForklaring` and the text `forbehold`, and `hoved` on an `ekstra` action that is the first button.
+- The demo page `/lese.html`, `demo/lese-probe.mjs` and `demo/hoyde-probe.mjs`.
+
+### Changed
+- **The bar's conversation is lower on a computer:** at most a third of the window (34 %), before it was half.
+- The inline card, the visitor's conversation in the tab and their styles are shared parts (`klosser/inline/`,
+  `klosser/gjest/`). `./bar` and `./panel` export the same names as before.
+- An explanation in the inline card that was stopped or cut keeps its text.
+
 ## [0.27.0] - 2026-12-23
 
 The guest panel: the second format on the shared core [TSK-22683] (AR-1443). See docs/panel.md. Nothing changes for an app

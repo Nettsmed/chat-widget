@@ -1,6 +1,7 @@
 // The conversation in this tab: it survives a page change and goes with the tab. Pure, and never throws: a browser that
 // refuses storage gives a panel that forgets, and whatever else is found under the key is ignored.
-import { erAktiv, feilet, type BarDataDel, type BarTraad, type BarTur } from "../kjerne/traad";
+import type { KontekstElement } from "../../kjerne/types";
+import { erAktiv, feilet, type BarDataDel, type BarTraad, type BarTur } from "../../kjerne/traad";
 
 const VERSJON = 1;
 /** Enough to read back over; more would only fill the tab's storage. */
@@ -12,14 +13,17 @@ const TILSTANDER: readonly unknown[] = ["venter", "strommer", "ferdig", "feil", 
 const erTekst = (x: unknown): x is string => typeof x === "string";
 const erObjekt = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null;
 const erData = (x: unknown): x is BarDataDel => erObjekt(x) && erTekst(x.navn);
+const erKontekst = (x: unknown): x is KontekstElement => erObjekt(x) && erTekst(x.id) && erTekst(x.label);
 const liste = (x: unknown): readonly unknown[] => (Array.isArray(x) ? x : []);
 
 /** A turn made anew from what is known of it, or null. Nothing unknown is let through to what draws it. */
 function tur(x: unknown): BarTur | null {
   if (!erObjekt(x) || !erTekst(x.id) || !erTekst(x.sporsmal) || !erTekst(x.tekst) || !TILSTANDER.includes(x.tilstand)) return null;
+  const kontekst = liste(x.kontekst).filter(erKontekst).map(({ id, label }) => ({ id, label }));
   return {
     id: x.id, sporsmal: x.sporsmal, tekst: x.tekst, tilstand: x.tilstand as BarTur["tilstand"],
     statuser: liste(x.statuser).filter(erTekst), data: liste(x.data).filter(erData),
+    ...(kontekst.length ? { kontekst } : {}),
     ...(typeof x.start === "number" ? { start: x.start } : {}),
     ...(erTekst(x.feil) ? { feil: x.feil } : {}), ...(x.kanProvesIgjen === false ? { kanProvesIgjen: false } : {}),
   };

@@ -39,3 +39,24 @@ export const OppIkon = () => (
 export const SmaaLukkIkon = () => (
   <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" {...STREK}><path d="M8 2 2 8M2 2l6 6" /></svg>
 );
+
+/** An arrow round: start over. */
+export const ForfraIkon = () => (
+  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" {...STREK}>
+    <path d="M14.5 9a5.5 5.5 0 1 1-1.7-4M14.5 2.8V5.6h-2.8" />
+  </svg>
+);
+
+/** Two arrows away from each other, or towards: more or less of the conversation. */
+export const HoydeIkon = ({ stor }: { stor: boolean }) => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" {...STREK}>
+    <path d={stor ? "M4.5 2 8 5.5 11.5 2M4.5 14 8 10.5l3.5 3.5" : "M4.5 5.5 8 2l3.5 3.5M4.5 10.5 8 14l3.5-3.5"} />
+  </svg>
+);
+
+/** An arrow out of a frame: the conversation on its own page. */
+export const EgenSideIkon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" {...STREK}>
+    <path d="M9.5 2.5h4v4M13.5 2.5 8 8M7 3.5H3.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V9" />
+  </svg>
+);

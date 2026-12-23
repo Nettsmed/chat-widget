@@ -42,6 +42,10 @@ export type BarTekster = {
   kapselFeil: string;
   /** The status capsule when several answers run: «2 jobber». */
   kapselFlere: string;
+  /** Desktop: more of the conversation, less of it, and the whole of it on a page of its own (`onEgenSide`). */
+  storre: string;
+  mindre: string;
+  egenSide: string;
   /** A conversation store: the thread's button that hides the sheet or thread and leaves the answer running. */
   skjulJobb: string;
   /** The toast when an answer ended off screen; `{tittel}` is the conversation's title. */
@@ -96,6 +100,9 @@ export const STANDARD_TEKSTER: BarTekster = {
   kapselFerdig: "Ferdig",
   kapselFeil: "Feilet",
   kapselFlere: "jobber",
+  storre: "Større",
+  mindre: "Mindre",
+  egenSide: "Åpne på egen side",
   skjulJobb: "Skjul, la den jobbe",
   varselFerdig: "Ferdig: {tittel}",
   varselFeil: "Feilet: {tittel}",

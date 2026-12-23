@@ -21,7 +21,8 @@ export {
 } from "../kjerne/traad";
 
 // The inline card for marked text in an editor (docs/bar-contract.md § The inline card).
-export * from "./inline";
+export { AiInline, STANDARD_INLINE_TEKSTER, type AiInlineProps } from "./AiInline";
+export * from "../klosser/inline";
 
 // Conversations that run in the background (docs/bar-contract.md § Background conversations).
 export { avbruddArsak, type AvbruddArsak } from "../kjerne/kjor";

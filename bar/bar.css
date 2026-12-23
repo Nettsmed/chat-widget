@@ -5,7 +5,7 @@
  * test/bar-design.test.ts guards this file.
  */
 
-@import "./inline/inline.css";
+@import "../klosser/inline/inline.css";
 
 .cw-bar {
   color: var(--ink);
@@ -556,8 +556,9 @@
   border-bottom: 1px solid var(--line);
 }
 
+/* About a third of the window: the page behind stays in view. «Større» gives a long answer most of it. */
 .cw-bar-thread {
-  max-height: 50vh;
+  max-height: max(180px, 34vh);
   overflow-y: auto;
   overscroll-behavior: contain;
   display: flex;
@@ -566,8 +567,25 @@
   padding: 12px 16px;
 }
 
-/* Desktop width without a mouse (a tablet): Esc needs a keyboard, so the thread has a row of its own with ✕. */
+.cw-bar-thread[data-stor="true"] {
+  max-height: 72vh;
+}
+
+/*
+ * The row over the thread: larger or smaller, and a page of its own, when there is such a choice. ✕ only on desktop width
+ * without a mouse (a tablet), since Esc needs a keyboard.
+ */
 .cw-bar-thread-topp {
+  display: none;
+}
+
+.cw-bar[data-flate="desktop"] .cw-bar-thread-topp[data-valg] {
+  display: flex;
+  justify-content: flex-end;
+  padding: 2px 8px 0;
+}
+
+.cw-bar-thread-topp .cw-bar-thread-lukk {
   display: none;
 }
 
@@ -576,6 +594,18 @@
     display: flex;
     justify-content: flex-end;
     padding: 2px 8px 0;
+  }
+
+  .cw-bar-thread-topp .cw-bar-thread-lukk {
+    display: grid;
+  }
+}
+
+/* With a mouse the row is low: it is there for the few times it is needed. */
+@media (hover: hover) {
+  .cw-bar-thread-topp .cw-bar-icon {
+    width: 32px;
+    height: 28px;
   }
 }
 

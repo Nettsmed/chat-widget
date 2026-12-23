@@ -47,6 +47,9 @@ function lagDemoLager(): SamtaleLager {
   return lager;
 }
 
+/** `?egenside=1` gives the conversation the button to a page of its own. */
+const EGEN_SIDE = new URLSearchParams(location.search).has("egenside");
+
 const START: Oppgave = {
   id: "TSK-22683", navn: "Prototype felles AI-UI/UX: Utsikt først, så felles kode", status: "Next action",
   review: "–", pri: "Middels",
@@ -194,6 +197,7 @@ function Demo() {
           ref={bar}
           {...(lager ? { samtaler: lager } : { traad: samtaler.traad, onTraadEndret: samtaler.lagre })}
           onVelgSamtale={samtaler.velg}
+          {...(EGEN_SIDE ? { onEgenSide: () => { document.title = "Egen side"; } } : {})}
           onApenEndret={samtaler.apenEndret}
           startforslag={STARTFORSLAG}
           feltVerktoy={mobil ? <Dikter bar={bar} /> : null}

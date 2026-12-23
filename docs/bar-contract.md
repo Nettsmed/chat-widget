@@ -42,6 +42,17 @@ on `ai` 6 and an app on `ai` 7 can both import it. A route handler that only wri
 `@nettsmed/chat-widget/bar/stream`, which has no React in its import graph. The widget (`.`) and `./server` stay on `ai ^6`; this contract does
 not change what they claim.
 
+## The thread's height
+
+On a computer the thread takes at most about a third of the window (34 %, never under 180px), so the page it is about stays
+in view. When there is more of it than that, a row over the thread has «Større» (72 %) and «Mindre». The choice holds until the
+page is loaded again. The phone's sheet has its own height and no such row.
+
+`onEgenSide` adds «Åpne på egen side» to the row, for an app that has a page for its conversations. The bar only tells the
+app: the app navigates, and shows the same thread there. The texts are `storre`, `mindre` and `egenSide`.
+
+An app never sets the thread's height in its own CSS.
+
 ## Answer text drawn by the app
 
 The package draws an answer as markdown, where a link to any host can be clicked and an image becomes a link. An app
@@ -522,7 +533,11 @@ What the app supplies:
 - `ekstra`: the app's own buttons on a finished answer (`gjelder`: `"endring"` by default, `"forklaring"`, `"alle"`).
   `kjor` returns what `godta` does, or `{ igjen: { handling, instruks? } }` for a new round on the suggestion
   (`bestilling.forslag`). `felt` asks for a line of text first.
+  `hoved: true` makes it the first and filled button, before «Lukk».
 - `renTekst`: how a text reads without its formatting. For showing only.
+- `friSlag: "forklaring"`: an answer to the free field is an explanation, for a reader who has no text to change.
+- `tegnForklaring(tekst)`: draws an explanation (markdown, links). `tekster.forbehold` is a line under it, for example that
+  AI made it. An explanation that was stopped or cut keeps its text.
 
 Rules for the app:
 

@@ -103,6 +103,11 @@ export type AiBarProps<K> = {
   snarveier?: boolean;
   /** Mobile pill: `"fast"` floats over the page bottom (default); `"innebygd"` sits in normal flow, full width. */
   pille?: "fast" | "innebygd";
+  /**
+   * Desktop: a button over the thread that opens the conversation on a page of the app's own, for one that has grown
+   * long. The app shows the same thread there. Without it there is no button.
+   */
+  onEgenSide?: () => void;
   /** Called when the thread (desktop) or the sheet (mobile) opens or closes. Not on mount. */
   onApenEndret?: (apen: boolean) => void;
   /** Called whenever the field's text changes: typing, `settTekst`, and the clear after a run or send. */
@@ -376,11 +381,14 @@ export function AiBar<K>(props: AiBarProps<K>) {
       tekster={tekster} hint={felt.hint} traadMelding={traadMelding} />
   );
   const [varselOppe, settVarselOppe] = useState(false);
+  const [stor, settStor] = useState(false);
   const traad = turer.length > 0 ? (
     <Traad key={id} traad={samtale.traad} tekster={tekster} renderData={props.renderData}
       renderTekst={props.renderTekst} provIgjen={samtale.provIgjen}
       sendtMed={(liste) => <SendteBrikker liste={liste} tekster={tekster} />}
       skjul={lager ? flate.lukk : undefined} lukk={mobil ? undefined : flate.lukk}
+      hoyde={mobil ? undefined : { stor, veksle: () => settStor((s) => !s) }}
+      egenSide={mobil ? undefined : props.onEgenSide}
       varselOppe={mobil && varselOppe} />
   ) : null;
   // The pressed pill or «Åpne» goes away: on the desktop the focus follows into the field.

@@ -30,6 +30,8 @@ The dashboard AI bar is `AiBar` from `@nettsmed/chat-widget/bar` (`github:Nettsm
     `jobbId`; stop the job on `avbruddArsak(signal) === "stopp"` and leave it on `"avmontert"`. After a reload hand the
     jobs back with `lager.leggInn(jobber.map(jobbTilSamtale))`; the app keeps no copy of the state. A card in an answer
     that ended off screen (`info.ferdigUtenSyn`) waits for the user's press.
+14. **A page for the conversations?** Pass `onEgenSide` and the bar's thread gets a button to it. The page shows the same
+    thread; the bar never navigates. The thread's height is the package's: never set it in the app.
 
 Wire the contract test once (paths relative to the repo root):
 
