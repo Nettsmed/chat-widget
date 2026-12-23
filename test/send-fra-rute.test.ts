@@ -73,12 +73,11 @@ describe("sendFraRute and createChatHandler", () => {
     expect(ut.some((h) => h.type === "data")).toBe(false);
   });
 
-  it("the server's error event is shown with the server's own text for visitors", async () => {
+  it("an error on the server is told in the format's words: the server has one text, in one language", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     m.model = new MockLanguageModelV3({ doStream: async () => { throw new Error("secret sk-ant at host:443"); } });
     const ut = await samle(kobling(lagRute()));
-    expect(ut.at(-1)).toMatchObject({ type: "feil", melding: "Serveren sier: prøv igjen." });
-    expect(JSON.stringify(ut)).not.toContain("secret");
+    expect(ut).toEqual([{ type: "feil", melding: "FEIL" }]);
   });
 
   it("an answer cut at the length limit is not taken for a whole one", async () => {
@@ -144,8 +143,14 @@ describe("sendFraRute and createChatHandler", () => {
     const rute = lagRute({ rateLimit: { limit: 1, prefix: "en" } });
     await samle(kobling(rute));
     expect(await samle(kobling(rute))).toEqual([{ type: "feil", melding: "FOR MANGE", kanProvesIgjen: true }]);
-    const tak = lagRute({ visitorCap: { tenantKey: "t", ipTokens: 0 } });
-    expect(lest(await samle(kobling(tak)))).toBe("Serveren sier: prøv igjen.");
+    // The server answers a spent cap, and an answer cut before its first word, with its own text as if it were one.
+    for (const o of [{ visitorCap: { tenantKey: "t", ipTokens: 0 } }, { spendCap: { tenantKey: "t", dailyTokens: 0 } }]) {
+      expect(await samle(kobling(lagRute(o)))).toEqual([{ type: "feil", melding: "FEIL" }]);
+    }
+    modell([slutt("length")]);
+    for (const o of [{ maxOutputTokens: 5 }, { maxOutputTokens: 5, afterTurn: () => {} }]) {
+      expect(await samle(kobling(lagRute(o)))).toEqual([{ type: "feil", melding: "FEIL" }]);
+    }
   });
 });
 
@@ -164,6 +169,18 @@ describe("sendFraRute alone", () => {
     "a route that is %s gives the format's text and nothing of the server's", async (_n, rute) => {
       expect(await samle(kobling(rute as () => Promise<Response>))).toEqual([{ type: "feil", melding: "FEIL", kanProvesIgjen: true }]);
     });
+
+  it("an error halfway keeps the text and says the answer stopped", async () => {
+    const ut = await samle(kobling(sse('data: {"type":"text-delta","id":"a","delta":"Halvt"}\n\n', 'data: {"type":"error","errorText":"SECRET"}\n\n')));
+    expect(lest(ut)).toBe("Halvt");
+    expect(ut.at(-1)).toEqual({ type: "feil", melding: "BRUTT" });
+  });
+
+  it("never sends the page's query along as the referrer", async () => {
+    const hent = vi.fn(async (_url: string, _init: RequestInit) => new Response(null, { status: 500 }));
+    await samle(sendFraRute<null>({ url: "/x", tekster: TEKSTER, fetch: hent as unknown as typeof fetch }));
+    expect(hent.mock.calls[0]![1].referrerPolicy).toBe("strict-origin");
+  });
 
   it("Stopp ends it quietly, before the answer and in the middle of it, and keeps the text", async () => {
     const foer = new AbortController();

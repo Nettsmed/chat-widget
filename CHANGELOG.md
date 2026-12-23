@@ -4,6 +4,32 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-23
+
+The guest panel: the second format on the shared core [TSK-22683] (AR-1443). See docs/panel.md. Nothing changes for an app
+on `./bar`.
+
+### Added
+- `@nettsmed/chat-widget/panel` with `GjestePanel`, and `@nettsmed/chat-widget/panel.css`: a corner button that opens a
+  conversation, a panel on a computer and the bar's sheet on a phone. The site gives a route, its tokens and every text;
+  `PANEL_NORSK` and `PANEL_ENGELSK` hold the common ones.
+- The conversation follows the visitor from page to page in the tab.
+- The demo page `/panel.html` (two looks, two languages, five endings) and `demo/panel-probe.mjs`, which also runs in
+  WebKit in CI.
+
+### Changed
+- The guard that brings a lost focus back into the bar is a shared part (`klosser/useFokusvakt.ts`).
+- `sendFraRute` tells every error in the format's words. A spent cap, an error halfway and an answer cut before its first
+  word showed the server's `errorMessage`, in the server's one language, and a spent cap looked like a finished answer. It
+  also no longer sends the page's query as the referrer.
+- What the status region said of one conversation is gone when another is shown, or when the thread was hidden.
+- `@libsql/client` 0.18 is accepted beside 0.17: npm refused to install the package in an app that had moved on.
+
+### Fixed
+- `MessageText`: a phone number (`tel:`) can be pressed and stays in the tab. The address was dropped, and the link opened
+  the page again. A link whose address is not allowed is now only its text.
+- `MessageText` has `imageLabel` for the word «Bilde», which stood in Norwegian on every site.
+
 ## [0.26.0] - 2026-12-23
 
 One core under every format [TSK-22683] (AR-1442). See docs/lag.md. Nothing changes for an app on `./bar`: the same

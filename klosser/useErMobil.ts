@@ -7,19 +7,24 @@ const ingenting = () => () => {};
 export const mobilSporring = (bredde: number) => `(max-width: ${bredde - 0.02}px)`;
 
 /**
- * True below `bredde` px, from the first render in the browser. False on the server and while hydrating, so the two
- * agree; React then renders again before the browser paints.
+ * Whether the media query matches, from the first render in the browser. False on the server and while hydrating, so
+ * the two agree; React then renders again before the browser paints.
  */
-export function useErMobil(bredde: number): boolean {
+export function useSporring(sporring: string): boolean {
   const abonner = useCallback((endret: () => void) => {
     if (typeof matchMedia !== "function") return () => {};
-    const mq = matchMedia(mobilSporring(bredde));
+    const mq = matchMedia(sporring);
     mq.addEventListener("change", endret);
     return () => mq.removeEventListener("change", endret);
-  }, [bredde]);
-  const les = () => typeof matchMedia === "function" && matchMedia(mobilSporring(bredde)).matches;
-  return useSyncExternalStore(abonner, les, () => false);
+  }, [sporring]);
+  return useSyncExternalStore(abonner, () => treffer(sporring), () => false);
 }
+
+/** The same now, outside a render. */
+export const treffer = (sporring: string) => typeof matchMedia === "function" && matchMedia(sporring).matches;
+
+/** True below `bredde` px. */
+export const useErMobil = (bredde: number): boolean => useSporring(mobilSporring(bredde));
 
 /** False on the server and while hydrating, true from then on (and from the first render without a server). */
 export const useErHydrert = (): boolean => useSyncExternalStore(ingenting, () => true, () => false);

@@ -1,6 +1,6 @@
 {
   "name": "@nettsmed/chat-widget",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "private": false,
   "license": "UNLICENSED",
   "repository": {
@@ -19,6 +19,7 @@
     "kjerne",
     "klosser",
     "bar",
+    "panel",
     "AGENTS-block.md"
   ],
   "scripts": {
@@ -61,13 +62,18 @@
       "default": "./bar/kontrakt-test/index.ts"
     },
     "./bar.css": "./bar/bar.css",
+    "./panel": {
+      "types": "./panel/index.ts",
+      "default": "./panel/index.ts"
+    },
+    "./panel.css": "./panel/panel.css",
     "./package.json": "./package.json"
   },
   "peerDependencies": {
     "@ai-sdk/anthropic": "^3",
     "@ai-sdk/openai": "^3",
     "@ai-sdk/react": "^3",
-    "@libsql/client": "^0.17",
+    "@libsql/client": "^0.17 || ^0.18",
     "@upstash/ratelimit": "^2",
     "@upstash/redis": "^1",
     "ai": "^6",

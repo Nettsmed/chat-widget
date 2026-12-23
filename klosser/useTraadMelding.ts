@@ -34,11 +34,14 @@ export function useTraadMelding(traad: BarTraad, tekster: Tekster, aktiv = true)
   const tekstNaa = useRef(sagt);
   tekstNaa.current = sagt;
   useEffect(() => {
+    // What was said of another conversation, or before the thread was hidden, is no longer true.
+    const tom = () => settMelding((m) => (m.tekst ? { tekst: "", nr: m.nr + 1 } : m));
     // The thread is hidden (the answer works in the background): nothing is said, and showing it again is silent too.
-    if (!aktiv) { sist.current = null; return; }
+    if (!aktiv) { sist.current = null; tom(); return; }
     const forrige = sist.current;
     sist.current = nokkel;
-    if (forrige === null || forrige.split("\u0001")[0] !== nokkel.split("\u0001")[0]) return;
+    if (forrige === null) return;
+    if (forrige.split("\u0001")[0] !== nokkel.split("\u0001")[0]) { tom(); return; }
     if (forrige === nokkel) return;
     settMelding((m) => ({ tekst: tekstNaa.current, nr: m.nr + 1 }));
   }, [nokkel, aktiv]);

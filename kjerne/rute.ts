@@ -40,7 +40,7 @@ export async function* lesSse(kropp: Kilde<Uint8Array>): AsyncGenerator<unknown>
 export type RuteTekster = {
   /** The visitor asks too often (429). */
   forMange: string;
-  /** No answer: the route is down, refuses, or answers with something else than a stream. */
+  /** No answer: the route is down, refuses, has met a cap, or answers with something else than a stream. */
   feil: string;
   /** The answer ended before it was done: a lost connection, a filter, or a model that still had tools to run. */
   brutt: string;
@@ -93,6 +93,28 @@ const somUiMelding = (m: BarMelding, i: number) => ({
   parts: [{ type: "text", text: m.tekst }],
 });
 
+/**
+ * `createChatHandler` answers with its one `errorMessage` as if it were an answer when a cap is spent, a check fails or
+ * the model wrote nothing, so that a client that only draws text shows something. It marks them: the message id ends in
+ * «-error», and the text block is called «empty-answer».
+ */
+const erServerfeil = (d: Record<string, unknown>) =>
+  (d.type === "start" && /-error$/.test(String(d.messageId))) || (d.type === "text-start" && d.id === "empty-answer");
+
+/** The parts up to the first error, which gets the format's own text: the server's is in one language, for its log. */
+async function* medEgneFeil(deler: AsyncIterable<unknown>, t: RuteTekster): AsyncGenerator<unknown> {
+  let harTekst = false;
+  for await (const del of deler) {
+    const d = (typeof del === "object" && del !== null ? del : {}) as Record<string, unknown>;
+    if (d.type === "error" || erServerfeil(d)) {
+      yield { type: "error", errorText: harTekst ? t.brutt : t.feil };
+      return;
+    }
+    harTekst ||= d.type === "text-delta" && String(d.delta ?? "").trim() !== "";
+    yield del;
+  }
+}
+
 const erStrom = (svar: Response) => (svar.headers.get("Content-Type") ?? "").includes("text/event-stream");
 
 /** `send` for a format: asks the route, reads its stream and stops with the signal. Never throws. */
@@ -111,6 +133,8 @@ export function sendFraRute<K>(valg: RuteValg<K>): Send<K> {
           ...valg.felter?.(melding, kontekst), messages: meldinger, ...(valg.oktId ? { sessionId: valg.oktId() } : {}),
         }),
         signal,
+        // The page's query can hold a booking code: a request to the site itself would send it as the referrer.
+        referrerPolicy: "strict-origin",
       });
     } catch {
       if (!signal.aborted) yield feil(valg.tekster.feil);
@@ -126,7 +150,7 @@ export function sendFraRute<K>(valg: RuteValg<K>): Send<K> {
     }
     const { avkortet, brutt } = valg.tekster;
     let tomt = true;
-    for await (const h of fraUiMeldingsDeler(lesSse(svar.body), {
+    for await (const h of fraUiMeldingsDeler(medEgneFeil(lesSse(svar.body), valg.tekster), {
       signal, brutt,
       // A tool's name is the developer's word: it shows only when the format has given it a text.
       verktoyStatus: valg.verktoyStatus ?? (() => undefined),

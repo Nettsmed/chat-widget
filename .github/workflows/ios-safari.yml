@@ -74,6 +74,9 @@ jobs:
       - run: node demo/ios/webkit.mjs
         env:
           UT: ios-webkit
+      - run: node demo/panel-probe.mjs
+        env:
+          NETTLESER: webkit
       - uses: actions/upload-artifact@v4
         if: always()
         with:

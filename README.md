@@ -229,6 +229,12 @@ export const POST = createChatHandler({
 What every format runs on, without a UI: the stream, one conversation, the store, and `sendFraRute`, a ready connection to a
 route made with `createChatHandler`. How the package is layered and where a change belongs: [docs/lag.md](docs/lag.md).
 
+## Guest panel (`./panel`)
+
+A corner button and a conversation for a public site, on the bar's streaming, sheet and accessibility. One component, the
+site's own tokens and texts in any language: [docs/panel.md](docs/panel.md). For a new public site, use this and not
+`ChatWidget`.
+
 ## Dashboard bar (`./bar`)
 
 The AI bar for dashboards (Utsikt, intern.nettsmed) is a separate surface with its own contract:

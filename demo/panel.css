@@ -1,0 +1,120 @@
+/* The demo site around the guest panel, in two invented looks. Not part of the package. A site gives the panel its
+   tokens on `:root`, or on `.cw-panel` alone when its own names mean something else, as «skarp» does here. */
+:root {
+  color-scheme: light;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+[data-tema="rund"] {
+  --primary: #1f5f5b;
+  --primary-strong: #174a47;
+  --primary-soft: #e3efed;
+  --ink: #17211f;
+  --ink-muted: #56645f;
+  --line: #d9e0dc;
+  --surface: #ffffff;
+  --surface-sunk: #f3f6f4;
+  --selected: #e1ece9;
+  --danger: #a3341b;
+  --font-sans: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --radius-control: 12px;
+  --radius-block: 20px;
+  --radius-pill: 999px;
+  --shadow-raised: 0 2px 6px rgb(15 35 32 / 10%), 0 16px 40px rgb(15 35 32 / 16%);
+  --side: #eef3f0;
+  --side-font: Georgia, "Iowan Old Style", serif;
+}
+
+[data-tema="skarp"] {
+  --side: #f4f1ea;
+  --side-font: "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  color: #161412;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+}
+
+[data-tema="skarp"] .cw-panel {
+  --primary: #161412;
+  --primary-strong: #4a423a;
+  --primary-soft: #e8e2d6;
+  --ink: #161412;
+  --ink-muted: #625a50;
+  --line: #cfc7b8;
+  --surface: #fffdf8;
+  --surface-sunk: #f1ecdf;
+  --selected: #e8e0cf;
+  --danger: #9c2a12;
+  --font-sans: "Helvetica Neue", Arial, sans-serif;
+  --radius-control: 0;
+  --radius-block: 0;
+  --radius-pill: 0;
+  --shadow-raised: 0 12px 32px rgb(22 20 18 / 18%);
+}
+
+body {
+  margin: 0;
+}
+
+.side {
+  min-height: 100vh;
+  background: var(--side);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+[data-tema="rund"] .side {
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.side-smal {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 20px 120px;
+}
+
+.side h1 {
+  margin: 48px 0 16px;
+  font-family: var(--side-font);
+  font-size: clamp(34px, 7vw, 56px);
+  font-weight: 500;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.side h2 {
+  margin: 48px 0 8px;
+  font-family: var(--side-font);
+  font-size: 26px;
+  font-weight: 500;
+}
+
+.side p {
+  max-width: 62ch;
+}
+
+.velgere {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 15px;
+}
+
+.velgere label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.velgere select {
+  min-height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 0;
+}
