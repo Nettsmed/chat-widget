@@ -4,7 +4,11 @@
  * One context item the app has chosen (a row, a task): `id` is the app's own key, `label` what the chip says. The bar
  * draws one chip per item and never adds or drops one by itself.
  */
-export type KontekstElement = { id: string; label: string };
+/**
+ * One context chip. `label` is its whole name. `kort` (a reference like «TSK-108») is what the chip shows instead when
+ * the app gives one: the name is then the chip's title and what a screen reader hears.
+ */
+export type KontekstElement = { id: string; label: string; kort?: string };
 
 /** One message in the thread, as the bar passes it back to `send`. */
 export type BarMelding = { rolle: "bruker" | "assistent"; tekst: string; id?: string };

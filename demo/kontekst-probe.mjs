@@ -267,6 +267,21 @@ for (const [width, height, touch] of process.env.KUN ? [] : STORRELSER) {
     sjekk(`${tag} ${navn} chips`, r.brudd.length === 0, `synlige ${r.antall}, felt ${r.felt}px ${r.brudd.join(",")}`);
     await bilde(side, `${tag}-chips-${navn}`);
   }
+  // Short chips (`kort`): one stays beside the field, more have their own row, so the text keeps the width it had.
+  if (!(touch && width < 960)) {
+    const felter = [];
+    for (const n of [1, 3]) {
+      await apne(side, `?chips=${n}&kort=1`);
+      const r = await side.evaluate(mal);
+      felter.push(r.felt);
+      const eget = await side.evaluate(() => document.querySelector(".cw-bar-field-slot").getBoundingClientRect().top
+        >= document.querySelector(".cw-bar-ctx").getBoundingClientRect().bottom - 1);
+      sjekk(`${tag} ${n} short chips`, r.brudd.length === 0 && r.antall === n && eget === (n > 1),
+        `synlige ${r.antall}, felt ${r.felt}px, egen rad ${eget} ${r.brudd.join(",")}`);
+      await bilde(side, `${tag}-kort-${n}`);
+    }
+    sjekk(`${tag} the field is no narrower with three short chips than with one`, felter[1] >= felter[0], felter.join(" "));
+  }
   await apne(side, "?chips=8");
   const mer = side.locator(".cw-bar-ctx-more:visible");
   if (await mer.count()) {

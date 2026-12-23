@@ -118,7 +118,7 @@ renderTekst?: RenderTekst;
 draws it:
 
 ```ts
-type KontekstElement = { id: string; label: string };
+type KontekstElement = { id: string; label: string; kort?: string };
 // AiBar props, both optional
 kontekstListe?: readonly KontekstElement[];
 onFjernKontekst?: (id: string) => void;
@@ -128,6 +128,10 @@ onFjernKontekst?: (id: string) => void;
   drops an item by itself: ✕ and Backspace in an empty field only call `onFjernKontekst(id)` (the last item for
   Backspace; not for a held key, a composition or a modifier). A chip stays until the app takes it out. Without
   `onFjernKontekst` the chips have no ✕ and Backspace does nothing.
+- **A short text.** `kort` (a reference such as «TSK-108») is what the chip shows instead of `label`, in the field and
+  above the question in the thread. The whole `label` stays the chip's `title`, the name of its ✕ and what a screen
+  reader hears. Two or more chips where one has `kort` get a row of their own above the field, so what is written keeps
+  its width; one chip stays beside it. Without `kort` nothing changes.
 - **A command and a question get the whole list.** `tolkKommando(tekst, kontekst, kontekstListe)` is called with a copy of the
   list as its third argument, so a command that applies to rows applies to the chips, through the app's own bulk path
   and undo. `send` gets `melding.kontekstListe`: a copy of the list as it stood at Enter. Both only when the app gave
