@@ -32,6 +32,8 @@ export type InlineTekster = {
   tomtSvar: string;
   /** The error when the app's `godta` or an extra action threw. Never the thrown error's own message. */
   brukFeilet: string;
+  /** Under an explanation, e.g. that it is made by AI and can be wrong. None by default. */
+  forbehold?: string;
   /** The undo line. */
   endret: string;
   angre: string;

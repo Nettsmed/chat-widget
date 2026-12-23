@@ -3,13 +3,14 @@
 // an undo line. The app gives the marked text and where it stands, the stream, and the function that writes to the
 // document. The card never writes itself (docs/bar-contract.md § The inline card).
 import {
-  useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type RefObject,
+  useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject,
 } from "react";
 import { useErMobil } from "../../klosser/useErMobil";
 import { Kort } from "./Kort";
 import { STANDARD_INLINE_TEKSTER, type InlineTekster } from "./tekster";
 import type {
-  AiInlineHandle, InlineEkstra, InlineForslag, InlineHandling, InlineMarkering, InlineSend, InlineUtfall,
+  AiInlineHandle, InlineEkstra, InlineForslag, InlineHandling, InlineMarkering, InlineSend, InlineSlag,
+  InlineUtfall,
 } from "./types";
 import { useAngrelinje, type Angrelinje } from "./useAngrelinje";
 import { useHoldtTast } from "./useHoldtTast";
@@ -37,6 +38,10 @@ export type AiInlineProps<M> = {
   ekstra?: readonly InlineEkstra<M>[];
   /** How a text reads without its formatting (markdown → plain). For showing only; `godta` gets the text as it came. */
   renTekst?: (tekst: string) => string;
+  /** What an answer to the free field is. `forklaring` for a reader, who has no text to change. Default `endring`. */
+  friSlag?: InlineSlag;
+  /** Draws an explanation in place of plain text: markdown, and links to where it stands. */
+  tegnForklaring?: (tekst: string) => ReactNode;
   /** False: no free instruction field. Default true. */
   friInstruks?: boolean;
   /**
@@ -336,7 +341,7 @@ export function AiInline<M>(p: AiInlineProps<M>) {
   const linje = useAngrelinje(tekster);
   useHoldtTast(kortRef);
   const styring = useInlineOkt<M>({
-    handlinger: p.handlinger, send: p.send, godta: p.godta, tekster, linje,
+    handlinger: p.handlinger, send: p.send, godta: p.godta, tekster, linje, friSlag: p.friSlag,
     onEndret: (apen, markering) => p.onApenEndret?.(apen, {
       markering,
       fokus: !apen && !erTouch() && !trykketUtenfor.current
@@ -402,7 +407,7 @@ export function AiInline<M>(p: AiInlineProps<M>) {
       ) : null}
       {okt ? (
         <Kort key={okt.nr} kortRef={kortRef} okt={okt} styring={styring} ekstra={p.ekstra ?? []}
-          renTekst={p.renTekst ?? ((t) => t)} tekster={tekster} visTaster={visTaster}
+          renTekst={p.renTekst ?? ((t) => t)} tegnForklaring={p.tegnForklaring} tekster={tekster} visTaster={visTaster}
           liste={(
             <Valgliste handlinger={p.handlinger} friInstruks={p.friInstruks !== false} tekster={tekster}
               merke={okt.markering.tekst.trim() ? tekster.markert : tekster.vedMarkoren} feltRef={feltRef}

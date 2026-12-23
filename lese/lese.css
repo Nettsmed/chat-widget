@@ -1,0 +1,75 @@
+/* The reading format (prototype). Reads the bar's tokens only, like panel.css. */
+@import "../panel/panel.css";
+
+::highlight(cw-lese) {
+  background-color: var(--cw-lese-markert, var(--primary-soft));
+}
+
+.cw-lese-dokk {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, 46vw);
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  animation: cw-lese-inn 0.18s ease-out;
+}
+
+.cw-lese-dokk .cw-bar-sheet-head {
+  height: 56px;
+}
+
+.cw-lese-dokk .cw-bar-sheet-body {
+  flex: 1;
+  min-height: 0;
+}
+
+/* The page makes room. Between a phone and this it lies over the text's edge. */
+@media (min-width: 1000px) {
+  html[data-cw-lese] body {
+    padding-right: min(400px, 46vw);
+  }
+}
+
+.cw-lese-sitat {
+  max-width: 100%;
+  margin: 0;
+  padding: 0 0 0 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  border-left: 2px solid var(--line);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+/* A document can fill a phone from edge to edge: the card and the pill keep a margin of their own. */
+.cw-lese-kort[data-flate="mobil"] {
+  left: 12px;
+  right: 12px;
+}
+
+/* A finger needs more room than the editor's card gives. */
+.cw-lese-kort[data-flate="mobil"] .cw-inline-knapp,
+.cw-lese-kort[data-flate="mobil"] .cw-inline-chip {
+  min-height: 44px;
+}
+
+@keyframes cw-lese-inn {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-lese-dokk {
+    animation: none;
+  }
+}

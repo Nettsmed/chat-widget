@@ -16,6 +16,7 @@ type Props<M> = {
   ekstra: readonly InlineEkstra<M>[];
   /** How an answer reads as plain text. For showing only. */
   renTekst: (tekst: string) => string;
+  tegnForklaring?: ((tekst: string) => ReactNode) | undefined;
   tekster: InlineTekster;
   visTaster: boolean;
 };
@@ -32,14 +33,21 @@ function Statuser({ statuser, aktiv, tenker }: { statuser: readonly string[]; ak
   );
 }
 
-function Skriver<M>({ okt, styring, renTekst, tekster }: Props<M>) {
+/** An explanation as the app draws it, or as plain text. A suggestion is always plain: it is compared word by word. */
+const tegnet = <M,>({ okt, renTekst, tegnForklaring }: Props<M>): ReactNode =>
+  (okt.slag === "forklaring" && tegnForklaring ? tegnForklaring(okt.tekst) : renTekst(okt.tekst));
+
+const erTegnet = <M,>(p: Props<M>) => (p.okt.slag === "forklaring" && p.tegnForklaring ? "" : undefined);
+
+function Skriver<M>(p: Props<M>) {
+  const { okt, styring, tekster } = p;
   const ref = useRef<HTMLDivElement>(null);
   useStaINederst(ref, okt.tekst);
   return (
     <>
       <Statuser statuser={okt.statuser} aktiv={!okt.tekst} tenker={tekster.tenker} />
-      <div ref={ref} className="cw-inline-tekst" data-strommer="true" hidden={!okt.tekst}>
-        {renTekst(okt.tekst)}<span className="cw-bar-caret" aria-hidden="true" />
+      <div ref={ref} className="cw-inline-tekst" data-strommer="true" data-tegnet={erTegnet(p)} hidden={!okt.tekst}>
+        {tegnet(p)}<span className="cw-bar-caret" aria-hidden="true" />
       </div>
       <div className="cw-inline-knapper">
         <button type="button" className="cw-inline-knapp" onClick={styring.stopp}>{tekster.stopp}</button>
@@ -102,7 +110,8 @@ function Ekstra<M>({ okt, styring, ekstra, tekster }: Pick<Props<M>, "okt" | "st
   return (
     <>
       {ekstra.map((e) => (
-        <button key={e.id} type="button" className="cw-inline-knapp" data-ekstra={e.id} aria-disabled={okt.opptatt}
+        <button key={e.id} type="button" className="cw-inline-knapp" data-ekstra={e.id}
+          data-hoved={e.hoved ? "true" : undefined} aria-disabled={okt.opptatt}
           ref={apen?.id === e.id ? knappRef : undefined} aria-expanded={e.felt ? apen?.id === e.id : undefined}
           onClick={() => {
             if (!e.felt) return styring.ekstra(e, "");
@@ -125,24 +134,28 @@ function Ferdig<M>(p: Props<M>) {
   const { okt, styring, renTekst, tekster, visTaster } = p;
   const forklaring = okt.slag === "forklaring";
   const kan = kanGodtas(okt);
-  const ekstra = p.ekstra.filter((e) => e.gjelder === "alle" || (e.gjelder ?? "endring") === okt.slag);
+  const alle = p.ekstra.filter((e) => e.gjelder === "alle" || (e.gjelder ?? "endring") === okt.slag);
+  const hoved = forklaring ? alle.filter((e) => e.hoved) : [];
+  const ekstra = alle.filter((e) => !hoved.includes(e));
   // The text can be reached with Tab: it scrolls inside, and must be readable to the end before Godta.
-  const tegnet = kan
+  const innhold = kan
     ? <Endring gammel={renTekst(okt.markering.tekst)} ny={renTekst(okt.tekst)} navn={tekster.forslag} />
-    : <div className="cw-inline-tekst" role="group" aria-label={tekster.forslag} tabIndex={0}>{renTekst(okt.tekst)}</div>;
+    : <div className="cw-inline-tekst" data-tegnet={erTegnet(p)} role="group" aria-label={tekster.forslag} tabIndex={0}>{tegnet(p)}</div>;
   return (
     <>
-      {tegnet}
+      {innhold}
+      {forklaring && tekster.forbehold ? <p className="cw-inline-forbehold">{tekster.forbehold}</p> : null}
       {forklaring || kan ? null : <div className="cw-bar-stopped">{tekster.ingenEndring}</div>}
       {okt.brukFeil ? <div className="cw-bar-error" role="alert">{okt.brukFeil}</div> : null}
       <div className="cw-inline-knapper">
+        {hoved.length ? <Ekstra okt={okt} styring={styring} ekstra={hoved} tekster={tekster} /> : null}
         {kan ? (
           <button type="button" className="cw-inline-knapp" data-hoved="true" aria-disabled={okt.opptatt}
             onClick={styring.godta}>
             {okt.markering.tekst.trim() ? tekster.godta : tekster.settInn} <Tast vis={visTaster}>⏎</Tast>
           </button>
         ) : null}
-        <button type="button" className="cw-inline-knapp" data-hoved={forklaring ? "true" : undefined}
+        <button type="button" className="cw-inline-knapp" data-hoved={forklaring && !hoved.length ? "true" : undefined}
           aria-disabled={okt.opptatt}
           onClick={() => { if (!okt.opptatt) styring.lukk(); }}>
           {forklaring ? tekster.lukk : tekster.forkast} <Tast vis={visTaster}>{forklaring ? "⏎" : "Esc"}</Tast>
@@ -156,9 +169,13 @@ function Ferdig<M>(p: Props<M>) {
   );
 }
 
-function Avbrutt<M>({ okt, styring, tekster }: Props<M>) {
+function Avbrutt<M>(p: Props<M>) {
+  const { okt, styring, tekster } = p;
+  // A reader keeps what came. Half a suggestion is of no use, and stays out as before.
+  const halvt = okt.slag === "forklaring" && okt.tekst.trim();
   return (
     <>
+      {halvt ? <div className="cw-inline-tekst" data-tegnet={erTegnet(p)} role="group" aria-label={tekster.forslag} tabIndex={0}>{tegnet(p)}</div> : null}
       {okt.fase === "feil" ? <div className="cw-bar-error" role="alert">{okt.feil}</div>
         : <div className="cw-bar-stopped" role="status">{tekster.stoppet}</div>}
       <div className="cw-inline-knapper">
