@@ -276,7 +276,7 @@ Props beyond the contract:
 | Prop | What |
 |---|---|
 | `kontekstChip?: ReactNode` | Drawn inside the field. Class `cw-bar-chip` gives the bar's chip look. |
-| `kontekstListe?: KontekstElement[]`, `onFjernKontekst?: (id) => void` | Context chips (`{ id, label }`): ✕, «+N», Backspace, flash. The app owns the list; `tolkKommando` and `send` get it whole. Rows: `useKontekstRad`, `KontekstTast`. docs/bar-contract.md § Context chips. |
+| `kontekstListe?: KontekstElement[]`, `onFjernKontekst?: (id) => void` | Context chips (`{ id, label, kort? }`; `kort` is shown instead of `label`): ✕, «+N», Backspace, flash. The app owns the list; `tolkKommando` and `send` get it whole. Rows: `useKontekstRad`, `KontekstTast`. docs/bar-contract.md § Context chips. |
 | `renderData?: (del, { tur, nestenKommando }) => ReactNode` | Draws `data` parts; without it they are not shown. With `nestenKommando` true, show the part but hold any action until the user confirms. |
 | `renderTekst?: (tekst, { tur }) => ReactNode` | Draws every answer's text instead of the package's own markdown, which is then never run. For an app with its own rule for links and images. |
 | `traad?: BarTraad`, `onTraadEndret?: (t) => void` | Controlled thread: the app owns it and its storage. `BarTraad` is plain JSON (`{ turer: BarTur[], id? }`). Without them the bar keeps its own. |

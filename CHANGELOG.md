@@ -4,6 +4,15 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-23
+
+A context chip can be short. Nothing changes for an app that does not give `kort`.
+
+### Added
+- `KontekstElement.kort`: a short text (a reference) the chip shows instead of `label`. The whole name stays the chip's
+  title and what a screen reader hears. Two or more such chips have a row of their own above the field, so the text
+  being written keeps its width. See docs/bar-contract.md § Context chips.
+
 ## [0.27.0] - 2026-12-23
 
 The guest panel: the second format on the shared core [TSK-22683] (AR-1443). See docs/panel.md. Nothing changes for an app
