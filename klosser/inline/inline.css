@@ -1,5 +1,5 @@
 /*
- * The inline card (bar/inline/), imported by ../bar.css. The same token rules as there: only the tokens in
+ * The inline card (klosser/inline/), imported by ../../bar/bar.css. The same token rules as there: only the tokens in
  * docs/bar-contract.md § The token list, no literals and no fallbacks. test/inline-design.test.ts guards this file.
  * Steps, chip, caret and error line are the bar's own classes.
  */
@@ -218,6 +218,23 @@
   overscroll-behavior: contain;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Drawn by the app (markdown): the line breaks are the elements' own. */
+.cw-inline-tekst[data-tegnet] {
+  white-space: normal;
+}
+
+.cw-inline-tekst[data-tegnet][data-strommer] {
+  font-size: inherit;
+  color: inherit;
+}
+
+.cw-inline-forbehold {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-muted);
 }
 
 .cw-inline-tekst[data-strommer] {

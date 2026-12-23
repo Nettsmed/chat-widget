@@ -1,12 +1,13 @@
 "use client";
-// The visitor's one conversation: a store of its own, kept in the tab, on the site's route.
+// A visitor's one conversation, for the formats of a public page (`panel/`, `lese/`): a store of its own, kept in the
+// tab, on the site's route.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { sendFraRute, type RuteValg } from "../kjerne/rute";
-import { lagSamtaleLager } from "../kjerne/samtaler";
-import type { Send } from "../kjerne/types";
-import { useLagerSamtale } from "../klosser/useLagerSamtale";
+import { sendFraRute, type RuteTekster, type RuteValg } from "../../kjerne/rute";
+import { lagSamtaleLager, type SamtaleLager } from "../../kjerne/samtaler";
+import { tilHistorikk } from "../../kjerne/traad";
+import type { BarUtsending, KontekstElement, Send } from "../../kjerne/types";
+import { useLagerSamtale } from "../useLagerSamtale";
 import { lesLagret, nyOkt, skrivLagret } from "./lagring";
-import type { PanelTekster } from "./tekster";
 
 export type Kobling = Pick<RuteValg<null>, "verktoyStatus" | "dataStatus" | "headers" | "grenser"> & {
   /** The site's chat route, made with `createChatHandler`. */
@@ -17,7 +18,9 @@ export type Kobling = Pick<RuteValg<null>, "verktoyStatus" | "dataStatus" | "hea
 
 type Valg = {
   kobling: Kobling | Send<null>;
-  tekster: PanelTekster;
+  tekster: RuteTekster;
+  /** Puts what a question was sent with (the marked text) into the words the model reads. */
+  medKontekst?: ((tekst: string, kontekst: readonly KontekstElement[]) => string) | undefined;
   /** The key in the tab's storage; null keeps nothing. */
   nokkel: string | null;
   apen: boolean;
@@ -28,20 +31,34 @@ type Valg = {
 /** The page, without its query and hash: they can hold a booking code or an address. */
 const side = () => ({ pageUrl: `${location.origin}${location.pathname}`, pageTitle: document.title });
 
-function lagSend(kobling: Kobling | Send<null>, tekster: PanelTekster, oktId: () => string): Send<null> {
+function lagSend(kobling: Kobling | Send<null>, tekster: RuteTekster, oktId: () => string): Send<null> {
   if (typeof kobling === "function") return kobling;
   const { felter, ...rest } = kobling;
   return sendFraRute<null>({ ...rest, tekster, oktId, felter: () => ({ ...side(), ...felter?.() }) });
 }
 
+/** The question, and the ones before it, with what they were asked about in their words. */
+function utskrevet(m: BarUtsending, lager: SamtaleLager, skriv: Valg["medKontekst"]): BarUtsending {
+  if (!skriv) return m;
+  const ut = (tekst: string, k: readonly KontekstElement[] | undefined) => (k?.length ? skriv(tekst, k) : tekst);
+  const tekst = ut(m.tekst, m.kontekstListe);
+  if (m.samtaleId === undefined || m.turId === undefined) return { ...m, tekst };
+  const traad = lager.traad(m.samtaleId);
+  const turer = traad.turer.map((t) => ({ ...t, sporsmal: ut(t.sporsmal, t.kontekst) }));
+  return { ...m, tekst, historikk: tilHistorikk({ ...traad, turer }, m.turId) };
+}
+
 /** An answer that ended while the panel was closed, and how. */
 export type Nytt = "klart" | "brutt" | null;
 
-export function useGjestesamtale({ kobling, tekster, nokkel, apen, varApen }: Valg) {
+export function useGjestesamtale({ kobling, tekster, nokkel, apen, varApen, medKontekst }: Valg) {
   const [lager] = useState(() => lagSamtaleLager());
   const okt = useRef("");
   const oktId = useCallback(() => (okt.current ||= nyOkt()), []);
-  const send = useMemo(() => lagSend(kobling, tekster, oktId), [kobling, tekster, oktId]);
+  const rute = useMemo(() => lagSend(kobling, tekster, oktId), [kobling, tekster, oktId]);
+  const skriv = useRef(medKontekst);
+  skriv.current = medKontekst;
+  const send = useCallback<Send<null>>((m, k, signal) => rute(utskrevet(m, lager, skriv.current), k, signal), [rute, lager]);
   const samtale = useLagerSamtale(lager, { send, kontekst: null, feilUtenSlutt: tekster.brutt })!;
   const { traad, strommer } = samtale;
   const vist = samtale.samtaler?.find((s) => s.id === traad.id);
@@ -102,5 +119,5 @@ export function useGjestesamtale({ kobling, tekster, nokkel, apen, varApen }: Va
     lager.fjern(lager.les().valgt);
     okt.current = nyOkt();
   }, [lager]);
-  return { ...samtale, nytt, forfra };
+  return { ...samtale, nytt, forfra, lager, send };
 }

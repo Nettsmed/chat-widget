@@ -68,6 +68,8 @@ type Props = {
   visSnarvei: boolean;
   tekster: BarTekster;
   hint: ReactNode;
+  /** A box over the field (earlier conversations). */
+  boks?: ReactNode;
   /** What a screen reader hears of the thread: the status of a running answer, then the finished answer. */
   traadMelding: TraadMelding;
 };
@@ -87,6 +89,7 @@ export function Komponist(p: Props) {
   };
   return (
     <div className="cw-bar-input">
+      {p.boks}
       {p.hint}
       <div ref={komponist} className="cw-bar-composer" tabIndex={p.kontekstListe ? -1 : undefined}
         data-kontekst-apen={apen && liste.length > 0 ? "true" : undefined}>

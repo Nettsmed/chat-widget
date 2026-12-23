@@ -1,0 +1,205 @@
+/*
+ * @nettsmed/chat-widget/lese.css: the reading format. Reads only the bar's token list (docs/bar-contract.md § The token
+ * list) and defines none. The site defines them, on `:root` or, when its own names collide, on `.cw-lese-lag` alone; then
+ * it also gives `::highlight(cw-lese)` and `.cw-lese-maal` their colour, since those stand in the site's own text.
+ * No literal colours, fonts or radii. test/lese-design.test.ts guards this file.
+ */
+
+@import "../bar/bar.css";
+@import "../klosser/gjest/gjest.css";
+
+/* No box of its own: the card is placed by the document around it. */
+.cw-lese-lag {
+  display: contents;
+}
+
+/* ---------- in the document ---------- */
+
+/* The marked text, while the card has the focus. */
+::highlight(cw-lese) {
+  background-color: var(--selected);
+}
+
+/* The place an answer's link went to. */
+.cw-lese-maal {
+  outline: none;
+  border-radius: var(--radius-control);
+  animation: cw-lese-maal 2.2s ease-out;
+}
+
+/* A document can fill a phone from edge to edge: the card and the pill keep a margin of their own. */
+.cw-lese-kort[data-flate="mobil"] {
+  left: 12px;
+  right: 12px;
+}
+
+/* A finger needs more room than the editor's card gives. */
+.cw-lese-kort[data-flate="mobil"] .cw-inline-knapp,
+.cw-lese-kort[data-flate="mobil"] .cw-inline-chip {
+  min-height: 44px;
+}
+
+/* ---------- the field at the foot ---------- */
+
+.cw-lese-felt {
+  box-sizing: border-box;
+  position: fixed;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 5px 5px 5px 18px;
+  font-family: var(--font-sans);
+  text-align: left;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-block);
+  box-shadow: var(--shadow-raised);
+  transition: opacity 0.18s, transform 0.18s, visibility 0.18s;
+}
+
+.cw-lese-felt[data-borte] {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+}
+
+.cw-lese-felt:focus-within {
+  border-color: var(--primary);
+}
+
+/* 16px: under that, iOS zooms on focus. */
+.cw-lese-felt input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  appearance: none;
+}
+
+.cw-lese-felt input::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+.cw-lese-tast {
+  padding: 3px 7px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.cw-lese-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  color: var(--surface);
+  background: var(--primary);
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.cw-lese-send:hover {
+  background: var(--primary-strong);
+}
+
+.cw-lese-send:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (hover: none), (max-width: 640px) {
+  .cw-lese-tast {
+    display: none;
+  }
+}
+
+/* ---------- the panel on a computer ---------- */
+
+.cw-lese-dokk {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, 46vw);
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  animation: cw-lese-inn 0.18s ease-out;
+}
+
+.cw-lese-dokk .cw-bar-sheet-head {
+  height: 56px;
+}
+
+/* The page makes room, and the lines break anew. Between a phone and this the panel lies over the text's edge. */
+@media (min-width: 1000px) {
+  html[data-cw-lese] body {
+    padding-right: min(400px, 46vw);
+  }
+}
+
+/* What the question was asked about, over the question. */
+.cw-lese-sitat {
+  display: -webkit-box;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 0 0 10px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  border-left: 2px solid var(--line);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+@keyframes cw-lese-inn {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes cw-lese-maal {
+  0%,
+  45% {
+    background-color: var(--selected);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-lese-dokk {
+    animation: none;
+  }
+
+  .cw-lese-felt {
+    transition: none;
+  }
+}
+
+@media print {
+  .cw-lese-lag {
+    display: none;
+  }
+}

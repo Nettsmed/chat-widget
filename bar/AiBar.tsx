@@ -8,6 +8,8 @@ import {
 import { flushSync } from "react-dom";
 import { Ark, Startbrikker, type Startforslag } from "../klosser/Ark";
 import { SendteBrikker } from "./KontekstBrikker";
+import { useBarHistorikk } from "./Historikk";
+import type { HistorikkKilde } from "../klosser/historikk/useHistorikk";
 import { kapselFor, type BarJobb } from "../kjerne/jobber";
 import { Hint, Komponist, type Utfall } from "./Komponist";
 import { Pille } from "./Pille";
@@ -103,6 +105,24 @@ export type AiBarProps<K> = {
   snarveier?: boolean;
   /** Mobile pill: `"fast"` floats over the page bottom (default); `"innebygd"` sits in normal flow, full width. */
   pille?: "fast" | "innebygd";
+  /**
+   * Desktop: a button over the thread that opens the conversation on a page of the app's own, for one that has grown
+   * long. The app shows the same thread there (`visning="side"`). Without it there is no button.
+   */
+  onEgenSide?: () => void;
+  /**
+   * `"side"`: the conversation is the page. The thread always shows and takes all the room its parent gives, with the
+   * field under it, on every width: no pill, no sheet, nothing to close. The parent is a flex column with a height.
+   * It can change while an answer runs. Default `"bar"`.
+   */
+  visning?: "bar" | "side";
+  /**
+   * The user's earlier conversations, from where the app keeps them: «Ny samtale» and a list with search, over the field
+   * in the bar, in the sheet on a phone, and beside the conversation on a wide page. Without it there is no list.
+   */
+  historikk?: HistorikkKilde;
+  /** `visning="side"`: what stands in place of the thread while the conversation is empty. */
+  tom?: ReactNode;
   /** Called when the thread (desktop) or the sheet (mobile) opens or closes. Not on mount. */
   onApenEndret?: (apen: boolean) => void;
   /** Called whenever the field's text changes: typing, `settTekst`, and the clear after a run or send. */
@@ -248,9 +268,9 @@ function useRefs(): BarRefs {
 /** The two mobile faces: the pill with its capsule, and the sheet. */
 function mobilFlate<K>(props: AiBarProps<K>, d: {
   tekster: BarTekster; refs: BarRefs; samtale: BarSamtale; felt: ReturnType<typeof useFelt>;
-  flate: ReturnType<typeof useApen>; traad: ReactNode; komponist: ReactNode;
+  flate: ReturnType<typeof useApen>; traad: ReactNode; komponist: ReactNode; historikk: ReturnType<typeof useBarHistorikk>;
 }) {
-  const { tekster, refs, samtale, felt, flate } = d;
+  const { tekster, refs, samtale, felt, flate, historikk } = d;
   if (!flate.apen) {
     const apneJobb = (jobb: BarJobb) => {
       if (jobb.samtaleId !== undefined && jobb.samtaleId !== samtale.traad.id) {
@@ -269,11 +289,12 @@ function mobilFlate<K>(props: AiBarProps<K>, d: {
     flushSync(() => felt.endreTekst(tekst));
     flate.fokuser();
   };
-  const kropp = d.traad ?? (
+  const kropp = historikk?.iStedet ?? d.traad ?? (
     <Startbrikker forslag={props.startforslag ?? []} felt={felt.tekst} tittel={tekster.forslag} velg={velg} />
   );
   return (
-    <Ark arkRef={refs.ark} tekster={tekster} lukk={flate.lukk} venstre={props.arkVenstre} hoyre={props.arkHoyre}
+    <Ark arkRef={refs.ark} tekster={tekster} lukk={flate.lukk} venstre={historikk ? <>{historikk.listeKnapp}{props.arkVenstre}</> : props.arkVenstre}
+      hoyre={historikk ? <>{historikk.nyKnapp}{props.arkHoyre}</> : props.arkHoyre}
       kropp={kropp} komponist={d.komponist} />
   );
 }
@@ -345,13 +366,16 @@ export function AiBar<K>(props: AiBarProps<K>) {
     onTekstEndret: props.onTekstEndret,
   });
   const bredde = props.mobilBredde ?? 760;
-  const smal = useErMobil(bredde);
+  const side = props.visning === "side";
+  const smal = useErMobil(bredde) && !side;
   const hydrert = useErHydrert();
   const refs = useRefs();
   const snarveier = props.snarveier ?? true;
   // The store's open sheet at mount: a new layout shows the same sheet. Read once, so it is news only at mount.
   const [startApen] = useState(() => (lager?.les().apen && smal ? true : undefined));
-  const flate = useApen({ smal, refs, snarveier, onApenEndret: props.onApenEndret, startApen });
+  const bryter = useApen({ smal, refs, snarveier, onApenEndret: props.onApenEndret, startApen, fast: side });
+  // On a page the conversation shows whatever the bar was. Closed there, it is closed again when the bar is back.
+  const flate = { ...bryter, apen: bryter.apen || side };
   const { mobil, apen, apne } = flate;
   const { sett, stopp, jobber, traad: { id, turer } } = samtale;
   const traadMelding = useTraadMelding(samtale.traad, tekster, lager ? apen : true);
@@ -368,19 +392,28 @@ export function AiBar<K>(props: AiBarProps<K>) {
     if (e.repeat) return;
     if (felt.utfor(e.metaKey || e.ctrlKey)) apne();
   };
+  const historikk = useBarHistorikk({
+    kilde: props.historikk, side, mobil, vises: apen || !mobil, samtale, tekster, feltRef: refs.felt,
+  });
+  const verktoy = historikk && !mobil && historikk.flate !== "fast"
+    ? <>{props.feltVerktoy}{historikk.nyKnapp}{historikk.listeKnapp}</> : props.feltVerktoy;
   const komponist = (
-    <Komponist feltRef={refs.felt} tekst={felt.tekst} onTekst={felt.endreTekst} onTast={onTast}
+    <Komponist boks={historikk?.boks} feltRef={refs.felt} tekst={felt.tekst} onTekst={felt.endreTekst} onTast={onTast}
       onSend={send} onStopp={stoppOgFokuser} strommer={samtale.strommer}
       kontekstChip={props.kontekstChip} kontekstListe={props.kontekstListe} onFjernKontekst={props.onFjernKontekst}
-      verktoy={props.feltVerktoy} visSnarvei={snarveier && !mobil}
+      verktoy={verktoy} visSnarvei={snarveier && !mobil}
       tekster={tekster} hint={felt.hint} traadMelding={traadMelding} />
   );
   const [varselOppe, settVarselOppe] = useState(false);
+  const [stor, settStor] = useState(false);
   const traad = turer.length > 0 ? (
     <Traad key={id} traad={samtale.traad} tekster={tekster} renderData={props.renderData}
       renderTekst={props.renderTekst} provIgjen={samtale.provIgjen}
       sendtMed={(liste) => <SendteBrikker liste={liste} tekster={tekster} />}
-      skjul={lager ? flate.lukk : undefined} lukk={mobil ? undefined : flate.lukk}
+      skjul={lager && !side ? flate.lukk : undefined}
+      {...(mobil || side ? {} : {
+        lukk: flate.lukk, hoyde: { stor, veksle: () => settStor((s) => !s) }, egenSide: props.onEgenSide,
+      })}
       varselOppe={mobil && varselOppe} />
   ) : null;
   // The pressed pill or «Åpne» goes away: on the desktop the focus follows into the field.
@@ -398,12 +431,15 @@ export function AiBar<K>(props: AiBarProps<K>) {
   ) : null;
   return (
     <div ref={refs.rot} className={["cw-bar", props.className].filter(Boolean).join(" ")}
-      data-flate={mobil ? "mobil" : "desktop"} data-hydrert={hydrert ? undefined : "false"}
+      data-flate={mobil ? "mobil" : "desktop"} data-visning={side ? "side" : undefined}
+      data-historikk={historikk?.flate === "fast" ? "fast" : undefined}
+      data-hydrert={hydrert ? undefined : "false"}
       tabIndex={mobil ? undefined : -1}>
       {/* The server cannot know the width: a phone hides the desktop bar until React has taken over. */}
-      {hydrert ? null : <style>{`@media ${mobilSporring(bredde)}{.cw-bar[data-hydrert]{display:none}}`}</style>}
-      {mobil ? mobilFlate(props, { tekster, refs, samtale, felt, flate, traad, komponist })
-        : <>{varsel}{apen ? traad : null}{piller}{komponist}</>}
+      {hydrert || side ? null : <style>{`@media ${mobilSporring(bredde)}{.cw-bar[data-hydrert]{display:none}}`}</style>}
+      {mobil ? mobilFlate(props, { tekster, refs, samtale, felt, flate, traad, komponist, historikk })
+        : <>{historikk?.fast}{varsel}{historikk?.iStedet ?? (apen ? traad : null)}
+          {side && !traad && !historikk?.iStedet ? <div className="cw-bar-tom">{props.tom}</div> : null}{piller}{komponist}</>}
       {mobil ? varsel : null}
     </div>
   );

@@ -3,9 +3,9 @@
 // and the error line with «Prøv igjen». Stays at the bottom while streaming; scrolled up, it stays put and offers
 // «Nytt svar». Not a live region: the answer would be read again on every chunk. The status region of the field row
 // (`useTraadMelding`) says what a screen reader needs.
-import { useEffect, useLayoutEffect, useRef, type RefObject, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject, type ReactNode } from "react";
 import { MessageText } from "../src/MessageText";
-import { LukkIkon, PilNedIkon } from "./ikoner";
+import { EgenSideIkon, HoydeIkon, LukkIkon, PilNedIkon } from "./ikoner";
 import { ikkeGjenta } from "./tast";
 import type { TraadTekster } from "./tekster";
 import { erAktiv, type BarDataDel, type BarTraad, type BarTur } from "../kjerne/traad";
@@ -35,6 +35,10 @@ type Props = {
   skjul?: (() => void) | undefined;
   /** Desktop: closes the thread. The button shows only on a screen without a mouse, where there is no Esc. */
   lukk?: (() => void) | undefined;
+  /** Desktop: the thread takes a part of the page, and can be made larger while there is more of it to see. */
+  hoyde?: { stor: boolean; veksle: () => void } | undefined;
+  /** Desktop: opens the conversation on a page of its own. */
+  egenSide?: (() => void) | undefined;
   /** The toast is up over the top of the open sheet: the thread starts below it. */
   varselOppe?: boolean | undefined;
 };
@@ -103,10 +107,51 @@ function useRomForVarsel(ref: RefObject<HTMLElement | null>, oppe: boolean) {
   }, [ref, oppe]);
 }
 
+/** Whether the thread has more than it shows. Read again when the text grows, and when the window or the thread does. */
+function useMerEnnVises(ref: RefObject<HTMLElement | null>, innhold: unknown, aktiv: boolean): boolean {
+  const [mer, settMer] = useState(false);
+  const les = useCallback(() => {
+    const el = ref.current;
+    if (el) settMer(el.scrollHeight > el.clientHeight + 1);
+  }, [ref]);
+  useLayoutEffect(() => { if (aktiv) les(); }, [les, innhold, aktiv]);
+  useEffect(() => {
+    if (!ref.current || !aktiv || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(les);
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, [ref, les, aktiv]);
+  return mer;
+}
+
+/** The row over a thread on a page: larger or smaller, a page of its own, and ✕ where there is no Esc. */
+function Topp({ tekster, hoyde, egenSide, lukk }: Pick<Props, "tekster" | "hoyde" | "egenSide" | "lukk">) {
+  const hoydeNavn = hoyde?.stor ? tekster.mindre : tekster.storre;
+  return (
+    <div className="cw-bar-thread-topp" data-valg={hoyde || egenSide ? "true" : undefined}>
+      {egenSide ? (
+        <button type="button" className="cw-bar-icon" aria-label={tekster.egenSide} title={tekster.egenSide}
+          onClick={egenSide}><EgenSideIkon /></button>
+      ) : null}
+      {hoyde ? (
+        <button type="button" className="cw-bar-icon" aria-label={hoydeNavn} title={hoydeNavn}
+          onClick={hoyde.veksle} onKeyDown={ikkeGjenta}><HoydeIkon stor={hoyde.stor} /></button>
+      ) : null}
+      {lukk ? (
+        <button type="button" className="cw-bar-icon cw-bar-thread-lukk" aria-label={tekster.lukk}
+          title={tekster.lukk} onClick={lukk}><LukkIkon /></button>
+      ) : null}
+    </div>
+  );
+}
+
 export function Traad({
-  traad, tekster, renderData, renderTekst, provIgjen, sendtMed, skjul, lukk, varselOppe = false,
+  traad, tekster, renderData, renderTekst, provIgjen, sendtMed, skjul, lukk, hoyde, egenSide, varselOppe = false,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const mer = useMerEnnVises(ref, traad, hoyde !== undefined);
+  // Large stays large, also when all of it shows: the way back must not go away.
+  const visHoyde = hoyde && (mer || hoyde.stor) ? hoyde : undefined;
   const { visNyttSvar, tilBunns } = useStaINederst(ref, traad);
   useRomForVarsel(ref, varselOppe);
   const antall = traad.turer.length;
@@ -114,13 +159,10 @@ export function Traad({
   useEffect(() => { if (antall > 0) tilBunns(); }, [antall, tilBunns]);
   return (
     <div className="cw-bar-thread-wrap">
-      {lukk ? (
-        <div className="cw-bar-thread-topp">
-          <button type="button" className="cw-bar-icon cw-bar-thread-lukk" aria-label={tekster.lukk}
-            title={tekster.lukk} onClick={lukk}><LukkIkon /></button>
-        </div>
+      {lukk || egenSide || visHoyde ? (
+        <Topp tekster={tekster} hoyde={visHoyde} egenSide={egenSide} lukk={lukk} />
       ) : null}
-      <div ref={ref} className="cw-bar-thread" data-varsel={varselOppe ? "true" : undefined} role="log" aria-label={tekster.arkTittel} aria-live="off">
+      <div ref={ref} className="cw-bar-thread" data-stor={hoyde?.stor ? "true" : undefined} data-varsel={varselOppe ? "true" : undefined} role="log" aria-label={tekster.arkTittel} aria-live="off">
         {traad.turer.map((tur) => (
           <div key={tur.id} className="cw-bar-turn">
             {tur.kontekst?.length && sendtMed ? (

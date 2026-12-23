@@ -20,6 +20,8 @@ type Valg = {
   onApenEndret: ((apen: boolean) => void) | undefined;
   /** With a conversation store: the mobile sheet was open when the bar mounted (a new layout, the same sheet). */
   startApen?: boolean | undefined;
+  /** The conversation is a page: nothing closes it. */
+  fast?: boolean;
 };
 
 /** On the desktop the caret stays where it is. */
@@ -33,7 +35,7 @@ function fokuserBarfelt(felt: HTMLTextAreaElement | null, mobil: boolean) {
  * form the bar has: an open sheet stays one when the phone turns past the breakpoint, and the form follows the width
  * once it closes. iOS keeps reporting a keyboard that is gone when a field goes away with the focus in it.
  */
-export function useApen({ smal, refs, snarveier, onApenEndret, startApen }: Valg) {
+export function useApen({ smal, refs, snarveier, onApenEndret, startApen, fast = false }: Valg) {
   const [mobil, settMobil] = useState(smal);
   const [apen, settApen] = useState(startApen ?? !smal);
   // Into the mobile layout the bar is a pill. Set while rendering, so no frame shows an open sheet.
@@ -49,7 +51,7 @@ export function useApen({ smal, refs, snarveier, onApenEndret, startApen }: Valg
     settApen(true);
     fokuserBarfelt(refs.felt.current, mobil);
   }, [mobil, refs]);
-  const lukk = useCallback(() => settApen(false), []);
+  const lukk = useCallback(() => { if (!fast) settApen(false); }, [fast]);
   useSnarveier(fokuser, lukk, snarveier, refs.rot);
   useFokusflyt(mobil && apen, skalFokusere, refs);
   useFokusvakt(mobil, refs);

@@ -1,4 +1,4 @@
-// Every text the inline card shows. All are props (`tekster`) with these Norwegian defaults.
+// Every text the inline card shows. No defaults here: the format gives them (klosser/tekster.ts).
 
 export type InlineTekster = {
   /** The pill over marked text. */
@@ -32,36 +32,11 @@ export type InlineTekster = {
   tomtSvar: string;
   /** The error when the app's `godta` or an extra action threw. Never the thrown error's own message. */
   brukFeilet: string;
+  /** Under an explanation, e.g. that it is made by AI and can be wrong. None by default. */
+  forbehold?: string;
   /** The undo line. */
   endret: string;
   angre: string;
   angret: string;
   angreFeilet: string;
-};
-
-export const STANDARD_INLINE_TEKSTER: InlineTekster = {
-  pille: "Spør AI",
-  kortTittel: "AI på teksten",
-  markert: "Markert",
-  vedMarkoren: "Ved markøren",
-  plassholder: "Hva skal AI gjøre?",
-  send: "Send",
-  lukk: "Lukk",
-  tilbake: "Tilbake",
-  tenker: "Tenker …",
-  stopp: "Stopp",
-  stoppet: "Stoppet",
-  provIgjen: "Prøv igjen",
-  forslag: "Forslag",
-  godta: "Godta",
-  settInn: "Sett inn",
-  forkast: "Forkast",
-  ingenEndring: "Forslaget er likt teksten.",
-  feilUtenSlutt: "Svaret stoppet før det var ferdig. Teksten er ikke endret.",
-  tomtSvar: "Fikk ikke noe svar. Teksten er ikke endret.",
-  brukFeilet: "Kunne ikke gjøre det i teksten.",
-  endret: "Endret i teksten",
-  angre: "Angre",
-  angret: "Angret",
-  angreFeilet: "Kunne ikke angre.",
 };

@@ -1,5 +1,6 @@
 // Every text the bar shows. All are props (`tekster`) with these Norwegian defaults.
 import { FEIL_UTEN_SLUTT } from "../kjerne/strom";
+import type { HistorikkTekster } from "../klosser/tekster";
 
 export type BarTekster = {
   /** Placeholder and accessible name of the field. */
@@ -42,6 +43,10 @@ export type BarTekster = {
   kapselFeil: string;
   /** The status capsule when several answers run: «2 jobber». */
   kapselFlere: string;
+  /** Desktop: more of the conversation, less of it, and the whole of it on a page of its own (`onEgenSide`). */
+  storre: string;
+  mindre: string;
+  egenSide: string;
   /** A conversation store: the thread's button that hides the sheet or thread and leaves the answer running. */
   skjulJobb: string;
   /** The toast when an answer ended off screen; `{tittel}` is the conversation's title. */
@@ -70,7 +75,7 @@ export type BarTekster = {
   kontekstFlereFjernet: string;
   /** The row hint of a chosen row: «⌘E fjern». */
   kontekstTastFjern: string;
-};
+} & Omit<HistorikkTekster, "provIgjen">;
 
 export const STANDARD_TEKSTER: BarTekster = {
   plassholder: "Kommando eller spørsmål",
@@ -96,6 +101,9 @@ export const STANDARD_TEKSTER: BarTekster = {
   kapselFerdig: "Ferdig",
   kapselFeil: "Feilet",
   kapselFlere: "jobber",
+  storre: "Større",
+  mindre: "Mindre",
+  egenSide: "Åpne på egen side",
   skjulJobb: "Skjul, la den jobbe",
   varselFerdig: "Ferdig: {tittel}",
   varselFeil: "Feilet: {tittel}",
@@ -115,4 +123,22 @@ export const STANDARD_TEKSTER: BarTekster = {
   kontekstFlereLagtTil: "{n} lagt til",
   kontekstFlereFjernet: "{n} fjernet",
   kontekstTastFjern: "fjern",
+  nySamtale: "Ny samtale",
+  historikk: "Tidligere samtaler",
+  historikkSok: "Søk i det du har spurt om",
+  historikkHenter: "Henter samtalene …",
+  historikkTom: "Ingen tidligere samtaler ennå.",
+  historikkIngenTreff: "Ingen treff.",
+  historikkFeil: "Fikk ikke hentet samtalene.",
+  historikkApneFeil: "Fikk ikke åpnet samtalen. Prøv igjen.",
+  historikkSlettFeil: "Fikk ikke slettet samtalen. Prøv igjen.",
+  iDag: "I dag",
+  iGaar: "I går",
+  sisteUke: "Siste uke",
+  eldre: "Eldre",
+  slett: "Slett",
+  slettRad: "Slett «{tittel}»",
+  slettSporsmal: "Slette «{tittel}»?",
+  avbryt: "Avbryt",
+  datosprak: "nb-NO",
 };

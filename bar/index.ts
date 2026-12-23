@@ -14,6 +14,9 @@ export { useErMobil } from "../klosser/useErMobil";
 export { KontekstTast, useKontekstTast } from "./KontekstBrikker";
 export { erKontekstTast, erMac, useKontekstRad, type RadMerke } from "./kontekst";
 export { STANDARD_TEKSTER, type BarTekster } from "./tekster";
+// Earlier conversations (docs/bar-contract.md § Earlier conversations).
+export type { HistorikkRad } from "../klosser/historikk/gruppering";
+export type { HistorikkKilde } from "../klosser/historikk/useHistorikk";
 export type { RenderData, RenderTekst } from "../klosser/TraadVisning";
 export {
   medHendelse, ryddTraad, tilHistorikk, TOM_TRAAD,
@@ -21,7 +24,8 @@ export {
 } from "../kjerne/traad";
 
 // The inline card for marked text in an editor (docs/bar-contract.md § The inline card).
-export * from "./inline";
+export { AiInline, STANDARD_INLINE_TEKSTER, type AiInlineProps } from "./AiInline";
+export * from "../klosser/inline";
 
 // Conversations that run in the background (docs/bar-contract.md § Background conversations).
 export { avbruddArsak, type AvbruddArsak } from "../kjerne/kjor";

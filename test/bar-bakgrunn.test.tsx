@@ -396,8 +396,9 @@ describe("AiBar on a store", () => {
 });
 
 describe("status pills, toast and capsule", () => {
-  const jobber = (n: number) => Array.from({ length: n }, (_, i) =>
-    jobbTilSamtale({ id: `j${i}`, sporsmal: `Jobb nummer ${i}`, turId: `m${i}`, status: "running", start: Date.now() - 12_000 }));
+  /** One start for all: the pills sort by it, and a clock that ticks between two jobs would change the order. */
+  const jobber = (n: number, start = Date.now() - 12_000) => Array.from({ length: n }, (_, i) =>
+    jobbTilSamtale({ id: `j${i}`, sporsmal: `Jobb nummer ${i}`, turId: `m${i}`, status: "running", start }));
 
   it("desktop: up to three pills, the rest fold into «+N», a press opens that conversation", async () => {
     const { send } = lagSend();

@@ -1,6 +1,6 @@
 {
   "name": "@nettsmed/chat-widget",
-  "version": "0.27.1",
+  "version": "0.28.0",
   "private": false,
   "license": "UNLICENSED",
   "repository": {
@@ -20,6 +20,7 @@
     "klosser",
     "bar",
     "panel",
+    "lese",
     "AGENTS-block.md"
   ],
   "scripts": {
@@ -67,6 +68,11 @@
       "default": "./panel/index.ts"
     },
     "./panel.css": "./panel/panel.css",
+    "./lese": {
+      "types": "./lese/index.ts",
+      "default": "./lese/index.ts"
+    },
+    "./lese.css": "./lese/lese.css",
     "./package.json": "./package.json"
   },
   "peerDependencies": {

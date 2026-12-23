@@ -42,6 +42,57 @@ on `ai` 6 and an app on `ai` 7 can both import it. A route handler that only wri
 `@nettsmed/chat-widget/bar/stream`, which has no React in its import graph. The widget (`.`) and `./server` stay on `ai ^6`; this contract does
 not change what they claim.
 
+## The thread's height
+
+On a computer the thread takes at most about a third of the window (34 %, never under 180px), so the page it is about stays
+in view. When there is more of it than that, a row over the thread has «Større» (72 %) and «Mindre». The choice holds until the
+page is loaded again. The phone's sheet has its own height and no such row.
+
+An app never sets the thread's height in its own CSS. The texts are `storre` and `mindre`.
+
+## A page of its own
+
+`onEgenSide` adds «Åpne på egen side» to the row over the thread, for an app that has a page for its conversations. The bar
+only tells the app; the app navigates.
+
+On that page the same component is the conversation: `visning="side"`. The thread fills the room its parent gives it, with
+the field under it, in one column of at most 720px, on every width. There is no pill, no sheet and nothing to close, and Esc
+does nothing. The parent is a flex column with a height of its own. `tom` is what stands there while nothing is asked.
+
+Keep the bar mounted in the app's shell and change only `visning`: a running answer then goes on when the bar becomes a page
+and when it becomes a bar again.
+
+## Earlier conversations
+
+`historikk` gives the bar the user's earlier conversations. The package draws «Ny samtale» and the list; the app stores them
+and decides who sees them.
+
+```tsx
+<AiBar
+  historikk={{
+    hent: (signal) => lesSamtaler(signal),      // [{ id, tittel, sist, sokbar? }], `sist` in ms
+    apne: async (id) => settTraad(await lesSamtale(id)),
+    ny: () => settTraad({ id: crypto.randomUUID(), turer: [] }),
+    slett: (id) => slettSamtale(id),            // leave it out and nothing can be deleted
+  }}
+  …
+/>
+```
+
+- **Where it is.** In the bar: a box over the field. On a phone: in the sheet, in place of the conversation. On a page: in
+  place of the conversation, and from 1,100px beside it.
+- **The list** is grouped (today, yesterday, last week, older) by the reader's own calendar. From six conversations it has a
+  search, which reads the title and `sokbar`: put every question in `sokbar`, so a conversation is found by anything that was
+  asked in it.
+- **When it is read.** When it is opened, and again when a question is asked or answered while it shows. The rows from before
+  stay while it is read.
+- **Rejecting is how the app says no.** `hent`, `apne` and `slett` each have a text of the bar's; the thrown error's own
+  message is never shown. `apne` resolves when the app has given the thread; only the last choice counts.
+- **Deleting** asks first, in the row. When the app deletes the conversation that is shown, it also shows another.
+- `apne` and `ny` can take the user away from a running answer. Give every thread an `id`, and the answer goes on where it
+  was asked: with its own thread the app gets it in `onTraadEndret` under that `id`, and must not show it in place of the one
+  the user chose. Only Stopp ends it.
+
 ## Answer text drawn by the app
 
 The package draws an answer as markdown, where a link to any host can be clicked and an image becomes a link. An app
@@ -526,7 +577,11 @@ What the app supplies:
 - `ekstra`: the app's own buttons on a finished answer (`gjelder`: `"endring"` by default, `"forklaring"`, `"alle"`).
   `kjor` returns what `godta` does, or `{ igjen: { handling, instruks? } }` for a new round on the suggestion
   (`bestilling.forslag`). `felt` asks for a line of text first.
+  `hoved: true` makes it the first and filled button, before «Lukk».
 - `renTekst`: how a text reads without its formatting. For showing only.
+- `friSlag: "forklaring"`: an answer to the free field is an explanation, for a reader who has no text to change.
+- `tegnForklaring(tekst)`: draws an explanation (markdown, links). `tekster.forbehold` is a line under it, for example that
+  AI made it. An explanation that was stopped or cut keeps its text.
 
 Rules for the app:
 
