@@ -427,7 +427,8 @@
   flex-wrap: wrap;
 }
 
-.cw-bar-composer[data-smal] .cw-bar-chip-slot:has(.cw-bar-ctx) {
+.cw-bar-composer[data-smal] .cw-bar-chip-slot:has(.cw-bar-ctx),
+.cw-bar-composer:not(.cw-bar-sheet *) .cw-bar-chip-slot[data-egen-rad]:has(.cw-bar-ctx) {
   flex: 0 0 100%;
   max-width: 100%;
 }

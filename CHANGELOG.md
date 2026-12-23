@@ -28,6 +28,15 @@ docs/lese.md and docs/bar-contract.md § The thread's height, § A page of its o
   `klosser/gjest/`). `./bar` and `./panel` export the same names as before.
 - An explanation in the inline card that was stopped or cut keeps its text.
 
+## [0.27.1] - 2026-12-23
+
+A context chip can be short. Nothing changes for an app that does not give `kort`.
+
+### Added
+- `KontekstElement.kort`: a short text (a reference) the chip shows instead of `label`. The whole name stays the chip's
+  title and what a screen reader hears. Two or more such chips have a row of their own above the field, so the text
+  being written keeps its width. See docs/bar-contract.md § Context chips.
+
 ## [0.27.0] - 2026-12-23
 
 The guest panel: the second format on the shared core [TSK-22683] (AR-1443). See docs/panel.md. Nothing changes for an app

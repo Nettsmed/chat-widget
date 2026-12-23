@@ -121,7 +121,12 @@ const FORSTE_VALGTE = ((chips: string) => (/^\d+$/.test(chips)
   new URLSearchParams(location.search).get("chips") ?? "",
 );
 
-const tilChip = (r: Oppgave): KontekstElement => ({ id: r.id, label: `${r.id} ${r.navn}` });
+/** `?kort=1` gives every chip its reference as the short text. */
+const KORT = new URLSearchParams(location.search).has("kort");
+
+const tilChip = (r: Oppgave): KontekstElement => ({
+  id: r.id, label: `${r.id} ${r.navn}`, ...(KORT ? { kort: r.id } : {}),
+});
 
 type RaderProps = {
   rader: readonly Oppgave[];
