@@ -1,0 +1,230 @@
+/* The chart in an answer (docs/graf.md). Reads the bar's tokens only (docs/bar-contract.md § The token list).
+   Series differ in lightness and in the line's dash, not in hue, so they hold without colour vision. */
+.cw-graf {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.cw-graf-tittel {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cw-graf-avlest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.cw-graf-verdi {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.cw-graf-merke {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: var(--radius-pill);
+}
+
+.cw-graf-flate {
+  min-width: 0;
+  overflow: hidden;
+  touch-action: pan-y;
+  border-radius: var(--radius-control);
+}
+
+.cw-graf-flate:focus-visible,
+.cw-graf-tabell summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.cw-graf-flate svg {
+  display: block;
+}
+
+.cw-graf-rute {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.cw-graf-rute[data-null="true"],
+.cw-graf-sikte {
+  stroke: color-mix(in srgb, var(--ink-muted) 60%, transparent);
+}
+
+.cw-graf-sikte {
+  stroke-dasharray: 3 3;
+}
+
+.cw-graf-tall {
+  font-size: 11px;
+  fill: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cw-graf-linje {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke: var(--primary);
+}
+
+.cw-graf-linje[data-serie="1"] {
+  stroke: var(--ink);
+  stroke-dasharray: 6 4;
+}
+
+.cw-graf-linje[data-serie="2"] {
+  stroke: color-mix(in srgb, var(--ink-muted) 75%, transparent);
+  stroke-dasharray: 1 5;
+}
+
+.cw-graf-prikk {
+  fill: var(--primary);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+.cw-graf-soyle {
+  fill: var(--primary);
+}
+
+.cw-graf-soyle:not([data-aktiv="true"]) {
+  opacity: 0.72;
+}
+
+.cw-graf-prikk[data-serie="1"],
+.cw-graf-soyle[data-serie="1"] {
+  fill: var(--ink);
+}
+
+.cw-graf-prikk[data-serie="2"],
+.cw-graf-soyle[data-serie="2"] {
+  fill: color-mix(in srgb, var(--ink-muted) 55%, transparent);
+}
+
+.cw-graf-merke,
+.cw-graf-strek {
+  background: var(--primary);
+}
+
+.cw-graf-merke[data-serie="1"],
+.cw-graf-strek[data-serie="1"] {
+  background: var(--ink);
+}
+
+.cw-graf-merke[data-serie="2"],
+.cw-graf-strek[data-serie="2"] {
+  background: color-mix(in srgb, var(--ink-muted) 55%, transparent);
+}
+
+.cw-graf-navn {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cw-graf-navn li {
+  margin: 0;
+  min-width: 0;
+}
+
+.cw-graf-navnet {
+  overflow-wrap: anywhere;
+}
+
+.cw-graf-rad {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(76px, auto);
+  align-items: center;
+  gap: 10px;
+}
+
+.cw-graf-rad .cw-graf-verdi {
+  text-align: right;
+}
+
+.cw-graf-spor {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  background: var(--surface-sunk);
+  border-radius: var(--radius-pill);
+}
+
+.cw-graf-strek {
+  position: absolute;
+  inset-block: 0;
+  min-width: 2px;
+  border-radius: var(--radius-pill);
+}
+
+.cw-graf-skjult {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cw-graf-note {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.cw-graf-tabell summary {
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.cw-graf-tabell > div {
+  overflow-x: auto;
+}
+
+.cw-graf-tabell table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.cw-graf-tabell th,
+.cw-graf-tabell td {
+  padding: 5px 8px 5px 0;
+  font-weight: 400;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+.cw-graf-tabell td,
+.cw-graf-tabell thead th:not(:first-child) {
+  text-align: right;
+}
+
+@media (pointer: coarse) {
+  .cw-graf-tabell summary {
+    padding: 12px 0;
+  }
+}

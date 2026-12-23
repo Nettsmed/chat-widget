@@ -27,6 +27,8 @@ the contract changed first.
 - The panel is for visitors: it tells the site what happened and never what was written, keeps a conversation in the tab
   only, leaves nothing for a visitor who asked nothing, and never sends the page's query or hash, not as a referrer
   either (`test/panel.test.tsx`, `test/send-fra-rute.test.ts`).
+- A chart draws only numbers from a tool's own answer: the model names columns, never values, and nothing is added up
+  (`test/graf.test.ts`, `docs/graf.md`).
 - The reading format never changes the document, puts the marked text into the words the model reads, and tells the site
   what happened, never what was written (`test/lese.test.tsx`).
 - `sendFraRute` shows no text of the server's about an error: the format's are in the visitor's language.

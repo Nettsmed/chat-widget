@@ -63,6 +63,15 @@
       "default": "./bar/kontrakt-test/index.ts"
     },
     "./bar.css": "./bar/bar.css",
+    "./graf": {
+      "types": "./kjerne/graf.ts",
+      "default": "./kjerne/graf.ts"
+    },
+    "./graf/react": {
+      "types": "./klosser/graf-inngang.ts",
+      "default": "./klosser/graf-inngang.ts"
+    },
+    "./graf.css": "./klosser/graf.css",
     "./panel": {
       "types": "./panel/index.ts",
       "default": "./panel/index.ts"

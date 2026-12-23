@@ -7,6 +7,9 @@ import {
   type RenderData,
 } from "../bar";
 import "../bar/bar.css";
+import { erGrafData, GRAF_DEL } from "../kjerne/graf";
+import { Graf, type GrafTekster } from "../klosser/graf-inngang";
+import "../klosser/graf.css";
 import { lagSend, RADER, SCENARIOER, tolkKommando, type DemoKontekst, type Oppgave, type Scenario } from "./data";
 import { Dikter, MenyKnapp, NyKnapp, Nylige, useSamtaler } from "./Mobil";
 import "./tokens.css";
@@ -92,8 +95,16 @@ const forsteScenario = (): Scenario => {
   return SCENARIOER.some(([k]) => k === s) ? (s as Scenario) : "normal";
 };
 
+const GRAF_TEKSTER: GrafTekster = {
+  visTabell: "Vis tallene",
+  ingenVerdi: "Ingen tall",
+  utvalg: (vist, totalt) => `Viser ${vist} av ${totalt}.`,
+};
+
 /** The app draws its own `data` parts; the package only gives them a slot. */
-const renderData: RenderData = (del) => (del.navn === "forslag" ? (
+const renderData: RenderData = (del) => (del.navn === GRAF_DEL ? (
+  erGrafData(del.verdi) ? <Graf graf={del.verdi} sprak="nb-NO" tekster={GRAF_TEKSTER} /> : null
+) : del.navn === "forslag" ? (
   // A filled button with the app's own class, in a CSS layer as Tailwind's are: the bar must leave its colour alone.
   <div className="demo-card"><button type="button" className="demo-knapp">{String(del.verdi)}</button></div>
 ) : (

@@ -26,6 +26,7 @@ language never meets a Norwegian text it did not choose.
 | `@nettsmed/chat-widget/kjerne` | the engine without a UI: a route handler, a script, or a surface of the app's own |
 | `@nettsmed/chat-widget/kjerne/react` | the same as hooks: `useSamtale`, `useStaINederst`, `useSvarMelding` |
 | `@nettsmed/chat-widget/bar`, `/bar/stream`, `/bar.css` | the dashboard bar ([bar-contract.md](bar-contract.md)) |
+| `@nettsmed/chat-widget/graf`, `/graf/react`, `/graf.css` | a chart of numbers a tool returned ([graf.md](graf.md)): the tool in the core, the drawing a shared part |
 | `@nettsmed/chat-widget/panel`, `/panel.css` | the guest panel for a public site ([panel.md](panel.md)) |
 | `@nettsmed/chat-widget/lese`, `/lese.css` | the reading format for a document ([lese.md](lese.md)) |
 

@@ -15,13 +15,24 @@ The reading format on a page that learns who reads it after it is shown [TSK-226
 - `LesehjelpHandle.glem()`: forgets the conversation, here and in the tab, for a site's log out.
 
 ### Fixed
-- A screen reader hears a finished answer as words. It heard the markdown: «stjerne stjerne», the dashes of a table and the
+- A screen reader hears a finished answer as words. It heard the markdown: «asterisk asterisk», the dashes of a table and the
   address of every link. In all formats.
 - The field at the foot steps aside while the card at the marked text is open. It could lie over the card's buttons.
 - A link in an answer to an empty anchor (`<span id="pkt-3.3"></span>` before a heading) shows and focuses the heading. The
   mark was on the empty element, where nobody saw it.
 - `./server` loads in a route bundled to CommonJS (esbuild `format: "cjs"`). It threw before the first request, also for an
   app that never uses OpenAI.
+
+## [0.29.0] - 2026-12-23
+
+Charts in an answer: one tool for every chat. See docs/graf.md. Nothing changes for an app that does not add it.
+
+### Added
+- `@nettsmed/chat-widget/graf`: `GRAF_VERKTOY` (the tool's name, description and JSON Schema) and `lagGrafKilder`, which
+  draws the numbers another tool has already returned. The model chooses the columns and never writes a number.
+- `@nettsmed/chat-widget/graf/react` with `Graf`, and `@nettsmed/chat-widget/graf.css`: lines and bars over time, bars for
+  names, up to three series, light and dark from the bar's tokens, with keyboard reading and a table.
+- The demo scenario «Grafer» and `demo/graf-probe.mjs`.
 
 ## [0.28.0] - 2026-12-23
 
