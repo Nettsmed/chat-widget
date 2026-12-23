@@ -89,8 +89,9 @@ and decides who sees them.
 - **Rejecting is how the app says no.** `hent`, `apne` and `slett` each have a text of the bar's; the thrown error's own
   message is never shown. `apne` resolves when the app has given the thread; only the last choice counts.
 - **Deleting** asks first, in the row. When the app deletes the conversation that is shown, it also shows another.
-- `apne` and `ny` take the user away from a running answer. An app with its own thread stops it (`ref.stopp()`); one with a
-  store lets it run.
+- `apne` and `ny` can take the user away from a running answer. Give every thread an `id`, and the answer goes on where it
+  was asked: with its own thread the app gets it in `onTraadEndret` under that `id`, and must not show it in place of the one
+  the user chose. Only Stopp ends it.
 
 ## Answer text drawn by the app
 
