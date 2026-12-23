@@ -1,11 +1,12 @@
 // A fake app for the demo: a small command reader (like Utsikt's Superskriv) and a `send` that plays the prototype's
 // scenarios. Nothing here is part of the package.
+import { GRAF_DEL, lagGrafKilder } from "../kjerne/graf";
 import type { BarHendelse, GrepUtfall, KontekstElement, Send, TolkKommando, Tolking } from "../bar";
 
-export type Scenario = "normal" | "treg" | "feil" | "brudd" | "lang" | "kode";
+export type Scenario = "normal" | "treg" | "feil" | "brudd" | "lang" | "kode" | "graf";
 export const SCENARIOER: [Scenario, string][] = [
   ["normal", "Normalt"], ["treg", "Tregt verktøy"], ["feil", "Feil før svar"], ["brudd", "Brudd midt i svaret"],
-  ["lang", "Langt svar"], ["kode", "Kode og forslag"],
+  ["lang", "Langt svar"], ["kode", "Kode og forslag"], ["graf", "Grafer"],
 ];
 
 export type Oppgave = { id: string; navn: string; status: string; review: string; pri: string };
@@ -137,6 +138,26 @@ async function* ord(tekst: string, andel: number, signal: AbortSignal): AsyncGen
   }
 }
 
+/** Made-up answers from an app's own tools, drawn through the package's tool as a model would ask for it. */
+function* demoGrafer(): Generator<BarHendelse> {
+  const kilder = lagGrafKilder();
+  kilder.husk("omsetning", { data: { punkter: [212_400, 226_150, 219_800, null, 268_300, 301_750].map((kr, i) => ({
+    dato: `2026-${String(i + 7).padStart(2, "0")}-28`, sumOre: kr === null ? null : kr * 100, fjorOre: (190_000 + i * 9_000) * 100, antall: 14 + i * 2,
+  })) } });
+  kilder.husk("timer", { rader: [["Fjordheim Bakeri", 4_350], ["Nordlys Regnskap og Rådgivning AS", 2_715], ["Lia Gård", 1_080]]
+    .map(([navn, minutter]) => ({ kunde: { navn }, minutter })) });
+  const bestillinger = [
+    { verktoy: "omsetning", x: "dato", serier: [{ felt: "sumOre", navn: "I år" }], tittel: "Omsetning siste 6 måneder", akseNavn: "Måned", enhet: "ore" },
+    { verktoy: "omsetning", x: "dato", serier: [{ felt: "sumOre", navn: "I år" }, { felt: "fjorOre", navn: "I fjor" }], tittel: "I år mot i fjor", akseNavn: "Måned", enhet: "ore", graftype: "soyle" },
+    { verktoy: "timer", x: "kunde.navn", serier: [{ felt: "minutter", navn: "Timer" }], tittel: "Timer per kunde", akseNavn: "Kunde", enhet: "minutter", antall: 2 },
+  ];
+  for (const b of bestillinger) {
+    const u = kilder.lag(b);
+    if (u.ok) yield { type: "data", navn: GRAF_DEL, verdi: u.graf };
+    else yield { type: "feil", melding: u.feil };
+  }
+}
+
 const forsok = new Map<string, number>();
 
 /** `scenario` returns the scenario in effect now. A retry of the same question always goes through normally. */
@@ -163,6 +184,7 @@ export function lagSend(scenario: () => Scenario): Send<DemoKontekst> {
       return;
     }
     if (sc === "kode") yield { type: "data", navn: "forslag", verdi: "Godkjenn" };
+    if (sc === "graf") yield* demoGrafer();
     if (sc === "lang") yield { type: "data", navn: "oppgaver", verdi: ["TSK-22683", "TSK-22655", "TSK-22640"] };
     yield { type: "ferdig", id: `svar-${n}` };
   };

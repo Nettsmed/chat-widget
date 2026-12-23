@@ -1,6 +1,6 @@
 {
   "name": "@nettsmed/chat-widget",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "private": false,
   "license": "UNLICENSED",
   "repository": {
@@ -62,6 +62,15 @@
       "default": "./bar/kontrakt-test/index.ts"
     },
     "./bar.css": "./bar/bar.css",
+    "./graf": {
+      "types": "./kjerne/graf.ts",
+      "default": "./kjerne/graf.ts"
+    },
+    "./graf/react": {
+      "types": "./klosser/graf-inngang.ts",
+      "default": "./klosser/graf-inngang.ts"
+    },
+    "./graf.css": "./klosser/graf.css",
     "./panel": {
       "types": "./panel/index.ts",
       "default": "./panel/index.ts"
