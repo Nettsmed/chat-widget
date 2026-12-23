@@ -48,10 +48,49 @@ On a computer the thread takes at most about a third of the window (34 %, never 
 in view. When there is more of it than that, a row over the thread has «Større» (72 %) and «Mindre». The choice holds until the
 page is loaded again. The phone's sheet has its own height and no such row.
 
-`onEgenSide` adds «Åpne på egen side» to the row, for an app that has a page for its conversations. The bar only tells the
-app: the app navigates, and shows the same thread there. The texts are `storre`, `mindre` and `egenSide`.
+An app never sets the thread's height in its own CSS. The texts are `storre` and `mindre`.
 
-An app never sets the thread's height in its own CSS.
+## A page of its own
+
+`onEgenSide` adds «Åpne på egen side» to the row over the thread, for an app that has a page for its conversations. The bar
+only tells the app; the app navigates.
+
+On that page the same component is the conversation: `visning="side"`. The thread fills the room its parent gives it, with
+the field under it, in one column of at most 720px, on every width. There is no pill, no sheet and nothing to close, and Esc
+does nothing. The parent is a flex column with a height of its own. `tom` is what stands there while nothing is asked.
+
+Keep the bar mounted in the app's shell and change only `visning`: a running answer then goes on when the bar becomes a page
+and when it becomes a bar again.
+
+## Earlier conversations
+
+`historikk` gives the bar the user's earlier conversations. The package draws «Ny samtale» and the list; the app stores them
+and decides who sees them.
+
+```tsx
+<AiBar
+  historikk={{
+    hent: (signal) => lesSamtaler(signal),      // [{ id, tittel, sist, sokbar? }], `sist` in ms
+    apne: async (id) => settTraad(await lesSamtale(id)),
+    ny: () => settTraad({ id: crypto.randomUUID(), turer: [] }),
+    slett: (id) => slettSamtale(id),            // leave it out and nothing can be deleted
+  }}
+  …
+/>
+```
+
+- **Where it is.** In the bar: a box over the field. On a phone: in the sheet, in place of the conversation. On a page: in
+  place of the conversation, and from 1,100px beside it.
+- **The list** is grouped (today, yesterday, last week, older) by the reader's own calendar. From six conversations it has a
+  search, which reads the title and `sokbar`: put every question in `sokbar`, so a conversation is found by anything that was
+  asked in it.
+- **When it is read.** When it is opened, and again when a question is asked or answered while it shows. The rows from before
+  stay while it is read.
+- **Rejecting is how the app says no.** `hent`, `apne` and `slett` each have a text of the bar's; the thrown error's own
+  message is never shown. `apne` resolves when the app has given the thread; only the last choice counts.
+- **Deleting** asks first, in the row. When the app deletes the conversation that is shown, it also shows another.
+- `apne` and `ny` take the user away from a running answer. An app with its own thread stops it (`ref.stopp()`); one with a
+  store lets it run.
 
 ## Answer text drawn by the app
 

@@ -60,3 +60,21 @@ export const EgenSideIkon = () => (
     <path d="M9.5 2.5h4v4M13.5 2.5 8 8M7 3.5H3.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V9" />
   </svg>
 );
+
+/** A clock that runs backwards: earlier conversations. */
+export const HistorikkIkon = () => (
+  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" {...STREK}>
+    <path d="M3.4 6.2A6.3 6.3 0 1 1 2.7 9M3 2.8v3.6h3.6M9 5.6V9l2.4 1.6" />
+  </svg>
+);
+
+/** A plus: a new conversation. */
+export const NyIkon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" {...STREK}><path d="M8 3v10M3 8h10" /></svg>
+);
+
+export const SlettIkon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" {...STREK}>
+    <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5M7 7v3.5M9 7v3.5" />
+  </svg>
+);

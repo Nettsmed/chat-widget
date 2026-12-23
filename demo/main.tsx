@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   AiBar, KontekstTast, erKontekstTast, erMac, jobbTilSamtale, lagSamtaleLager, useErMobil, useKontekstRad,
-  type AiBarHandle, type SamtaleLager, type KontekstElement, type RenderData,
+  type AiBarHandle, type BarTraad, type HistorikkKilde, type HistorikkRad, type SamtaleLager, type KontekstElement,
+  type RenderData,
 } from "../bar";
 import "../bar/bar.css";
 import { lagSend, RADER, SCENARIOER, tolkKommando, type DemoKontekst, type Oppgave, type Scenario } from "./data";
@@ -47,8 +48,39 @@ function lagDemoLager(): SamtaleLager {
   return lager;
 }
 
-/** `?egenside=1` gives the conversation the button to a page of its own. */
-const EGEN_SIDE = new URLSearchParams(location.search).has("egenside");
+/** `?egenside=1` gives the conversation the button to a page of its own, and `?egenside=side` starts there. */
+const EGEN_SIDE = new URLSearchParams(location.search).get("egenside");
+
+/** `?historikk=9` gives nine earlier conversations, one more day back for each. `&hent=feil` cannot read them. */
+const TIDLIGERE = Number(new URLSearchParams(location.search).get("historikk")) || 0;
+const SPURT = [
+  "Hva haster i dag?", "Oppsummer kvartalsmøtet", "Hvilke kunder har ikke svart på tilbudet vi sendte før jul?",
+  "Finn ledige rom neste uke", "Hvor mye tid brukte vi på nettbutikken?", "Hvem er ansvarlig for årsmøtet?",
+];
+
+/** The app's side of the history: where conversations are kept. Here a list in memory. */
+function useDemoHistorikk(vis: (t: BarTraad) => void): HistorikkKilde | undefined {
+  const [rader] = useState<HistorikkRad[]>(() => Array.from({ length: TIDLIGERE }, (_, i) => ({
+    id: `gammel-${i}`, tittel: SPURT[i % SPURT.length]!, sist: Date.now() - i * 86_400_000 - 60_000,
+    sokbar: i === 3 ? "og hvilke av dem har projektor" : "",
+  })));
+  const siste = useRef(vis);
+  siste.current = vis;
+  return useMemo(() => (TIDLIGERE ? {
+    hent: async () => {
+      await new Promise((f) => { setTimeout(f, 150); });
+      if (new URLSearchParams(location.search).get("hent") === "feil") throw new Error("503");
+      return [...rader];
+    },
+    apne: async (id) => {
+      await new Promise((f) => { setTimeout(f, 150); });
+      const r = rader.find((x) => x.id === id)!;
+      siste.current({ id, turer: [{ id: `${id}-1`, sporsmal: r.tittel, statuser: [], tekst: `Svaret på «${r.tittel}».`, data: [], tilstand: "ferdig" }] });
+    },
+    ny: () => siste.current({ id: crypto.randomUUID(), turer: [] }),
+    slett: async (id) => { rader.splice(rader.findIndex((r) => r.id === id), 1); },
+  } : undefined), [rader]);
+}
 
 const START: Oppgave = {
   id: "TSK-22683", navn: "Prototype felles AI-UI/UX: Utsikt først, så felles kode", status: "Next action",
@@ -149,6 +181,8 @@ function Demo() {
   const bar = useRef<AiBarHandle>(null);
   const mobil = useErMobil(MOBIL_BREDDE);
   const samtaler = useSamtaler();
+  const [apnet, settApnet] = useState<BarTraad>({ turer: [] });
+  const historikk = useDemoHistorikk((t) => { bar.current?.stopp(); settApnet(t); });
   const lager = useMemo(() => {
     const l = JOBBER || FERDIG ? lagDemoLager() : null;
     // For the probes: they start a second conversation without a ☰ menu.
@@ -156,6 +190,7 @@ function Demo() {
     return l;
   }, []);
   const [nylige, settNylige] = useState(false);
+  const [side, settSide] = useState(EGEN_SIDE === "side");
   const { alle, status } = samtaler;
   const venter = alle.filter((t) => status(t) === "Ferdig, ikke lest").length;
   const [rader, settRader] = useState(RADER);
@@ -180,7 +215,8 @@ function Demo() {
         </select>
       </nav>
       <main className="demo-main">
-        <div className="demo-scroll">
+        {side ? <button type="button" className="demo-tilbake" onClick={() => settSide(false)}>Tilbake</button> : null}
+        <div className="demo-scroll" hidden={side}>
           <OppgaveVisning oppgave={oppgave} />
           <Rader rader={rader} valgte={valgte} veksle={veksle} />
         </div>
@@ -195,14 +231,19 @@ function Demo() {
           onFjernKontekst={(id) => settValgteIder((v) => v.filter((x) => x !== id))}
           renderData={renderData}
           ref={bar}
-          {...(lager ? { samtaler: lager } : { traad: samtaler.traad, onTraadEndret: samtaler.lagre })}
+          {...(historikk ? { historikk, traad: apnet, onTraadEndret: settApnet }
+            : lager ? { samtaler: lager } : { traad: samtaler.traad, onTraadEndret: samtaler.lagre })}
+          visning={side ? "side" : "bar"}
+          tom={<p>Hva lurer du på?</p>}
           onVelgSamtale={samtaler.velg}
-          {...(EGEN_SIDE ? { onEgenSide: () => { document.title = "Egen side"; } } : {})}
+          {...(EGEN_SIDE ? { onEgenSide: () => settSide(true) } : {})}
           onApenEndret={samtaler.apenEndret}
           startforslag={STARTFORSLAG}
           feltVerktoy={mobil ? <Dikter bar={bar} /> : null}
-          arkVenstre={<MenyKnapp antall={venter} onClick={() => { bar.current?.lukk(); settNylige(true); }} />}
-          arkHoyre={<NyKnapp onClick={() => { if (lager) lager.ny(); else samtaler.ny(); bar.current?.fokuser(); }} />}
+          {...(historikk ? {} : {
+            arkVenstre: <MenyKnapp antall={venter} onClick={() => { bar.current?.lukk(); settNylige(true); }} />,
+            arkHoyre: <NyKnapp onClick={() => { if (lager) lager.ny(); else samtaler.ny(); bar.current?.fokuser(); }} />,
+          })}
         />
         {nylige ? (
           <Nylige samtaler={samtaler} bar={bar} lukk={() => settNylige(false)} />

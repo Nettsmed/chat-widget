@@ -56,7 +56,7 @@ for (const [width, height] of [[1440, 900], [1280, 700], [1024, 560]]) {
   const igjen = await maal(page);
   krev(`${navn} «Mindre» går tilbake`, igjen.hoyde === liten.hoyde && igjen.fraBunn <= 1, igjen);
   await knapp(page, "Åpne på egen side").click();
-  krev(`${navn} «Åpne på egen side» sier fra til appen`, (await page.title()) === "Egen side", await page.title());
+  krev(`${navn} «Åpne på egen side» sier fra til appen`, (await page.locator('.cw-bar[data-visning="side"]').count()) === 1, null);
   const sideveis = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   krev(`${navn} ingen sideveis rulling`, sideveis <= 0, sideveis);
   await page.close();

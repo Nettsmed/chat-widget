@@ -28,3 +28,30 @@ export type FeltTekster = {
 };
 
 export type ArkTekster = Pick<TraadTekster, "arkTittel" | "lukk">;
+
+/** The list of earlier conversations. */
+export type HistorikkTekster = Pick<TraadTekster, "provIgjen"> & {
+  nySamtale: string;
+  /** The button that shows the list, and the list's name. */
+  historikk: string;
+  historikkSok: string;
+  historikkHenter: string;
+  historikkTom: string;
+  historikkIngenTreff: string;
+  historikkFeil: string;
+  historikkApneFeil: string;
+  historikkSlettFeil: string;
+  iDag: string;
+  iGaar: string;
+  sisteUke: string;
+  eldre: string;
+  slett: string;
+  /** The button on a row, and the question before it goes: `{tittel}`. */
+  slettRad: string;
+  slettSporsmal: string;
+  avbryt: string;
+  /** The language of the list's times and dates (BCP 47). */
+  datosprak: string;
+};
+
+export const fyllTekst = (mal: string, tittel: string) => mal.replaceAll("{tittel}", tittel);

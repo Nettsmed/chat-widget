@@ -36,6 +36,8 @@ the contract changed first.
   (`data-cw-bar-las`) holds for any number of sheets.
 - Hiding or unmounting the bar, a new conversation and a page change never abort a running answer when the bar has a
   store; only Stopp does (`avbruddArsak`). An event of one conversation never lands in another.
+- The app stores earlier conversations and says who sees them; the bar draws the list, never deletes without asking, and
+  never shows a thrown error's message (`test/historikk.test.tsx`).
 - Every export of `./bar` stays (`test/kjerne-eksport.test.ts`); an existing assert is never weakened to make a change pass.
 
 Checks: `npm run typecheck`, `npm test` and `npm run probes` (every `demo/*-probe.mjs`, in a real browser). CI runs all

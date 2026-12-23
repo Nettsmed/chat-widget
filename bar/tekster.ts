@@ -1,5 +1,6 @@
 // Every text the bar shows. All are props (`tekster`) with these Norwegian defaults.
 import { FEIL_UTEN_SLUTT } from "../kjerne/strom";
+import type { HistorikkTekster } from "../klosser/tekster";
 
 export type BarTekster = {
   /** Placeholder and accessible name of the field. */
@@ -74,7 +75,7 @@ export type BarTekster = {
   kontekstFlereFjernet: string;
   /** The row hint of a chosen row: «⌘E fjern». */
   kontekstTastFjern: string;
-};
+} & Omit<HistorikkTekster, "provIgjen">;
 
 export const STANDARD_TEKSTER: BarTekster = {
   plassholder: "Kommando eller spørsmål",
@@ -122,4 +123,22 @@ export const STANDARD_TEKSTER: BarTekster = {
   kontekstFlereLagtTil: "{n} lagt til",
   kontekstFlereFjernet: "{n} fjernet",
   kontekstTastFjern: "fjern",
+  nySamtale: "Ny samtale",
+  historikk: "Tidligere samtaler",
+  historikkSok: "Søk i det du har spurt om",
+  historikkHenter: "Henter samtalene …",
+  historikkTom: "Ingen tidligere samtaler ennå.",
+  historikkIngenTreff: "Ingen treff.",
+  historikkFeil: "Fikk ikke hentet samtalene.",
+  historikkApneFeil: "Fikk ikke åpnet samtalen. Prøv igjen.",
+  historikkSlettFeil: "Fikk ikke slettet samtalen. Prøv igjen.",
+  iDag: "I dag",
+  iGaar: "I går",
+  sisteUke: "Siste uke",
+  eldre: "Eldre",
+  slett: "Slett",
+  slettRad: "Slett «{tittel}»",
+  slettSporsmal: "Slette «{tittel}»?",
+  avbryt: "Avbryt",
+  datosprak: "nb-NO",
 };

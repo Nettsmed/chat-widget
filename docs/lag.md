@@ -5,7 +5,7 @@ One package, three layers. A fix in a lower layer reaches every format in the ne
 | Layer | Folder | Holds | Knows |
 |---|---|---|---|
 | Core | `kjerne/` | the stream, one conversation (send, stop, retry, a cut connection), the store that keeps conversations, `sendFraRute` | nothing else: no React, no CSS, no `ai`, no server |
-| Shared parts | `klosser/` | the thread, the field, Send and Stopp, the phone's sheet, the inline card (`klosser/inline/`), a visitor's conversation in the tab (`klosser/gjest/`), staying at the bottom, what a screen reader hears, the tokens | the core |
+| Shared parts | `klosser/` | the thread, the field, Send and Stopp, the phone's sheet, the inline card (`klosser/inline/`), the list of earlier conversations (`klosser/historikk/`), a visitor's conversation in the tab (`klosser/gjest/`), staying at the bottom, what a screen reader hears, the tokens | the core |
 | Formats | `bar/`, `panel/`, `lese/` | what makes one surface different: commands and context in the bar, the corner button and the greeting in the panel, the marked text and the field at the foot in the reading format | the core and the shared parts, never another format |
 
 `test/lag.test.ts` holds the rule. `server/` stands beside them and is reached over HTTP only.

@@ -6,6 +6,7 @@
  */
 
 @import "../klosser/inline/inline.css";
+@import "../klosser/historikk/historikk.css";
 
 .cw-bar {
   color: var(--ink);
@@ -44,6 +45,7 @@
 /* ---------- field and hint line ---------- */
 
 .cw-bar-input {
+  position: relative;
   padding: 6px 12px 12px;
 }
 
@@ -569,6 +571,152 @@
 
 .cw-bar-thread[data-stor="true"] {
   max-height: 72vh;
+}
+
+/*
+ * The conversation as a page (`visning="side"`): it fills its parent, and thread and field share a column that is easy to
+ * read. The thread scrolls at the page's edge, so its padding makes the column.
+ */
+.cw-bar[data-visning="side"] {
+  flex: 1;
+  min-height: 0;
+}
+
+.cw-bar[data-visning="side"] .cw-bar-thread-wrap {
+  flex: 1;
+  border-bottom: 0;
+}
+
+.cw-bar[data-visning="side"] .cw-bar-thread {
+  flex: 1;
+  max-height: none;
+  font-size: 16px;
+}
+
+.cw-bar[data-visning="side"] .cw-bar-message[data-rolle="assistent"] {
+  max-width: none;
+}
+
+.cw-bar-tom {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cw-bar[data-visning="side"] .cw-bar-thread,
+.cw-bar[data-visning="side"] .cw-bar-tom,
+.cw-bar[data-visning="side"] .cw-bar-input,
+.cw-bar[data-visning="side"] .cw-bar-statuspiller {
+  padding-inline: max(16px, calc((100% - 720px) / 2));
+}
+
+@media (hover: none) {
+  .cw-bar[data-visning="side"] .cw-bar-key {
+    display: none;
+  }
+}
+
+/* On a phone the field has a row of its own, and the buttons one under it: beside them it holds two words. */
+@media (max-width: 500px) {
+  .cw-bar[data-visning="side"] .cw-bar-composer {
+    flex-wrap: wrap;
+  }
+
+  .cw-bar[data-visning="side"] .cw-bar-field-slot {
+    order: -1;
+    flex: 1 0 100%;
+  }
+
+  .cw-bar[data-visning="side"] .cw-bar-tool-slot,
+  .cw-bar[data-visning="side"] .cw-bar-composer:not(:has(.cw-bar-tool-slot)) .cw-bar-send {
+    margin-left: auto;
+  }
+}
+
+/* ---------- earlier conversations ---------- */
+
+/* In the bar: over the field, against its right edge, where the button is. */
+.cw-hist-boks {
+  position: absolute;
+  right: 12px;
+  bottom: calc(100% - 2px);
+  z-index: 30;
+  width: min(400px, calc(100% - 24px));
+  max-height: min(56vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-block);
+  box-shadow: var(--shadow-raised);
+}
+
+/* In place of the conversation: a narrow page, and the phone's sheet. */
+.cw-hist-flate {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cw-bar[data-visning="side"] .cw-hist-flate {
+  padding-inline: max(0px, calc((100% - 744px) / 2));
+}
+
+/* Beside it, on a wide page. Every other part has its own row, whether the ones above it are there or not. */
+.cw-bar[data-historikk="fast"] {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+
+.cw-bar[data-historikk="fast"] > * {
+  grid-column: 2;
+}
+
+.cw-bar[data-historikk="fast"] > .cw-hist-fast {
+  grid-column: 1;
+  grid-row: 1 / -1;
+}
+
+.cw-bar[data-historikk="fast"] > .cw-bar-thread-wrap,
+.cw-bar[data-historikk="fast"] > .cw-bar-tom {
+  grid-row: 2;
+}
+
+.cw-bar[data-historikk="fast"] > .cw-bar-statuspiller {
+  grid-row: 3;
+}
+
+.cw-bar[data-historikk="fast"] > .cw-bar-input {
+  grid-row: 4;
+}
+
+.cw-hist-fast {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-right: 1px solid var(--line);
+}
+
+.cw-hist-topp {
+  padding: 12px 12px 0;
+}
+
+.cw-hist-topp .cw-hist-knapp {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (pointer: coarse) {
+  .cw-bar[data-visning="side"] .cw-bar-icon,
+  .cw-bar[data-visning="side"] .cw-bar-send {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 /*
