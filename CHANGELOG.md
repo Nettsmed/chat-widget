@@ -4,6 +4,17 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-23
+
+Charts in an answer: one tool for every chat. See docs/graf.md. Nothing changes for an app that does not add it.
+
+### Added
+- `@nettsmed/chat-widget/graf`: `GRAF_VERKTOY` (the tool's name, description and JSON Schema) and `lagGrafKilder`, which
+  draws the numbers another tool has already returned. The model chooses the columns and never writes a number.
+- `@nettsmed/chat-widget/graf/react` with `Graf`, and `@nettsmed/chat-widget/graf.css`: lines and bars over time, bars for
+  names, up to three series, light and dark from the bar's tokens, with keyboard reading and a table.
+- The demo scenario «Grafer» and `demo/graf-probe.mjs`.
+
 ## [0.28.0] - 2026-12-23
 
 The reading format, earlier conversations, and a bar that leaves more of the page in view [TSK-22683] (AR-1464). See
