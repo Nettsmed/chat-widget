@@ -143,6 +143,14 @@ for (const [navn, vp, touch] of [["390", { width: 390, height: 844 }, true], ["1
   await trykk(page.getByRole("button", { name: "Hjelpeartikkel" }));
   await page.waitForTimeout(300);
   await bilde(page, `${navn}-10-hjelp`);
+  await page.locator("#sporrefelt").fill("Koden virker ikke");
+  await page.locator("#sporrefelt").press("Enter");
+  await panel.waitFor();
+  await page.waitForFunction(() => /Koden regnes ut/.test(document.querySelector(".cw-lese")?.textContent ?? ""), null, { timeout: 15000 });
+  sjekk(`${navn} artikkelen har samme felt nederst`, true);
+  await page.waitForTimeout(300);
+  await bilde(page, `${navn}-12-hjelp-panel`);
+  await trykk(panel.getByRole("button", { name: "Lukk" }));
   await marker(page, "h3-3");
   await page.locator(".cw-inline-pille").waitFor();
   await trykk(page.locator(".cw-inline-pille"));

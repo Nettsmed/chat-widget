@@ -44,7 +44,7 @@ function Seksjon({ del, avtale }: { del: Del; avtale: boolean }) {
   );
 }
 
-/** The agreement's field at the foot. It gives way to the signing and to an open panel. */
+/** The field at the foot, the same on both. It gives way to an open panel, and on an agreement to the signing. */
 function Felt({ dok, sporr, apne, skjult }: { dok: Dok; sporr: (t: string) => void; apne: () => void; skjult: boolean }) {
   const [tekst, sett] = useState("");
   const [parkert, settParkert] = useState(false);
@@ -122,7 +122,6 @@ function Dokument({ id, utfall }: { id: DokId; utfall: () => Utfall }) {
           <p className="tips">
             <span className="mus">Marker tekst for å spørre om den.</span>
             <span className="finger">Hold fingeren på et ord for å markere og spørre.</span>
-            {avtale ? null : <button type="button" className="spor" onClick={() => hjelp.current?.apne()}>Spør KI</button>}
           </p>
         </header>
         {dok.deler.map((d) => <Seksjon key={d.id} del={d} avtale={avtale} />)}
@@ -130,9 +129,7 @@ function Dokument({ id, utfall }: { id: DokId; utfall: () => Utfall }) {
         <Lesehjelp ref={hjelp} dokument={ark} send={send} handlinger={dok.handlinger} startforslag={dok.start}
           tekster={tekster} sted={sted} onApen={settApen} />
       </article>
-      {avtale ? (
-        <Felt dok={dok} skjult={apen} apne={() => hjelp.current?.apne()} sporr={(t) => hjelp.current?.sporr(t)} />
-      ) : null}
+      <Felt dok={dok} skjult={apen} apne={() => hjelp.current?.apne()} sporr={(t) => hjelp.current?.sporr(t)} />
       <p className="melding" role="status" data-vis={melding ? "" : undefined}>{melding}</p>
     </div>
   );
