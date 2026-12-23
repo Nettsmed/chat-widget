@@ -2,7 +2,7 @@
 
 For a document someone reads: an agreement, a help article. Three parts, one component:
 
-- **A field at the foot** of the window, over the text. A question there opens the panel.
+- **A field at the foot** of the window, over the text. A question there opens the panel. It steps aside while the card or the panel is open.
 - **A card at the marked text.** The reader marks a passage, asks, and gets the answer beside it. The document never changes.
 - **A panel** to ask on in. «Spør videre» takes the marked text, the question and its answer there. On a computer it stands
   beside the text and moves the page aside; on a phone it is the bar's sheet.
@@ -47,13 +47,27 @@ by it and scrolls with it. An ancestor with a `transform` or `filter` takes the 
 | `handlinger` | Buttons on the card, beside the free question: `{ id, navn, sporsmal }`. `sporsmal` is what is sent and what the panel shows |
 | `startforslag` | Questions to start with in the panel. A press asks at once |
 | `lagring` | The key the conversation is kept under in this tab, one per document. `false`: kept nowhere |
+| `eier` | Who the conversation belongs to, for a page that learns it after it is shown (§ A reader who logs in) |
+| `spalte` | A selector in the document: the text's own column, when the document is wider than it. The field stands over it |
 | `viker` | A selector: while that element is in view, the field at the foot is gone. For the part that needs the foot to itself, such as the signing |
 | `mobilBredde` | Below this width (px, 760) the panel is a sheet, and so it is on a phone on its side |
 | `maksTegn` | The most characters in a question (1,500) |
 | `snarveier` | `false`: no ⌘J |
 | `renderTekst`, `renderData` | Draw an answer or its `data` parts with the site's own components |
 | `onHendelse` | `apnet`, `spurt`, `spurt-markert`, for the site's statistics. Never what was written |
-| `ref` | `apne()`, `lukk()`, `veksle()`, `sporr(tekst)`, for a menu or a command palette of the site's own |
+| `ref` | `apne()`, `lukk()`, `veksle()`, `sporr(tekst)`, for a menu or a command palette of the site's own, and `glem()` for its log out |
+
+## A reader who logs in
+
+A static page does not know who reads it until the browser has asked. Give `eier` when the answer comes: an opaque id from
+the server, never a name or an address. The conversation is then kept under `cw-lese:<lagring>:<eier>`.
+
+- **From no owner to one**, the panel and what is written in it stay, and the questions so far go on after what that login
+  has asked before. An answer that runs is first ended and kept under the key it was asked with.
+- **From one owner to another, or to none**, the panel is new and empty.
+- **Send the id with the question** (`kobling.headers`) and let the server use what belongs to the login only when it
+  matches. Then no such answer can be kept where someone else reads it.
+- **On log out** call `glem()`. A site that finds the login gone on the next page removes every `cw-lese:<lagring>:` key.
 
 ## Tokens
 

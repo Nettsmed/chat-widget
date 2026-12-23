@@ -2,7 +2,7 @@
 // The reading format (docs/lese.md), for a document someone reads: a field at the foot, the answer about marked text in a
 // card by the text, and a panel to ask on in. It never changes the document.
 import {
-  useCallback, useImperativeHandle, useMemo, useRef, type MouseEvent, type ReactNode, type Ref, type RefObject,
+  useCallback, useImperativeHandle, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref, type RefObject,
 } from "react";
 import { Inline } from "../klosser/inline/Inline";
 import {
@@ -35,6 +35,8 @@ export type LesehjelpHandle = {
   veksle(): void;
   /** Opens the panel and asks. False while an answer runs: the panel opens, and nothing is sent. */
   sporr(tekst: string): boolean;
+  /** Closes the panel and forgets the conversation, here and in the tab. For a site's log out. */
+  glem(): void;
 };
 
 export type LesehjelpProps = {
@@ -55,6 +57,14 @@ export type LesehjelpProps = {
   startforslag?: readonly string[];
   /** The key the conversation is kept under in this tab: one per document or language. `false`: not kept. */
   lagring?: string | false;
+  /**
+   * Who the conversation belongs to, on a page that learns it after it is shown (an opaque id, never a name): it is kept
+   * under `lagring` and this. When it comes, the panel stays as it is and what was asked so far goes with it. Another
+   * owner, or none again, gets a new and empty panel.
+   */
+  eier?: string | undefined;
+  /** A selector in the document: the text's own column, when the document is wider than it. The field stands over it. */
+  spalte?: string;
   /** A selector: while that element is in view, the field at the foot is gone (the signing of an agreement). */
   viker?: string;
   /** Below this width (px) the panel is a sheet. Default 760. */
@@ -77,10 +87,21 @@ const arkSporring = (bredde: number) => `${mobilSporring(bredde)}, (max-height: 
 const fyll = (mal: string, sitat: string, sporsmal: string) =>
   mal.replace(/\{sitat\}|\{sporsmal\}/g, (n) => (n === "{sitat}" ? sitat : sporsmal));
 
-/** One conversation per key: another key (another document) is another panel, never the same one under a new name. */
+/** Goes up when the panel is no longer the same reader's: not when a reader without an owner gets one. */
+function useLeser(eier: string | undefined): number {
+  const [leser, settLeser] = useState({ eier, nr: 0 });
+  if (leser.eier === eier) return leser.nr;
+  const nr = leser.eier === undefined ? leser.nr : leser.nr + 1;
+  settLeser({ eier, nr });
+  return nr;
+}
+
+/** One conversation per document and reader: another document is another panel, never the same one under a new name. */
 export function Lesehjelp(props: LesehjelpProps) {
-  const nokkel = props.lagring === false ? null : `cw-lese:${props.lagring ?? "samtale"}`;
-  return <Innhold key={nokkel ?? ""} {...props} nokkel={nokkel} />;
+  const { lagring = "samtale", eier } = props;
+  const leser = useLeser(eier);
+  const nokkel = lagring === false ? null : `cw-lese:${lagring}${eier === undefined ? "" : `:${eier}`}`;
+  return <Innhold key={`${leser}:${lagring}`} {...props} nokkel={nokkel} />;
 }
 
 type Innholdsprops = LesehjelpProps & { nokkel: string | null };
@@ -135,10 +156,11 @@ function Innhold(p: Innholdsprops) {
     fyll(tekster.omSitat, k.map((x) => x.label).join(" "), tekst);
   const samtale = useGjestesamtale({ kobling: p.kobling, tekster, apen, varApen, nokkel: p.nokkel, medKontekst });
   const markering = useMarkering(dokument);
+  const [kortApent, settKortApent] = useState(false);
   const { kortSend, ekstra, valg } = useKort(p, samtale, apne);
   const meldtSend: InlineSend<Range> = (b, signal) => { hendelse.current?.("spurt-markert"); return kortSend(b, signal); };
 
-  const { sporr } = samtale;
+  const { sporr, glem } = samtale;
   const spor = useCallback((sporsmal: string): boolean => {
     if (!sporsmal.trim() || !sporr(sporsmal.trim())) return false;
     hendelse.current?.("spurt");
@@ -148,7 +170,8 @@ function Innhold(p: Innholdsprops) {
   useImperativeHandle(p.ref, () => ({
     apne, lukk: lukkOgTilbake, veksle: () => (apen ? lukk() : apne()),
     sporr: (t) => { apne(); return spor(t); },
-  }), [apne, apen, lukk, lukkOgTilbake, spor]);
+    glem: () => { lukk("la-vaere"); glem(); },
+  }), [apne, apen, lukk, lukkOgTilbake, spor, glem]);
 
   /** A link to a place on the page goes there. On a phone the sheet lies over it, and closes first. */
   const paLenke = (e: MouseEvent) => {
@@ -168,8 +191,8 @@ function Innhold(p: Innholdsprops) {
       <Inline className="cw-lese-kort" markering={markering} handlinger={valg} friSlag="forklaring" send={meldtSend}
         ekstra={ekstra} godta={() => ({ ok: false, feil: "" })} tekster={tekster.kort} mobilBredde={bredde}
         snarveier={p.snarveier !== false} tegnForklaring={(t) => <div className="cw-bar-svar">{tegn(t)}</div>}
-        onApenEndret={(a, { markering: m }) => visMarkert(a ? m.data : null)} />
-      <LeseFelt dokument={dokument} tekster={tekster} skjult={apen} viker={p.viker} maksTegn={maksTegn} feltRef={refs.fot}
+        onApenEndret={(a, { markering: m }) => { settKortApent(a); visMarkert(a ? m.data : null); }} />
+      <LeseFelt dokument={dokument} spalte={p.spalte} tekster={tekster} skjult={apen || kortApent} viker={p.viker} maksTegn={maksTegn} feltRef={refs.fot}
         visSnarvei={p.snarveier !== false}
         send={(t) => { apne(); return t === "" || spor(t); }} />
       <div ref={refs.rot} className="cw-bar cw-panel cw-lese" data-flate={mobil ? "mobil" : "desktop"} tabIndex={-1}>

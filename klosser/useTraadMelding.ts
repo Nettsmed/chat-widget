@@ -2,10 +2,11 @@
 // What a screen reader hears of the thread: a status while the answer runs, and the finished answer once. The thread
 // itself is not live, since every chunk would then be read again.
 import { useEffect, useRef, useState } from "react";
+import { opplest } from "../kjerne/opplest";
+import { erAktiv, type BarTraad, type BarTur } from "../kjerne/traad";
 import type { TraadTekster } from "./tekster";
 
 type Tekster = Pick<TraadTekster, "tenker" | "stoppet">;
-import { erAktiv, type BarTraad, type BarTur } from "../kjerne/traad";
 
 export type TraadMelding = { tekst: string; nr: number };
 
@@ -17,7 +18,7 @@ function fase(tur: BarTur): string {
 /** What is said for the turn in that phase. A failed turn has its own `role="alert"`, so nothing is said here. */
 function tekstFor(tur: BarTur, tekster: Tekster): string {
   if (erAktiv(tur)) return tur.statuser.at(-1) ?? tekster.tenker;
-  if (tur.tilstand === "ferdig") return tur.tekst;
+  if (tur.tilstand === "ferdig") return opplest(tur.tekst);
   return tur.tilstand === "stoppet" ? tekster.stoppet : "";
 }
 
