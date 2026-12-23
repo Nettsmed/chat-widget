@@ -44,12 +44,24 @@ export function lesLagret(nokkel: string, brutt: string): Lagret | null {
   }
 }
 
-export function skrivLagret(nokkel: string, l: Lagret): void {
+/** True when it is kept. */
+export function skrivLagret(nokkel: string, l: Lagret): boolean {
   try {
     const traad = { id: l.traad.id, turer: l.traad.turer.slice(-MAKS_TURER) };
     sessionStorage.setItem(nokkel, JSON.stringify({ v: VERSJON, okt: l.okt, traad, apen: l.apen, lest: l.lest }));
+    return true;
   } catch {
     // Full or refused: the panel works on, it only forgets.
+    return false;
+  }
+}
+
+/** Something is kept under `nokkel`. A browser that will not say is taken at yes. */
+export function erLagret(nokkel: string): boolean {
+  try {
+    return sessionStorage.getItem(nokkel) !== null;
+  } catch {
+    return true;
   }
 }
 

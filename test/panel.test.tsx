@@ -429,6 +429,25 @@ describe("the next page in the same tab", () => {
     expect(rute.siste().historikk).toBe(4);
   });
 
+  it("the Back button does not bring back what was forgotten since, such as at a log out", async () => {
+    await ettSvar();
+    await act(async () => { window.dispatchEvent(new Event("pagehide")); });
+    sessionStorage.clear();
+    await act(async () => { window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true })); });
+    expect(vert.textContent).not.toContain("Ja, to hus.");
+    await act(async () => { window.dispatchEvent(new Event("pagehide")); });
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("a tab that could keep nothing still has the conversation after Back", async () => {
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+    await ettSvar();
+    await act(async () => { window.dispatchEvent(new Event("pagehide")); });
+    await act(async () => { window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true })); });
+    full.mockRestore();
+    expect(vert.textContent).toContain("Ja, to hus.");
+  });
+
   it("another key without a new mount is another conversation, and neither is lost", async () => {
     await vis({ lagring: "en" });
     await apne();

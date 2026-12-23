@@ -7,7 +7,7 @@ import { lagSamtaleLager, type SamtaleLager } from "../../kjerne/samtaler";
 import { tilHistorikk } from "../../kjerne/traad";
 import type { BarUtsending, KontekstElement, Send } from "../../kjerne/types";
 import { useLagerSamtale } from "../useLagerSamtale";
-import { glemLagret, lesLagret, nyOkt, skrivLagret } from "./lagring";
+import { erLagret, glemLagret, lesLagret, nyOkt, skrivLagret } from "./lagring";
 
 export type Kobling = Pick<RuteValg<null>, "verktoyStatus" | "dataStatus" | "headers" | "grenser"> & {
   /** The site's chat route, made with `createChatHandler`. */
@@ -83,18 +83,33 @@ export function useGjestesamtale({ kobling, tekster, nokkel, apen, varApen, medK
     return l.apen;
   }, [lager]);
 
+  /** The conversation here was kept in the tab the last time it was tried. */
+  const holdt = useRef(false);
+  /** As if nothing was ever asked, here and in the tab. */
+  const glem = useCallback(() => {
+    lager.fjern(lager.les().valgt);
+    okt.current = "";
+    holdt.current = false;
+    if (siste.current.nokkel !== null) glemLagret(siste.current.nokkel);
+  }, [lager]);
+
   // Once, after the first render: the server and the browser draw the same closed panel first. The Back button can
-  // bring this page as it was left, and the conversation went on elsewhere since.
+  // bring this page as it was left, and the conversation went on elsewhere since, or was forgotten there (a log out).
   const startet = useRef(false);
   useEffect(() => {
     if (!startet.current) {
       startet.current = true;
       if (hentInn()) siste.current.varApen();
     }
-    const tilbake = (e: PageTransitionEvent) => { if (e.persisted) hentInn(); };
+    const tilbake = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      const { nokkel: n } = siste.current;
+      if (n !== null && holdt.current && !erLagret(n)) glem();
+      else hentInn();
+    };
     addEventListener("pageshow", tilbake);
     return () => removeEventListener("pageshow", tilbake);
-  }, [hentInn]);
+  }, [hentInn, glem]);
 
   /** What was asked under the old key goes on under the new one, after what the new one already held. */
   const flytt = useCallback((til: string | null) => {
@@ -120,7 +135,7 @@ export function useGjestesamtale({ kobling, tekster, nokkel, apen, varApen, medK
   const lagre = useCallback(() => {
     const { nokkel: n, ...naa } = siste.current;
     if (n === null || !startet.current || (naa.traad.turer.length === 0 && !okt.current)) return;
-    skrivLagret(n, { okt: oktId(), traad: naa.traad, apen: naa.apen, lest: naa.lest });
+    holdt.current = skrivLagret(n, { okt: oktId(), traad: naa.traad, apen: naa.apen, lest: naa.lest });
   }, [oktId]);
   const antall = traad.turer.length;
   useEffect(lagre, [lagre, antall, strommer, apen, lest, iBruk]);
@@ -140,12 +155,6 @@ export function useGjestesamtale({ kobling, tekster, nokkel, apen, varApen, medK
   const forfra = useCallback(() => {
     lager.fjern(lager.les().valgt);
     okt.current = nyOkt();
-  }, [lager]);
-  /** As if nothing was ever asked, here and in the tab. */
-  const glem = useCallback(() => {
-    lager.fjern(lager.les().valgt);
-    okt.current = "";
-    if (siste.current.nokkel !== null) glemLagret(siste.current.nokkel);
   }, [lager]);
   return { ...samtale, nytt, forfra, glem, lager, send };
 }
