@@ -10,16 +10,16 @@ import type { Send } from "../kjerne/types";
 import { Ark, Startbrikker, type Startforslag } from "../klosser/Ark";
 import { Felt, SendEllerStopp } from "../klosser/Felt";
 import { fokuserFelt } from "../klosser/fokus";
-import { LukkIkon } from "../klosser/ikoner";
+import { ForfraIkon, LukkIkon } from "../klosser/ikoner";
 import { Traad, type RenderData, type RenderTekst } from "../klosser/TraadVisning";
 import { mobilSporring, treffer, useSporring } from "../klosser/useErMobil";
 import { useFokusvakt } from "../klosser/useFokusvakt";
 import { useSynlig } from "../klosser/tastatur";
 import { useTraadMelding } from "../klosser/useTraadMelding";
 import { MessageText } from "../src/MessageText";
-import { ForfraIkon, SnakkIkon } from "./ikoner";
+import { SnakkIkon } from "./ikoner";
 import type { PanelTekster } from "./tekster";
-import { useGjestesamtale, type Kobling } from "./useGjestesamtale";
+import { useGjestesamtale, type Kobling } from "../klosser/gjest/useGjestesamtale";
 
 /** What happened, for the site's own statistics. Never what was written. `spurt` is also a question asked again. */
 export type PanelHendelse = "apnet" | "spurt" | "svart" | "feilet";

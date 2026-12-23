@@ -235,6 +235,11 @@ A corner button and a conversation for a public site, on the bar's streaming, sh
 site's own tokens and texts in any language: [docs/panel.md](docs/panel.md). For a new public site, use this and not
 `ChatWidget`.
 
+## Reading format (`./lese`)
+
+For a document someone reads: a field at the foot, an answer at the marked text, and a panel to ask on in:
+[docs/lese.md](docs/lese.md).
+
 ## Dashboard bar (`./bar`)
 
 The AI bar for dashboards (Utsikt, intern.nettsmed) is a separate surface with its own contract:

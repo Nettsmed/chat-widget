@@ -2,7 +2,7 @@
 // Where the pill stands on a phone. The numbers are measured in Safari on iOS 26.5: its callout menu (Cut, Copy, Paste)
 // takes the 15 to 62 px next to the marked text, over or under it, and the keyboard leaves `innerHeight` as it was.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { plasserPille, synligDel, visFeltet, visKortet } from "../bar/inline/usePlassering";
+import { plasserPille, synligDel, visFeltet, visKortet } from "../klosser/inline/usePlassering";
 
 const HOYDE = 44;
 

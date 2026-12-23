@@ -6,7 +6,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const rot = fileURLToPath(new URL("../", import.meta.url));
-const FORMATER = ["bar", "panel"];
+const FORMATER = ["bar", "panel", "lese"];
 
 const filer = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
   e.isDirectory() ? filer(join(dir, e.name)) : /\.(ts|tsx)$/.test(e.name) ? [join(dir, e.name)] : []) : []);

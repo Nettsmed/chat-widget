@@ -5,6 +5,7 @@ import { avgrensStrom } from "../../kjerne/strom";
 import type { BarHendelse } from "../../kjerne/types";
 import { erAbortError } from "../../kjerne/kjor";
 import type { InlineTekster } from "./tekster";
+import { FRI_HANDLING } from "./types";
 import type {
   InlineBestilling, InlineEkstra, InlineForslag, InlineHandling, InlineMarkering, InlineNyRunde, InlineSend, InlineSlag,
   InlineStart, InlineUtfall,
@@ -33,6 +34,7 @@ type Valg<M> = {
   godta: (forslag: InlineForslag<M>) => InlineUtfall | Promise<InlineUtfall>;
   tekster: InlineTekster;
   linje: Angrelinje;
+  friSlag?: InlineSlag | undefined;
   /** The session opened (or took a new marked text), or closed. */
   onEndret: (apen: boolean, markering: InlineMarkering<M>) => void;
 };
@@ -90,10 +92,11 @@ export function useInlineOkt<M>(valg: Valg<M>) {
 
   const kjor = useCallback(async (bestilling: InlineBestilling<M>) => {
     avbryt();
-    const { handlinger, send, tekster } = siste.current;
+    const { handlinger, send, tekster, friSlag } = siste.current;
     const ctrl = new AbortController();
     strom.current = ctrl;
-    const slag = handlinger.find((h) => h.id === bestilling.handling)?.slag ?? "endring";
+    const slag = handlinger.find((h) => h.id === bestilling.handling)?.slag
+      ?? (bestilling.handling === FRI_HANDLING ? friSlag : undefined) ?? "endring";
     endre((o) => ({ ...o, ...tomOkt, fase: "skriver", bestilling, slag }));
     const gjelder = () => strom.current === ctrl;
     /** Only a running answer: an error in the source's cleanup must not take a finished one away. */
@@ -179,7 +182,8 @@ export function useInlineOkt<M>(valg: Valg<M>) {
       else linje.vis({ melding: feil, feil: true });
     } else {
       if (samme) lukk();
-      linje.vis({ melding: u.melding ?? tekster.endret, angre: foreldet() ? undefined : u.angre });
+      // An empty `melding`: nothing was written, and what happened shows elsewhere (the panel opened).
+      if (u.melding !== "") linje.vis({ melding: u.melding ?? tekster.endret, angre: foreldet() ? undefined : u.angre });
     }
   }, [endre, kjor, lukk, naa]);
 

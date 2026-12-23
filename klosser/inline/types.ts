@@ -70,6 +70,8 @@ export type InlineEkstra<M> = {
   navn: string;
   /** Asks for one line of text first and passes it to `kjor`. */
   felt?: { plassholder: string };
+  /** The first and filled button of an explanation, before Lukk. */
+  hoved?: boolean;
   /** Which answers get the button. Default `endring`. */
   gjelder?: InlineSlag | "alle";
   /** Runs only when the user presses the button (or Enter in its field). */

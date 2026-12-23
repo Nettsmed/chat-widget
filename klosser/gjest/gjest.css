@@ -1,0 +1,91 @@
+/*
+ * What the formats of a public page share (`panel/`, `lese/`): the conversation, the greeting and the field for a visitor,
+ * on a computer and a phone. Reads only the bar's token list and defines none. Every surface has the class `cw-panel`.
+ * test/panel-design.test.ts guards this file.
+ */
+
+.cw-panel {
+  text-align: left;
+}
+
+.cw-panel .cw-bar-message[data-rolle="assistent"] {
+  max-width: none;
+}
+
+.cw-panel-tom {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+}
+
+.cw-panel-hilsen {
+  flex: none;
+  margin: 0;
+  padding: 16px 16px 0;
+  font-size: 16px;
+  white-space: pre-line;
+}
+
+.cw-panel-tom .cw-bar-start {
+  flex: none;
+  overflow: visible;
+  font-size: 13px;
+}
+
+/* A question can be a whole sentence: the chip grows to two lines and is never cut. */
+.cw-panel-tom .cw-bar-start .cw-bar-chip {
+  height: auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+}
+
+.cw-panel .cw-bar-input {
+  padding: 10px 12px 8px;
+}
+
+.cw-panel-bunntekst {
+  margin: 8px 4px 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+/* Over a keyboard, or on a phone on its side, the room is for the field and the answer. */
+.cw-panel .cw-bar-sheet[data-tastatur] .cw-panel-bunntekst {
+  display: none;
+}
+
+/* One line of text stands level with the 44px button beside it. */
+.cw-panel .cw-bar-composer {
+  padding: 4px 4px 4px 14px;
+}
+
+.cw-panel .cw-bar-field,
+.cw-panel .cw-bar-placeholder {
+  padding: 11px 0;
+}
+
+/* Everything a finger presses. */
+.cw-panel .cw-bar-icon,
+.cw-panel .cw-bar-send {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.cw-panel .cw-bar-button,
+.cw-panel .cw-bar-jump {
+  min-height: 44px;
+}
+
+@media print {
+  .cw-panel {
+    display: none;
+  }
+}

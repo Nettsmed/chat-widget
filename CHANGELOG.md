@@ -4,7 +4,7 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
-## [0.28.0] - 2026-12-23
+## [0.29.0] - 2026-12-23
 
 Charts in an answer: one tool for every chat. See docs/graf.md. Nothing changes for an app that does not add it.
 
@@ -14,6 +14,30 @@ Charts in an answer: one tool for every chat. See docs/graf.md. Nothing changes 
 - `@nettsmed/chat-widget/graf/react` with `Graf`, and `@nettsmed/chat-widget/graf.css`: lines and bars over time, bars for
   names, up to three series, light and dark from the bar's tokens, with keyboard reading and a table.
 - The demo scenario «Grafer» and `demo/graf-probe.mjs`.
+
+## [0.28.0] - 2026-12-23
+
+The reading format, earlier conversations, and a bar that leaves more of the page in view [TSK-22683] (AR-1464). See
+docs/lese.md and docs/bar-contract.md § The thread's height, § A page of its own and § Earlier conversations.
+
+### Added
+- `@nettsmed/chat-widget/lese` with `Lesehjelp`, and `@nettsmed/chat-widget/lese.css`: a field at the foot of a document, the
+  answer about marked text in a card by the text, and a panel to ask on in. `LESE_NORSK` and `LESE_ENGELSK` hold the
+  common texts. The marked text goes into the words of the question, so a route needs nothing new.
+- The bar: `historikk`, the user's earlier conversations. «Ny samtale», and a list grouped by day with search in everything
+  that was asked, where one can be opened or deleted. The app stores them.
+- The bar: `visning="side"`, the conversation as a page, and `onEgenSide` for the button that goes there. `tom` is what stands
+  there before the first question.
+- The bar: «Større» and «Mindre» over a long conversation.
+- New texts with Norwegian defaults for all three.
+- `AiInline`: `friSlag`, `tegnForklaring` and the text `forbehold`, and `hoved` on an `ekstra` action that is the first button.
+- The demo page `/lese.html`, and the probes `lese`, `hoyde`, `side` and `historikk`.
+
+### Changed
+- **The bar's conversation is lower on a computer:** at most a third of the window (34 %), before it was half.
+- The inline card, the visitor's conversation in the tab and their styles are shared parts (`klosser/inline/`,
+  `klosser/gjest/`). `./bar` and `./panel` export the same names as before.
+- An explanation in the inline card that was stopped or cut keeps its text.
 
 ## [0.27.1] - 2026-12-23
 
