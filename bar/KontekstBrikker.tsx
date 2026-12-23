@@ -6,7 +6,7 @@ import {
   type KeyboardEvent, type MouseEvent, type MutableRefObject, type PointerEvent, type ReactNode, type RefObject,
 } from "react";
 import { OppIkon, SmaaLukkIkon } from "../klosser/ikoner";
-import { BRIKKE_GAP, erMac, fyll, nokler, useNyeIder, velgSynlige } from "./kontekst";
+import { BRIKKE_GAP, egenRad, erMac, fyll, nokler, useNyeIder, velgSynlige } from "./kontekst";
 import { ikkeGjenta } from "../klosser/tast";
 import { STANDARD_TEKSTER, type BarTekster } from "./tekster";
 import type { KontekstElement } from "../kjerne/types";
@@ -196,6 +196,17 @@ const behold = (fokus: Fokusmal) => (e: MouseEvent) => { if (fokus.feltHarFokus(
 
 type Rad = BrikkeProps & { keys: readonly string[]; synlige: number; ny: ReadonlySet<string> };
 
+/** The chip's text: the short one when the app gave it, with the whole name for a screen reader. */
+function KortNavn({ k, klasse }: { k: KontekstElement; klasse?: string }) {
+  if (!k.kort) return klasse ? <span className={klasse}>{k.label}</span> : k.label;
+  return (
+    <>
+      <span className={klasse} aria-hidden="true">{k.kort}</span>
+      <span className="cw-bar-sr">{k.label}</span>
+    </>
+  );
+}
+
 /** The `<li>` of every chip, ✕ on each when the app can take an item out. */
 function Brikker({ liste, onFjern, tekster, fokus, apen, keys, synlige, ny, fjerning }: Rad & {
   fjerning: ReturnType<typeof useFjerning>;
@@ -203,7 +214,7 @@ function Brikker({ liste, onFjern, tekster, fokus, apen, keys, synlige, ny, fjer
   return liste.map((k, i) => (
     <li key={keys[i]} className="cw-bar-ctx-chip" data-nokkel={keys[i]} title={k.label}
       hidden={!apen && i >= synlige} data-ny={ny.has(keys[i] ?? "") ? "true" : undefined}>
-      <span className="cw-bar-ctx-label">{k.label}</span>
+      <KortNavn k={k} klasse="cw-bar-ctx-label" />
       {onFjern ? (
         <button type="button" className="cw-bar-ctx-x" aria-label={fyll(tekster.kontekstFjern, { label: k.label })}
           onPointerDown={(e: PointerEvent) => fjerning.merkPeker(e.pointerType)} onMouseDown={behold(fokus)}
@@ -250,7 +261,7 @@ export function KontekstBrikker(p: BrikkeProps) {
   const rad = useRef<HTMLUListElement>(null);
   const radId = useId();
   const keys = nokler(liste);
-  const noekkel = liste.map((k, i) => `${keys[i]}\u0002${k.label}`).join("\u0001");
+  const noekkel = liste.map((k, i) => `${keys[i]}\u0002${k.label}\u0002${k.kort ?? ""}`).join("\u0001");
   const ny = useNyeIder(keys);
   const antall = liste.length;
   const maalt = useRef(Number.POSITIVE_INFINITY);
@@ -299,7 +310,7 @@ export function KontekstBrikker(p: BrikkeProps) {
   const skjulte = apen ? 0 : Math.max(0, antall - synlige);
   const nytt = keys.some((k, i) => i >= synlige && !apen && ny.has(k));
   return (
-    <span className="cw-bar-chip-slot">
+    <span className="cw-bar-chip-slot" data-egen-rad={egenRad(liste) ? "true" : undefined}>
       {chip}
       <ul ref={rad} id={radId} className="cw-bar-ctx" role="list" aria-label={tekster.kontekstTittel}
         data-apen={apen ? "true" : undefined} onKeyDown={ikkeGjenta}
@@ -324,7 +335,7 @@ export function SendteBrikker({ liste, tekster }: { liste: readonly KontekstElem
   return (
     <ul className="cw-bar-sent-ctx" role="list" aria-label={tekster.kontekstTittel}>
       {liste.slice(0, KAP).map((k, i) => (
-        <li key={keys[i]} className="cw-bar-sent-chip" title={k.label}>{k.label}</li>
+        <li key={keys[i]} className="cw-bar-sent-chip" title={k.label}><KortNavn k={k} /></li>
       ))}
       {rest.length > 0 ? (
         <li className="cw-bar-sent-more" title={rest.map((k) => k.label).join(", ")}

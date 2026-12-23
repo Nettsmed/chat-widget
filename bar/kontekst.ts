@@ -11,9 +11,12 @@ export const BLINK_MS = 1200;
 /** The gap between chips (px), as `.cw-bar-ctx` has it in bar.css. */
 export const BRIKKE_GAP = 6;
 
-/** A copy of the chips as the bar stores and sends them: only `id` and `label`, so the app's later edits stay out. */
+/** A copy of the chips as the bar stores and sends them: only the contract's own fields, so the app's later edits stay out. */
 export const kopierKontekst = (liste: readonly KontekstElement[]): KontekstElement[] =>
-  liste.map(({ id, label }) => ({ id, label }));
+  liste.map(({ id, label, kort }) => (kort ? { id, label, kort } : { id, label }));
+
+/** Two or more chips with a short text have a row of their own above the field, so what is written keeps its width. */
+export const egenRad = (liste: readonly KontekstElement[]): boolean => liste.length > 1 && liste.some((k) => k.kort);
 
 /** `{label}` and `{n}` in a text. */
 export const fyll = (mal: string, verdier: { label?: string; n?: number }) =>
