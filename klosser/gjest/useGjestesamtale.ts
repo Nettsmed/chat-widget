@@ -7,7 +7,7 @@ import { lagSamtaleLager, type SamtaleLager } from "../../kjerne/samtaler";
 import { tilHistorikk } from "../../kjerne/traad";
 import type { BarUtsending, KontekstElement, Send } from "../../kjerne/types";
 import { useLagerSamtale } from "../useLagerSamtale";
-import { lesLagret, nyOkt, skrivLagret } from "./lagring";
+import { glemLagret, lesLagret, nyOkt, skrivLagret } from "./lagring";
 
 export type Kobling = Pick<RuteValg<null>, "verktoyStatus" | "dataStatus" | "headers" | "grenser"> & {
   /** The site's chat route, made with `createChatHandler`. */
@@ -21,7 +21,7 @@ type Valg = {
   tekster: RuteTekster;
   /** Puts what a question was sent with (the marked text) into the words the model reads. */
   medKontekst?: ((tekst: string, kontekst: readonly KontekstElement[]) => string) | undefined;
-  /** The key in the tab's storage; null keeps nothing. */
+  /** The key in the tab's storage; null keeps nothing. Another key takes the conversation with it (`flytt`). */
   nokkel: string | null;
   apen: boolean;
   /** The panel was open on the page before this one. */
@@ -65,8 +65,11 @@ export function useGjestesamtale({ kobling, tekster, nokkel, apen, varApen, medK
   const lest = vist?.lest !== false;
   const nytt: Nytt = lest ? null : vist?.status === "feil" ? "brutt" : "klart";
 
-  const siste = useRef({ traad, apen, lest, nokkel, brutt: tekster.brutt, varApen });
-  siste.current = { traad, apen, lest, nokkel, brutt: tekster.brutt, varApen };
+  // The key in use. A new one waits for a running answer, so an answer is never kept under another key than the one that
+  // was there when it was asked for.
+  const [iBruk, settIBruk] = useState(nokkel);
+  const siste = useRef({ traad, apen, lest, nokkel: iBruk, brutt: tekster.brutt, varApen });
+  siste.current = { traad, apen, lest, nokkel: iBruk, brutt: tekster.brutt, varApen };
 
   /** What this tab has kept, in place of what is here. */
   const hentInn = useCallback((): boolean => {
@@ -93,6 +96,25 @@ export function useGjestesamtale({ kobling, tekster, nokkel, apen, varApen, medK
     return () => removeEventListener("pageshow", tilbake);
   }, [hentInn]);
 
+  /** What was asked under the old key goes on under the new one, after what the new one already held. */
+  const flytt = useCallback((til: string | null) => {
+    const { nokkel: fra, traad: her, brutt } = siste.current;
+    const l = til === null ? null : lesLagret(til, brutt);
+    siste.current.nokkel = til;
+    if (fra !== null) glemLagret(fra);
+    settIBruk(til);
+    if (her.turer.length === 0) { if (hentInn()) siste.current.varApen(); return; }
+    if (!l?.traad.turer.length) return;
+    okt.current = l.okt;
+    const id = l.traad.id!;
+    lager.fjern(her.id!);
+    lager.leggInn([{ id, traad: { id, turer: [...l.traad.turer, ...her.turer] }, lest: true }]);
+    lager.velg(id);
+  }, [lager, hentInn]);
+  useEffect(() => {
+    if (startet.current && !strommer && nokkel !== iBruk) flytt(nokkel);
+  }, [flytt, nokkel, iBruk, strommer]);
+
   // Kept when something has ended, been read or opened, and when the page goes away in the middle of an answer. A
   // visitor who has asked nothing leaves nothing.
   const lagre = useCallback(() => {
@@ -101,7 +123,7 @@ export function useGjestesamtale({ kobling, tekster, nokkel, apen, varApen, medK
     skrivLagret(n, { okt: oktId(), traad: naa.traad, apen: naa.apen, lest: naa.lest });
   }, [oktId]);
   const antall = traad.turer.length;
-  useEffect(lagre, [lagre, antall, strommer, apen, lest]);
+  useEffect(lagre, [lagre, antall, strommer, apen, lest, iBruk]);
   useEffect(() => {
     addEventListener("pagehide", lagre);
     return () => removeEventListener("pagehide", lagre);
@@ -119,5 +141,11 @@ export function useGjestesamtale({ kobling, tekster, nokkel, apen, varApen, medK
     lager.fjern(lager.les().valgt);
     okt.current = nyOkt();
   }, [lager]);
-  return { ...samtale, nytt, forfra, lager, send };
+  /** As if nothing was ever asked, here and in the tab. */
+  const glem = useCallback(() => {
+    lager.fjern(lager.les().valgt);
+    okt.current = "";
+    if (siste.current.nokkel !== null) glemLagret(siste.current.nokkel);
+  }, [lager]);
+  return { ...samtale, nytt, forfra, glem, lager, send };
 }

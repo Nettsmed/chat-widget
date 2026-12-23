@@ -4,6 +4,25 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-23
+
+The reading format on a page that learns who reads it after it is shown [TSK-22683]. See docs/lese.md § A reader who logs in.
+
+### Added
+- `Lesehjelp`: `eier`, an opaque id the conversation is kept under as well. When it comes, the panel stays as it is and
+  the questions so far go with it; another owner gets a new panel.
+- `Lesehjelp`: `spalte`, the text's own column, for a document that is wider than its text: the field stands over it.
+- `LesehjelpHandle.glem()`: forgets the conversation, here and in the tab, for a site's log out.
+
+### Fixed
+- A screen reader hears a finished answer as words. It heard the markdown: «asterisk asterisk», the dashes of a table and the
+  address of every link. In all formats.
+- The field at the foot steps aside while the card at the marked text is open. It could lie over the card's buttons.
+- A link in an answer to an empty anchor (`<span id="pkt-3.3"></span>` before a heading) shows and focuses the heading. The
+  mark was on the empty element, where nobody saw it.
+- `./server` loads in a route bundled to CommonJS (esbuild `format: "cjs"`). It threw before the first request, also for an
+  app that never uses OpenAI.
+
 ## [0.29.0] - 2026-12-23
 
 Charts in an answer: one tool for every chat. See docs/graf.md. Nothing changes for an app that does not add it.

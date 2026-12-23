@@ -57,8 +57,10 @@ export function stedILenke(href: string | null | undefined): string | null {
 
 /** Shows the place an answer's link points to. The focus goes there too, so a screen reader and Tab go on from it. */
 export function visSted(id: string): void {
-  const el = document.getElementById(id);
-  if (!el) return;
+  const anker = document.getElementById(id);
+  if (!anker) return;
+  // An empty anchor stands in front of the place it names.
+  const el = anker.childNodes.length === 0 && anker.nextElementSibling instanceof HTMLElement ? anker.nextElementSibling : anker;
   const rolig = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const egenIndeks = el.hasAttribute("tabindex");
   if (!egenIndeks) el.setAttribute("tabindex", "-1");

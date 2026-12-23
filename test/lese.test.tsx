@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // The reading format: what the model gets to read, what goes on to the panel, and what is kept in the tab.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, StrictMode, useRef } from "react";
+import { act, createRef, StrictMode, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { Lesehjelp, LESE_ENGELSK, LESE_NORSK, type LesehjelpProps, type LeseTekster } from "../lese";
+import { Lesehjelp, LESE_ENGELSK, LESE_NORSK, type LesehjelpHandle, type LesehjelpProps, type LeseTekster } from "../lese";
 import { lesMarkering, MAKS_MARKERT } from "../lese/markering";
 import type { BarHendelse, BarUtsending, Send } from "../kjerne";
 
@@ -119,6 +119,16 @@ describe("a question about marked text", () => {
     expect(finn("#p1")!.textContent).toBe(SITAT);
   });
 
+  it("the field at the foot never lies over the card", async () => {
+    await vis();
+    const borte = () => finn(".cw-lese-felt")!.hasAttribute("inert");
+    expect(borte()).toBe(false);
+    await kortSvar("Si fra tre måneder før.");
+    expect(borte()).toBe(true);
+    await trykk(knapp("Lukk", ".cw-inline-kort"));
+    expect(borte()).toBe(false);
+  });
+
   it("«Spør videre» takes the quote, the question and the answer on, and the next question brings them along", async () => {
     await vis();
     await kortSvar("Si fra tre måneder før.");
@@ -182,6 +192,19 @@ describe("the field at the foot", () => {
     expect(panel()).not.toBeNull();
     expect(finn(".cw-lese-felt")!.hasAttribute("inert")).toBe(true);
     expect(finn<HTMLInputElement>(".cw-lese-felt input")!.value).toBe("");
+  });
+
+  it("stands over the text's own column, also when the page in the document changes", async () => {
+    const boks = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return this.id === "p1" ? new DOMRect(100, 0, 500, 20) : new DOMRect(0, 0, 900, 700);
+    });
+    vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1000);
+    const felt = () => finn<HTMLElement>(".cw-lese-felt")!.style;
+    await vis({ spalte: "#p1" });
+    expect([felt().left, felt().width]).toEqual(["100px", "500px"]);
+    await act(async () => { finn("#p1")!.id = "borte"; window.dispatchEvent(new Event("resize")); });
+    expect([felt().left, felt().width]).toEqual(["148px", "620px"]);
+    boks.mockRestore();
   });
 
   it("without a question it only opens the panel", async () => {
@@ -253,6 +276,14 @@ describe("links in an answer", () => {
     expect(document.activeElement).toBe(finn("#p1"));
   });
 
+  it("an empty anchor shows what stands after it", async () => {
+    await vis();
+    finn("#p1")!.insertAdjacentHTML("beforebegin", '<span id="pkt-1.1"></span>');
+    expect(await lenke("#pkt-1.1")).toBe(true);
+    expect(document.activeElement).toBe(finn("#p1"));
+    finn("#pkt-1\\.1")!.remove();
+  });
+
   it("on a phone the sheet closes first", async () => {
     smal = true;
     await vis();
@@ -287,6 +318,60 @@ describe("what is kept, and what the site hears", () => {
     if (!panel()) await tast(document.body, "j", { metaKey: true });
     expect(panel()!.textContent).toContain("Hva lurer du på?");
     expect(panel()!.textContent).not.toContain("1 490 kroner.");
+  });
+
+  const lagret = () => Object.fromEntries(Object.entries({ ...sessionStorage }).map(([k, v]) => [k, JSON.parse(v as string).traad.turer.map((t: { sporsmal: string }) => t.sporsmal)]));
+
+  it("a reader who turns out to be logged in keeps the panel and the question, after what that login asked before", async () => {
+    await vis({ eier: "k-1" });
+    await sporFot("Før");
+    await rute.siste().gi({ type: "tekst", delta: "Svar 1." }, { type: "ferdig" });
+    await act(async () => { rot.unmount(); });
+    rot = createRoot(vert);
+    await vis();
+    expect(vert.textContent).not.toContain("Svar 1.");
+    await sporFot("Nå");
+    await rute.siste().gi({ type: "tekst", delta: "Svar 2." }, { type: "ferdig" });
+    const felt = panel()!.querySelector("textarea")!;
+    await skriv(felt, "Halvskrevet");
+    await vis({ eier: "k-1" });
+    expect(panel()!.textContent).toMatch(/Svar 1\.[\s\S]*Svar 2\./);
+    expect(panel()!.querySelector("textarea")!.value).toBe("Halvskrevet");
+    expect(lagret()).toEqual({ [`${NOKKEL}:k-1`]: ["Før", "Nå"] });
+  });
+
+  it("an answer that runs when the login is known ends under the key it was asked with, and moves then", async () => {
+    await vis();
+    await sporFot("Nå");
+    await rute.siste().gi({ type: "tekst", delta: "Halvt" });
+    await vis({ eier: "k-1" });
+    expect(Object.keys(lagret())).toEqual([NOKKEL]);
+    await rute.siste().gi({ type: "tekst", delta: " og helt." }, { type: "ferdig" });
+    expect(panel()!.textContent).toContain("Halvt og helt.");
+    expect(lagret()).toEqual({ [`${NOKKEL}:k-1`]: ["Nå"] });
+  });
+
+  it("another login, and none again, see nothing of the one before", async () => {
+    await vis({ eier: "k-1" });
+    await sporFot("Hemmelig?");
+    await rute.siste().gi({ type: "tekst", delta: "Bare for k-1." }, { type: "ferdig" });
+    for (const eier of ["k-2", undefined]) {
+      await vis({ eier });
+      if (!panel()) await tast(document.body, "j", { metaKey: true });
+      expect(vert.textContent).not.toMatch(/Hemmelig|Bare for k-1/);
+    }
+    expect(Object.keys(lagret()).filter((k) => lagret()[k].length)).toEqual([`${NOKKEL}:k-1`]);
+  });
+
+  it("glem() leaves nothing, also when the page goes away right after", async () => {
+    const ref = createRef<LesehjelpHandle>();
+    await vis({ eier: "k-1", ref });
+    await sporFot("Hemmelig?");
+    await rute.siste().gi({ type: "tekst", delta: "Bare for k-1." }, { type: "ferdig" });
+    await act(async () => { ref.current!.glem(); });
+    await act(async () => { window.dispatchEvent(new Event("pagehide")); });
+    expect(panel()).toBeNull();
+    expect(sessionStorage.length).toBe(0);
   });
 
   it("tells the site what happened, never what was written", async () => {

@@ -53,6 +53,14 @@ export function skrivLagret(nokkel: string, l: Lagret): void {
   }
 }
 
+export function glemLagret(nokkel: string): void {
+  try {
+    sessionStorage.removeItem(nokkel);
+  } catch {
+    // Refused: then nothing was kept either.
+  }
+}
+
 /** An id for the server's log and token caps. It says nothing about the visitor. */
 export function nyOkt(): string {
   const tilfeldig = typeof crypto !== "undefined" && crypto.randomUUID

@@ -1,5 +1,5 @@
 "use client";
-// The field at the foot of the window, over the text it is about. It steps aside for an open panel, and for the part of
+// The field at the foot of the window, over the text it is about. It steps aside for an open panel or card, and for the part of
 // the page that must have the foot to itself (the signing of an agreement).
 import { useEffect, useRef, useState, type FormEvent, type Ref, type RefObject } from "react";
 import { SendIkon } from "../klosser/ikoner";
@@ -7,15 +7,16 @@ import { SendIkon } from "../klosser/ikoner";
 const BREDEST = 620;
 const MARG = 16;
 
-/** Over the middle of the document, wherever the page has put it. */
-function usePlass(dokument: RefObject<HTMLElement | null>, vises: boolean) {
+/** Over the middle of the document, or of the text's own column in it, wherever the page has put it. */
+function usePlass(dokument: RefObject<HTMLElement | null>, spalte: string | undefined, vises: boolean) {
   const [plass, settPlass] = useState<{ left: number; width: number } | null>(null);
   // Not a layout effect: the document is around this component, and its ref is set after those have run.
   useEffect(() => {
     const el = dokument.current;
     if (!el || !vises) return;
     const mal = () => {
-      const r = el.getBoundingClientRect();
+      // Found anew each time: a site can change the page inside the same document.
+      const r = ((spalte && el.querySelector(spalte)) || el).getBoundingClientRect();
       const [venstre, hoyre] = [Math.max(MARG, r.left), Math.min(document.documentElement.clientWidth - MARG, r.right)];
       const width = Math.min(BREDEST, hoyre - venstre);
       const ny = { left: Math.round(venstre + (hoyre - venstre - width) / 2), width: Math.round(width) };
@@ -30,7 +31,7 @@ function usePlass(dokument: RefObject<HTMLElement | null>, vises: boolean) {
       ro?.disconnect();
       removeEventListener("resize", mal);
     };
-  }, [dokument, vises]);
+  }, [dokument, spalte, vises]);
   return plass;
 }
 
@@ -51,8 +52,10 @@ function useIBildet(velger: string | undefined): boolean {
 
 type Props = {
   dokument: RefObject<HTMLElement | null>;
+  /** A selector in the document: the column the field stands over. */
+  spalte: string | undefined;
   tekster: { plassholder: string; send: string; tittel: string };
-  /** The panel is open. */
+  /** The panel or the card is open: the field would lie over the card's buttons, and there is one place to ask at a time. */
   skjult: boolean;
   /** A selector: while that element is in view, the field is gone. */
   viker: string | undefined;
@@ -63,10 +66,10 @@ type Props = {
   feltRef: Ref<HTMLInputElement>;
 };
 
-export function LeseFelt({ dokument, tekster, skjult, viker, visSnarvei, maksTegn, send, feltRef }: Props) {
+export function LeseFelt({ dokument, spalte, tekster, skjult, viker, visSnarvei, maksTegn, send, feltRef }: Props) {
   const [tekst, settTekst] = useState("");
   const borte = useIBildet(viker) || skjult;
-  const plass = usePlass(dokument, !borte);
+  const plass = usePlass(dokument, spalte, !borte);
   const komponerer = useRef(false);
   const paSend = (e: FormEvent) => {
     e.preventDefault();
