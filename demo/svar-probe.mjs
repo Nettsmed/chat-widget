@@ -2,7 +2,7 @@
 // CSS layers, so none of this shows there. Run: node demo/svar-probe.mjs. Exits 1 when
 // - a long code line is cut at the edge instead of wrapped, or makes the thread scroll sideways,
 // - a filled button the app draws in a `data` part loses the app's own text colour,
-// - a touch screen at desktop width has no ✕ of 44px that closes the thread, or a mouse gets one it does not need.
+// - at desktop width there is no ✕ that closes the thread, with a mouse or on touch, or a finger gets one under 44px.
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
@@ -50,10 +50,10 @@ try {
     if (bredde >= 760) {
       const lukk = page.locator(".cw-bar-thread-lukk");
       const synlig = (await lukk.count()) > 0 && await lukk.isVisible();
-      sjekk(`${navn} ✕ ${touch ? "is there" : "stays away"}`, synlig === touch, synlig);
+      sjekk(`${navn} ✕ is there`, synlig, synlig);
       if (synlig) {
         const b = await lukk.boundingBox();
-        sjekk(`${navn} ✕ is 44px`, b.width >= 44 && b.height >= 44, b);
+        if (touch) sjekk(`${navn} ✕ is 44px`, b.width >= 44 && b.height >= 44, b);
         const under = await page.evaluate(() => {
           const l = document.querySelector(".cw-bar-thread-lukk").getBoundingClientRect();
           return [...document.querySelectorAll(".cw-bar-message")].some((m) => {
@@ -62,7 +62,7 @@ try {
           });
         });
         sjekk(`${navn} ✕ covers no message`, !under, under);
-        await lukk.tap();
+        await (touch ? lukk.tap() : lukk.click());
         sjekk(`${navn} ✕ closes the thread`, (await page.locator(".cw-bar-thread").count()) === 0, "open");
       }
     }

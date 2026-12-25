@@ -33,7 +33,7 @@ type Props = {
   sendtMed?: ((kontekst: readonly KontekstElement[]) => ReactNode) | undefined;
   /** With a conversation store: hides the thread and leaves the running answer running. */
   skjul?: (() => void) | undefined;
-  /** Desktop: closes the thread. The button shows only on a screen without a mouse, where there is no Esc. */
+  /** Desktop: closes the thread. ✕, last in the row over it. */
   lukk?: (() => void) | undefined;
   /** Desktop: the thread takes a part of the page, and can be made larger while there is more of it to see. */
   hoyde?: { stor: boolean; veksle: () => void } | undefined;
@@ -124,11 +124,11 @@ function useMerEnnVises(ref: RefObject<HTMLElement | null>, innhold: unknown, ak
   return mer;
 }
 
-/** The row over a thread on a page: larger or smaller, a page of its own, and ✕ where there is no Esc. */
+/** The row over the bar's thread on a computer: a page of its own, larger or smaller, and ✕. */
 function Topp({ tekster, hoyde, egenSide, lukk }: Pick<Props, "tekster" | "hoyde" | "egenSide" | "lukk">) {
   const hoydeNavn = hoyde?.stor ? tekster.mindre : tekster.storre;
   return (
-    <div className="cw-bar-thread-topp" data-valg={hoyde || egenSide ? "true" : undefined}>
+    <div className="cw-bar-thread-topp">
       {egenSide ? (
         <button type="button" className="cw-bar-icon" aria-label={tekster.egenSide} title={tekster.egenSide}
           onClick={egenSide}><EgenSideIkon /></button>

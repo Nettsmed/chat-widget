@@ -111,6 +111,10 @@ export type AiBarProps<K> = {
    */
   onEgenSide?: () => void;
   /**
+   * Desktop: false leaves out «Større», and the thread keeps its normal height and scrolls. Default true.
+   */
+  storreKnapp?: boolean;
+  /**
    * `"side"`: the conversation is the page. The thread always shows and takes all the room its parent gives, with the
    * field under it, on every width: no pill, no sheet, nothing to close. The parent is a flex column with a height.
    * It can change while an answer runs. Default `"bar"`.
@@ -397,23 +401,29 @@ export function AiBar<K>(props: AiBarProps<K>) {
   });
   const verktoy = historikk && !mobil && historikk.flate !== "fast"
     ? <>{props.feltVerktoy}{historikk.nyKnapp}{historikk.listeKnapp}</> : props.feltVerktoy;
+  const [stor, settStor] = useState(false);
+  // Desktop: a click in the field brings a hidden conversation back. Focus alone does not: Tab, or Esc putting it back.
+  const visIgjen = !mobil && !side && !apen && turer.length > 0 ? apne : undefined;
+  // ✕ does what Esc does, and leaves the focus in the field: the button goes away with the thread.
+  const lukkTraad = () => {
+    flate.lukk();
+    refs.felt.current?.focus({ preventScroll: true });
+  };
+  const hoyde = props.storreKnapp === false ? undefined : { stor, veksle: () => settStor((s) => !s) };
   const komponist = (
     <Komponist boks={historikk?.boks} feltRef={refs.felt} tekst={felt.tekst} onTekst={felt.endreTekst} onTast={onTast}
-      onSend={send} onStopp={stoppOgFokuser} strommer={samtale.strommer}
+      onSend={send} onStopp={stoppOgFokuser} strommer={samtale.strommer} onFeltKlikk={visIgjen}
       kontekstChip={props.kontekstChip} kontekstListe={props.kontekstListe} onFjernKontekst={props.onFjernKontekst}
       verktoy={verktoy} visSnarvei={snarveier && !mobil}
       tekster={tekster} hint={felt.hint} traadMelding={traadMelding} />
   );
   const [varselOppe, settVarselOppe] = useState(false);
-  const [stor, settStor] = useState(false);
   const traad = turer.length > 0 ? (
     <Traad key={id} traad={samtale.traad} tekster={tekster} renderData={props.renderData}
       renderTekst={props.renderTekst} provIgjen={samtale.provIgjen}
       sendtMed={(liste) => <SendteBrikker liste={liste} tekster={tekster} />}
       skjul={lager && !side ? flate.lukk : undefined}
-      {...(mobil || side ? {} : {
-        lukk: flate.lukk, hoyde: { stor, veksle: () => settStor((s) => !s) }, egenSide: props.onEgenSide,
-      })}
+      {...(mobil || side ? {} : { lukk: lukkTraad, hoyde, egenSide: props.onEgenSide })}
       varselOppe={mobil && varselOppe} />
   ) : null;
   // The pressed pill or «Åpne» goes away: on the desktop the focus follows into the field.

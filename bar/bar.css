@@ -721,33 +721,13 @@
 }
 
 /*
- * The row over the thread: larger or smaller, and a page of its own, when there is such a choice. ✕ only on desktop width
- * without a mouse (a tablet), since Esc needs a keyboard.
+ * The row over the thread in the bar on a computer: a page of its own, larger or smaller, and ✕, last, with a mouse and on
+ * touch. The phone's sheet and the conversation as a page get no row: they give the thread nothing to put there.
  */
 .cw-bar-thread-topp {
-  display: none;
-}
-
-.cw-bar[data-flate="desktop"] .cw-bar-thread-topp[data-valg] {
   display: flex;
   justify-content: flex-end;
   padding: 2px 8px 0;
-}
-
-.cw-bar-thread-topp .cw-bar-thread-lukk {
-  display: none;
-}
-
-@media (hover: none) {
-  .cw-bar[data-flate="desktop"] .cw-bar-thread-topp {
-    display: flex;
-    justify-content: flex-end;
-    padding: 2px 8px 0;
-  }
-
-  .cw-bar-thread-topp .cw-bar-thread-lukk {
-    display: grid;
-  }
 }
 
 /* With a mouse the row is low: it is there for the few times it is needed. */
