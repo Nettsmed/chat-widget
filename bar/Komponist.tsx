@@ -58,6 +58,8 @@ type Props = {
   onTast: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
   onSend: () => void;
   onStopp: () => void;
+  /** A click in the field. */
+  onFeltKlikk?: (() => void) | undefined;
   strommer: boolean;
   kontekstChip?: ReactNode;
   /** The app's context chips, one per item, and what ✕ and Backspace ask the app to remove. */
@@ -101,7 +103,8 @@ export function Komponist(p: Props) {
           {p.kontekstListe ? <span key={`k${melding.nr}`}>{melding.tekst}</span> : null}
           <span key={`t${p.traadMelding.nr}`} data-traad="">{p.traadMelding.tekst}</span>
         </span>
-        <Felt feltRef={p.feltRef} tekst={p.tekst} onTekst={p.onTekst} onTast={p.onTast} tekster={p.tekster} />
+        <Felt feltRef={p.feltRef} tekst={p.tekst} onTekst={p.onTekst} onTast={p.onTast} tekster={p.tekster}
+          onKlikk={p.onFeltKlikk} />
         {p.visSnarvei ? <kbd className="cw-bar-key" aria-hidden="true">⌘J</kbd> : null}
         {p.verktoy ? <span className="cw-bar-tool-slot">{p.verktoy}</span> : null}
         <SendEllerStopp strommer={p.strommer} tom={!p.tekst.trim()} onSend={p.onSend} onStopp={p.onStopp}

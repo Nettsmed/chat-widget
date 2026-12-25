@@ -253,6 +253,7 @@ function Demo() {
           tom={<p>Hva lurer du på?</p>}
           onVelgSamtale={samtaler.velg}
           {...(EGEN_SIDE ? { onEgenSide: () => settSide(true) } : {})}
+          storreKnapp={new URLSearchParams(location.search).get("storre") !== "0"}
           onApenEndret={samtaler.apenEndret}
           startforslag={STARTFORSLAG}
           feltVerktoy={mobil ? <Dikter bar={bar} /> : null}

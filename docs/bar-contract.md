@@ -34,19 +34,24 @@ The app can drive the field and keep the keys for itself:
 The bar holds the latest callbacks, so the app need not memoize them.
 
 A button the app draws inside the bar (a `data` part, a slot) with a class of its own keeps the app's look; one without
-a class takes the bar's font and colour. On a screen without a mouse the open desktop thread has a ✕, since there is no
-Esc.
+a class takes the bar's font and colour.
 
 The bar is one format on a shared core ([lag.md](lag.md)). `./bar` imports nothing from `ai`, `@ai-sdk/*`, `next/*` or `server/` (`test/bar-framework-free.test.ts`), so an app
 on `ai` 6 and an app on `ai` 7 can both import it. A route handler that only writes or reads the stream imports
 `@nettsmed/chat-widget/bar/stream`, which has no React in its import graph. The widget (`.`) and `./server` stay on `ai ^6`; this contract does
 not change what they claim.
 
-## The thread's height
+## The thread's height, and closing and reopening
 
 On a computer the thread takes at most about a third of the window (34 %, never under 180px), so the page it is about stays
-in view. When there is more of it than that, a row over the thread has «Større» (72 %) and «Mindre». The choice holds until the
-page is loaded again. The phone's sheet has its own height and no such row.
+in view. When there is more of it than that, the row over the thread has «Større» (72 %) and «Mindre». The choice holds until the
+page is loaded again. `storreKnapp={false}` leaves «Større» out: the thread keeps the normal height and scrolls. Default
+`true`. The phone's sheet has its own height and no such row.
+
+On a computer ✕ (`lukk`) is always there, last in that row at the top right of the thread, with a mouse and on touch. It does
+what Esc does, reported through `onApenEndret(false)`, and the focus lands in the field. A click in the field while the thread
+is hidden and has turns shows the same thread again (`onApenEndret(true)`). Focus alone does not: Tab, or Esc putting the
+focus back. Closing and reopening never stop a running answer, and keep the conversation and the text in the field.
 
 An app never sets the thread's height in its own CSS. The texts are `storre` and `mindre`.
 

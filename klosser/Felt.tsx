@@ -57,9 +57,11 @@ type FeltProps = {
   tekster: FeltTekster;
   /** The most characters it takes, for a server that refuses longer ones. */
   maksTegn?: number | undefined;
+  /** A click in the field, not the focus alone: for a format that shows its conversation again on it. */
+  onKlikk?: (() => void) | undefined;
 };
 
-export function Felt({ feltRef, tekst, onTekst, onTast, tekster, maksTegn }: FeltProps) {
+export function Felt({ feltRef, tekst, onTekst, onTast, tekster, maksTegn, onKlikk }: FeltProps) {
   useFeltHoyde(feltRef, tekst);
   return (
     <span className="cw-bar-field-slot">
@@ -73,6 +75,7 @@ export function Felt({ feltRef, tekst, onTekst, onTast, tekster, maksTegn }: Fel
         aria-label={tekster.plassholder}
         enterKeyHint="send"
         onFocus={(e) => merkBrukt(e.target)}
+        onClick={onKlikk}
         onChange={(e) => onTekst(e.target.value)}
         onKeyDown={onTast}
       />

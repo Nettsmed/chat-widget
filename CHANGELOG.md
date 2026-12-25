@@ -4,6 +4,19 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-25
+
+Closing the bar's conversation with a mouse, and bringing it back (AR-1701) [TSK-22735]. See docs/bar-contract.md § The
+thread's height, and closing and reopening. The phone's sheet and `visning="side"` are unchanged.
+
+### Added
+- The bar: `storreKnapp`. `false` leaves out «Større»; the thread keeps the normal height and scrolls. Default `true`.
+
+### Changed
+- The bar on a computer: ✕ is always there, last in the row over the thread, with a mouse too. It does what Esc does and
+  leaves the focus in the field. It showed only on a screen without a mouse.
+- The bar on a computer: a click in the field shows a hidden conversation again. Focus alone does not.
+
 ## [0.30.1] - 2026-12-23
 
 ### Fixed
