@@ -95,6 +95,15 @@
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
+/* The ring for the field, on the whole composer: 2px and solid, as on every other control. It covers the border. The
+   composer itself takes the focus when the chip that had it goes away after a touch: a ring, but no keyboard. */
+.cw-bar-composer:has(.cw-bar-field:focus-visible),
+.cw-bar .cw-bar-composer:focus {
+  border-color: var(--line);
+  outline: 2px solid var(--primary);
+  outline-offset: -1px;
+}
+
 .cw-bar-chip-slot {
   display: flex;
   align-self: center;
@@ -128,11 +137,6 @@
 }
 
 /* ---------- context chips ---------- */
-
-/* The composer takes the focus when the chip that had it goes away after a touch: a ring, but no keyboard. */
-.cw-bar-composer:focus {
-  outline: none;
-}
 
 .cw-bar-ctx {
   display: flex;
