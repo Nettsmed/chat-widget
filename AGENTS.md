@@ -11,6 +11,7 @@ Read before changing anything under `kjerne/`, `klosser/`, `bar/`, `panel/` or `
 the contract changed first.
 
 - A command never runs before Enter. `tolkKommando` is synchronous and pure and never runs `kjor`; ⌘⏎ always sends.
+  While the app records (`opptak`) neither key does anything: half a sentence is never sent or run.
 - What `send` gets for a turn is `tekst`, `historikk` (finished turns before it) and `kontekstListe` only when the app
   gave one. «Prøv igjen» on the last turn answers in place with the same message; on an older turn it asks again at
   the end with the whole history.

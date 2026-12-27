@@ -10,7 +10,8 @@ export type GrepUtfall =
 export type Tolking =
   | { slag: "tom" }
   | { slag: "grep"; beskrivelse: string; kjor: () => Promise<GrepUtfall> }
-  | { slag: "feil"; feil: string }
+  /** `mangler`: a command that only lacks its rest («Write the date»): a muted hint, not an error. */
+  | { slag: "feil"; feil: string; mangler?: boolean }
   | { slag: "ai"; tekst: string; nestenKommando?: boolean };
 
 /**

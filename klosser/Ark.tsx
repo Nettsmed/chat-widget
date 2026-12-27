@@ -8,6 +8,7 @@ import type { ArkTekster } from "./tekster";
 import { useSynlig } from "./tastatur";
 import { useSideLas } from "./useSideLas";
 import { useSveip } from "./useSveip";
+import { useTrykk } from "./useTrykk";
 
 const FOKUSERBAR = "a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), "
   + "select:not([disabled]), [tabindex]:not([tabindex='-1'])";
@@ -50,13 +51,18 @@ type Props = {
   /** The thread, or the start chips when it is empty. */
   kropp: ReactNode;
   komponist: ReactNode;
+  /** The space under the field (a CSS length) while no keyboard is up. Default: the home indicator's. */
+  bunn?: string | undefined;
+  /** Mark the button under the finger (`data-trykt`). */
+  trykk?: boolean;
 };
 
-export function Ark({ arkRef, tekster, lukk, venstre, hoyre, kropp, komponist }: Props) {
+export function Ark({ arkRef, tekster, lukk, venstre, hoyre, kropp, komponist, bunn, trykk = false }: Props) {
   const slorRef = useRef<HTMLDivElement>(null);
   const synlig = useSynlig();
   useSideLas(arkRef);
   useSveip(arkRef, slorRef, lukk);
+  useTrykk(arkRef, trykk);
   const plass = synlig ? {
     left: synlig.left, right: "auto", width: synlig.width, bottom: "auto",
     top: `calc(env(safe-area-inset-top) + ${synlig.top + 10}px)`,
@@ -79,7 +85,9 @@ export function Ark({ arkRef, tekster, lukk, venstre, hoyre, kropp, komponist }:
           </button>
         </div>
         <div className="cw-bar-sheet-body">{kropp}</div>
-        <div className="cw-bar-sheet-foot">{komponist}</div>
+        <div className="cw-bar-sheet-foot" style={bunn && !synlig?.tastatur ? { paddingBottom: bunn } : undefined}>
+          {komponist}
+        </div>
       </div>
     </>
   );

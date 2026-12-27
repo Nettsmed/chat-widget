@@ -7,6 +7,22 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 ### Fixed
 - The server: the spend cap passes only promises to the background runner when it renews a counter's lifetime.
 
+## [0.32.0] - 2026-12-27
+
+Looks an app chooses (AR-1842) [TSK-22702], so that it needs no CSS of its own on the bar's classes. See
+docs/bar-contract.md § Looks an app chooses. All are off by default: a bar that sets none of them is unchanged.
+
+### Added
+- `arkFelt`: the mobile sheet's field as one roomy box with 44px tools, and the app's corner and shadow.
+- `feltStart`: the app's control first in the field row. `skjulTomSend`: no Send while there is nothing to send.
+- `opptak`: while the app records, the words so far stand in the field and the app's controls under it. Enter and ⌘⏎ do
+  nothing then, and the hint names no key unless the app takes them itself (`taster`).
+- `pilleRom`: room at the pill's right end. `arkTom`: what stands in the sheet while the conversation is empty. `arkBunn`:
+  the space under the sheet's field.
+- `bevegelse="livlig"`: buttons in the sheet answer the finger, and the thread on a computer fades in.
+- `Tolking`: `mangler` on `feil`, for a command that only lacks its rest: a muted hint.
+- The class `cw-bar-treff`: 44px to press on a small button of the app's in the sheet.
+
 ## [0.31.1] - 2026-12-27
 
 ### Fixed
