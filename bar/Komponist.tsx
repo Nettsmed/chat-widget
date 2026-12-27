@@ -4,6 +4,7 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNod
 import { Felt, SendEllerStopp } from "../klosser/Felt";
 import { useOpptaksfokus } from "./useOpptaksfokus";
 import { fokuserFelt } from "../klosser/fokus";
+import { ikkeGjenta } from "../klosser/tast";
 import { KontekstBrikker } from "./KontekstBrikker";
 import { useKontekstMelding } from "./kontekst";
 import type { BarTekster } from "./tekster";
@@ -127,7 +128,7 @@ export function Komponist(p: Props) {
           onKlikk={p.onFeltKlikk} over={p.opptak ? p.opptak.tekst ?? null : undefined} />
         {p.visSnarvei && !p.opptak ? <kbd className="cw-bar-key" aria-hidden="true">⌘J</kbd> : null}
         {p.verktoy ? <span className="cw-bar-tool-slot" hidden={!!p.opptak}>{p.verktoy}</span> : null}
-        {p.opptak ? <span className="cw-bar-opptak">{p.opptak.rad}</span> : null}
+        {p.opptak ? <span className="cw-bar-opptak" onKeyDown={ikkeGjenta}>{p.opptak.rad}</span> : null}
         {p.opptak && !p.strommer ? null : (
           <SendEllerStopp strommer={p.strommer} tom={!p.tekst.trim()} onSend={p.onSend} onStopp={p.onStopp}
             tekster={p.tekster} />

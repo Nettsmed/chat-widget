@@ -51,6 +51,19 @@ it.each([[true, ".cw-bar-sheet"], [false, "textarea.cw-bar-field"]])(
     expect(document.activeElement).toBe(en(etterpaa));
   });
 
+it("an Enter held down on the mic does not press the recording's button too", () => {
+  const { tegn } = oppsett(false);
+  en("#mic")!.focus();
+  tegn({ opptak: OPPTAK });
+  const trykk = (repeat: boolean) => {
+    const e = new KeyboardEvent("keydown", { key: "Enter", repeat, bubbles: true, cancelable: true });
+    act(() => { en("#stopp")!.dispatchEvent(e); });
+    return e.defaultPrevented;
+  };
+  expect(trykk(true)).toBe(true);
+  expect(trykk(false)).toBe(false);
+});
+
 it("a focus that was elsewhere is left alone", () => {
   const { tegn } = oppsett(false);
   const annet = document.body.appendChild(document.createElement("input"));
