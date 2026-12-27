@@ -56,6 +56,25 @@ for (const [w, h, kb, query] of [
     await page.close();
   }
 }
+// The field has no ring of its own: the composer draws it, 2px and solid, in the bar and in the phone's sheet.
+for (const [navn, w, h] of [["bar", 1280, 800], ["sheet", 390, 844]]) {
+  for (const colorScheme of ["light", "dark"]) {
+    const page = await browser.newPage({ viewport: { width: w, height: h }, colorScheme });
+    await page.goto(base, { waitUntil: "networkidle" });
+    if (await page.locator(".cw-bar-pill").count()) await page.locator(".cw-bar-pill").click();
+    const ring = () => page.evaluate(() => {
+      const s = getComputedStyle(document.querySelector(".cw-bar-composer"));
+      return { stil: s.outlineStyle, bredde: s.outlineWidth };
+    });
+    await page.locator(".cw-bar-field").focus();
+    const paa = await ring();
+    krev(`${navn} ${colorScheme}: the field with the focus has a 2px ring`, paa.stil === "solid" && paa.bredde === "2px", paa);
+    await page.locator(".cw-bar-field").blur();
+    const av = await ring();
+    krev(`${navn} ${colorScheme}: no ring without the focus`, av.stil === "none", av);
+    await page.close();
+  }
+}
 await browser.close();
 await server.close();
 process.exit(feil ? 1 : 0);
