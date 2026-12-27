@@ -185,13 +185,14 @@ uses these and never a rule of its own on a `cw-bar-` class, since those change 
 | `bevegelse="livlig"` | A button in the sheet, the app's too, shrinks under the finger (`data-trykt`; `data-trykk="mild"` on a wide row shrinks less), and the thread on a computer fades in. Nothing moves with reduced motion |
 
 - **`opptak`:** while it is set, `tekst` stands over the field's own text (which holds the place, so give the field the same
-  words with `settTekst`), and `rad` has a row of its own under it. `feltStart`, `feltVerktoy`, the key hint and Send are
+  words with `settTekst`), and `rad` has a row of its own under it (on a phone on its side
+  over a keyboard they share one row). `feltStart`, `feltVerktoy`, the key hint and Send are
   hidden, never unmounted; Stop stays for an answer that runs. The field cannot be typed in, and **Enter and ⌘⏎ do nothing
   in the bar**: half a sentence is never sent or run. The app decides when the recording is over, sets the final text with
   `settTekst` and takes `opptak` away. A reading of `feil` is drawn as a muted hint meanwhile,
   and one of `grep` without the keys. `tekst` is hidden from a
   screen reader, which has the field; `rad` is not, and says what state the recording is in. A focus on
-  the control that started it moves to the first button in `rad`, and from there back to the field (on the phone: the sheet).
+  the control that started it moves to the first button in `rad` (Enter presses it, so never put «Discard» first), and from there back to the field (on the phone: the sheet).
 - **`mangler`** on a `feil` reading (§ The two functions): the command only lacks its rest. The hint is muted, not red. Enter
   does not run it.
 - **`cw-bar-treff`:** a class for a small button of the app's in the sheet: it looks the same and is pressed in 44 by 44px
