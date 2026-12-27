@@ -105,7 +105,7 @@ describe("transcriptWait", () => {
       kind: "dots",
       srLabel: TYPING_SR_LABEL,
     });
-    expect(transcriptWait({ ...base, status: "streaming" }).kind).toBe("dots");
+    expect(transcriptWait({ ...base, status: "streaming" })).toMatchObject({ show: true, kind: "dots" });
   });
 
   it.each(["prompt_only", "ask_clarify", "off", "error_fallback"] as const)(
@@ -128,8 +128,8 @@ describe("transcriptWait", () => {
         status: "streaming",
         parentHost: "preview.example",
         signaledRoute: "semantic_search",
-      }).label,
-    ).toBe(SEARCHING_LABEL);
+      }),
+    ).toMatchObject({ show: true, label: SEARCHING_LABEL });
   });
 
   it("clears when assistant text arrives or the stream finishes", () => {
@@ -149,9 +149,7 @@ describe("transcriptWait", () => {
 
   it("stays up for whitespace-only assistant text", () => {
     const blank = [user(), assistant([{ type: "text", text: " \n " }])];
-    expect(transcriptWait({ ...base, status: "streaming", messages: blank, signaledRoute: "semantic_search" }).kind).toBe(
-      "searching",
-    );
+    expect(transcriptWait({ ...base, status: "streaming", messages: blank, signaledRoute: "semantic_search" })).toMatchObject({ show: true, kind: "searching" });
   });
 
   it("reads a persisted data part when no header signal has arrived", () => {
@@ -174,7 +172,7 @@ describe("transcriptWait", () => {
       assistant([{ type: JEV_ROUTE_DATA_TYPE, data: { route: "semantic_search" } }]),
     ];
     expect(resolveTurnRoute("prompt_only", "semantic_search")).toBe("prompt_only");
-    expect(transcriptWait({ ...base, status: "streaming", messages, signaledRoute: "prompt_only" }).kind).toBe("dots");
+    expect(transcriptWait({ ...base, status: "streaming", messages, signaledRoute: "prompt_only" })).toMatchObject({ show: true, kind: "dots" });
   });
 
   it("honours searchingLabel", () => {
@@ -184,8 +182,8 @@ describe("transcriptWait", () => {
         status: "submitted",
         signaledRoute: "semantic_search",
         searchingLabel: "Søker i dokumentene …",
-      }).label,
-    ).toBe("Søker i dokumentene …");
+      }),
+    ).toMatchObject({ show: true, label: "Søker i dokumentene …" });
   });
 });
 

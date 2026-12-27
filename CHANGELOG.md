@@ -4,6 +4,9 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+### Fixed
+- The server: the spend cap passes only promises to the background runner when it renews a counter's lifetime.
+
 ## [0.31.0] - 2026-12-25
 
 Closing the bar's conversation with a mouse, and bringing it back (AR-1701) [TSK-22735]. See docs/bar-contract.md § The

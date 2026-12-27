@@ -135,7 +135,7 @@ describe("fraUiMeldingsDeler on chunks from real ai@6 and ai@7", () => {
   });
 
   it("unknown chunks are skipped, a source without finish ends in one retryable feil", async () => {
-    const ut = await bar([{ type: "noe-nytt", x: 1 }, 42, null, { type: "text-delta", delta: "Hei" }]);
+    const ut = await bar([{ type: "noe-nytt", x: 1 }, 42 as unknown as Del, null as unknown as Del, { type: "text-delta", delta: "Hei" }]);
     expect(ut).toEqual([
       { type: "tekst", delta: "Hei" },
       { type: "feil", melding: "Svaret stoppet før det var ferdig.", kanProvesIgjen: true },

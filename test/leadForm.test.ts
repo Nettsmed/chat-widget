@@ -117,7 +117,7 @@ describe("messagesWithLeadSubmission", () => {
       { messageId: "unused", toolCallId: "unused", approvalId: "unused" },
     );
     expect(next).toHaveLength(2);
-    const part = next[1].parts?.[1] as { state: string; input: { comment: string; explicit_send: boolean }; approval: { approved: boolean } };
+    const part = next[1].parts?.[1] as unknown as { state: string; input: { comment: string; explicit_send: boolean }; approval: { approved: boolean } };
     expect(part.state).toBe("approval-responded");
     expect(part.input.comment).toBe("Følg opp tilbudet");
     expect(part.input.explicit_send).toBe(true);

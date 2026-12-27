@@ -63,7 +63,7 @@ function oppsett(send: InlineSend<D> = svar(NY), ekstra: Partial<AiInlineProps<D
   const tegn = (p: Partial<AiInlineProps<D>> = {}) =>
     act(() => rot.render(<StrictMode><AiInline<D> {...props} {...p} /></StrictMode>));
   tegn();
-  act(() => vi.advanceTimersByTime(200));
+  act(() => void vi.advanceTimersByTime(200));
   return { angre, godta, send: sendSpy, onApenEndret, tegn };
 }
 
@@ -102,7 +102,7 @@ describe("AiInline: the pill and the list", () => {
     expect($(".cw-inline-pille")).toBeNull();
     tegn({ markering: merk() });
     expect($(".cw-inline-pille")).toBeNull();
-    act(() => vi.advanceTimersByTime(160));
+    act(() => void vi.advanceTimersByTime(160));
     expect($(".cw-inline-pille")?.textContent).toBe("Spør AI ⌘J");
     tegn({ markering: merk("  ") });
     expect($(".cw-inline-pille")).toBeNull();
@@ -223,7 +223,7 @@ describe("AiInline: ⌘J", () => {
     expect((await tast("j", { metaKey: true })).defaultPrevented).toBe(false);
     bar.remove();
     tegn({ markering: merk(), snarveier: false });
-    act(() => vi.advanceTimersByTime(200));
+    act(() => void vi.advanceTimersByTime(200));
     expect((await tast("j", { metaKey: true })).defaultPrevented).toBe(false);
     expect($(".cw-inline-pille")?.textContent?.trim()).toBe("Spør AI");
     expect(kort()).toBeNull();
@@ -342,7 +342,7 @@ describe("AiInline: a finished suggestion", () => {
     await apneOg("Skriv bedre");
     await trykk("Forkast");
     expect(kort()).toBeNull();
-    act(() => vi.advanceTimersByTime(200));
+    act(() => void vi.advanceTimersByTime(200));
     await apneOg("Skriv bedre");
     await tast("Escape");
     expect(kort()).toBeNull();
@@ -434,9 +434,9 @@ describe("AiInline: the undo line", () => {
     await apneOg("Skriv bedre");
     await trykk("Godta");
     expect(linje()?.textContent).toContain("Endret i tekstenAngre");
-    act(() => vi.advanceTimersByTime(7900));
+    act(() => void vi.advanceTimersByTime(7900));
     expect(linje()).not.toBeNull();
-    act(() => vi.advanceTimersByTime(200));
+    act(() => void vi.advanceTimersByTime(200));
     expect(linje()).toBeNull();
   });
 
@@ -447,7 +447,7 @@ describe("AiInline: the undo line", () => {
     await trykk("Angre");
     expect(angre).toHaveBeenCalledTimes(1);
     expect(linje()?.textContent).toBe("Angret");
-    act(() => vi.advanceTimersByTime(2100));
+    act(() => void vi.advanceTimersByTime(2100));
     expect(linje()).toBeNull();
   });
 
@@ -478,7 +478,7 @@ describe("AiInline: the undo line", () => {
       await trykk("Angre");
       const feil = linje()?.dataset.feil;
       const tekst = linje()?.textContent;
-      act(() => vi.advanceTimersByTime(10_000));
+      act(() => void vi.advanceTimersByTime(10_000));
       return [tekst, feil];
     };
     expect(await etter({ ok: false, feil: "Teksten er endret siden." })).toEqual(["Teksten er endret siden.", "true"]);
@@ -550,7 +550,7 @@ describe("AiInline: the undo line", () => {
     await act(async () => ferdig({ ok: true, angre: () => {} }));
     expect(linje()?.textContent).toContain("Angre");
     act(() => ref.current?.fjernAngre());
-    act(() => vi.advanceTimersByTime(200));
+    act(() => void vi.advanceTimersByTime(200));
     await apneOg("Skriv bedre");
     await trykk("Godta");
     act(() => ref.current?.fjernAngre());
@@ -564,11 +564,11 @@ describe("AiInline: the undo line", () => {
     await trykk("Godta");
     act(() => ref.current?.fjernAngre());
     expect(linje()).toBeNull();
-    act(() => vi.advanceTimersByTime(200));
+    act(() => void vi.advanceTimersByTime(200));
     await apneOg("Skriv bedre");
     await trykk("Godta");
     expect(linje()).not.toBeNull();
-    act(() => vi.advanceTimersByTime(200));
+    act(() => void vi.advanceTimersByTime(200));
     await trykk("Spør AI");
     expect(linje()).toBeNull();
   });
@@ -630,7 +630,7 @@ describe("AiInline: the app's extra actions and handle", () => {
     expect(ref.current?.apne()).toBe(false);
     expect(ref.current?.start({ handling: "bedre" })).toBe(false);
     tegn({ markering: merk(), visPille: false });
-    act(() => vi.advanceTimersByTime(200));
+    act(() => void vi.advanceTimersByTime(200));
     expect($(".cw-inline-pille")).toBeNull();
     await act(async () => { ref.current?.start({ handling: "fri", instruks: "kort" }); });
     expect(send.mock.calls[0]?.[0]).toMatchObject({ handling: "fri", instruks: "kort" });
@@ -851,7 +851,7 @@ describe("AiInline: on a phone", () => {
     });
   const paaTelefon = async () => {
     const o = oppsett(undefined, { ekstra });
-    act(() => vi.advanceTimersByTime(200));
+    act(() => void vi.advanceTimersByTime(200));
     await trykk("Spør AI");
     return o;
   };
@@ -900,7 +900,7 @@ describe("AiInline: on a phone", () => {
   it("the keyboard for another field, and a pinch, do not pull the page to the card", async () => {
     await paaTelefon();
     await trykk("Skriv bedre");
-    act(() => vi.advanceTimersByTime(300));
+    act(() => void vi.advanceTimersByTime(300));
     rull.mockClear();
     vv.scale = 1.5;
     act(() => { vv.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(50); });
@@ -960,7 +960,7 @@ describe("AiInline: on a phone", () => {
       yield await new Promise<BarHendelse>((ok) => { gi = ok; });
       yield { type: "ferdig" as const };
     });
-    act(() => vi.advanceTimersByTime(200));
+    act(() => void vi.advanceTimersByTime(200));
     await trykk("Spør AI");
     await trykk("Skriv bedre");
     const annet = document.body.appendChild(document.createElement("textarea"));
@@ -1083,7 +1083,7 @@ describe("AiInline: on a phone", () => {
     flytt();
     expect(rull).not.toHaveBeenCalled();
     skriv();
-    act(() => vi.advanceTimersByTime(2000));
+    act(() => void vi.advanceTimersByTime(2000));
     rull.mockClear();
     flytt(); // long after: nobody typed
     expect(rull).not.toHaveBeenCalled();
@@ -1107,7 +1107,7 @@ describe("AiInline: on a phone", () => {
 
   it("a finger that slides off the pill does not open the card", () => {
     oppsett(undefined, { ekstra });
-    act(() => vi.advanceTimersByTime(200));
+    act(() => void vi.advanceTimersByTime(200));
     const pille = $(".cw-inline-pille")!;
     act(() => { pille.dispatchEvent(beroring("touchstart", 100, 100)); });
     act(() => { pille.dispatchEvent(beroring("touchend", 100, 180)); });
@@ -1151,7 +1151,7 @@ describe("AiInline: on a phone", () => {
     vi.stubGlobal("scrollBy", flytt);
     await paaTelefon();
     await trykk("Skriv bedre");
-    act(() => vi.advanceTimersByTime(300));
+    act(() => void vi.advanceTimersByTime(300));
     staar(400, 310);
     const bar = (hoyde: number) => {
       flytt.mockClear();
@@ -1166,7 +1166,7 @@ describe("AiInline: on a phone", () => {
     act(() => { document.dispatchEvent(new Event("pointerdown")); }); // the next flick begins
     bar(640);
     expect(flytt).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(1000)); // the scroll is over
+    act(() => void vi.advanceTimersByTime(1000)); // the scroll is over
     bar(600);
     expect(flytt).toHaveBeenCalledWith({ top: 710 + 12 - 600, behavior: "instant" });
   });
@@ -1176,7 +1176,7 @@ describe("AiInline: on a phone", () => {
     vi.stubGlobal("scrollBy", flytt);
     await paaTelefon();
     await trykk("Skriv bedre");
-    act(() => vi.advanceTimersByTime(300));
+    act(() => void vi.advanceTimersByTime(300));
     staar(400, 310);
     const bar = (hoyde: number) => {
       flytt.mockClear();

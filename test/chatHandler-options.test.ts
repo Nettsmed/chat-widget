@@ -29,6 +29,7 @@ vi.mock("../server/spendcap", () => ({
 
 vi.mock("../server/turso", () => ({ logMessage }));
 
+import type { Tool } from "ai";
 import { createChatHandler } from "../server/chatHandler";
 import type { ChatHandlerConfig } from "../server/types";
 
@@ -74,7 +75,7 @@ beforeEach(() => {
 
 describe("v0.7.x config is unchanged", () => {
   it("logs the user turn, caches a single system message, and uses anthropic", async () => {
-    const getTools = vi.fn(() => ({ ping: { description: "p" } }));
+    const getTools = vi.fn(() => ({ ping: { description: "p" } as Tool }));
     const handler = createChatHandler({
       ...v07Config,
       getTools,
@@ -164,8 +165,8 @@ describe("buildPageBlock", () => {
 
 describe("prepareTurn", () => {
   it("adds an extra system block, headers, and can omit the host search tool", async () => {
-    const search = { description: "host search" };
-    const other = { description: "other" };
+    const search = { description: "host search" } as Tool;
+    const other = { description: "other" } as Tool;
     const prepareTurn = vi.fn(async () => ({
       extraSystemBlock: "TURN-CTX",
       extraHeaders: { "X-Jev-Route": "semantic_search" },
@@ -222,7 +223,7 @@ describe("verifyRequest", () => {
     expect(res.status).toBe(401);
     expect(streamText).not.toHaveBeenCalled();
     expect(verifyRequest).toHaveBeenCalled();
-    const raw = verifyRequest.mock.calls[0][1] as string;
+    const raw = (verifyRequest.mock.calls[0] as unknown[])[1] as string;
     expect(JSON.parse(raw).messages[0].id).toBe("1");
   });
 
@@ -249,7 +250,7 @@ describe("RequestInfo extensions", () => {
         faq: true,
       }),
     );
-    expect(getTools.mock.calls[0][1]).toEqual(
+    expect((getTools.mock.calls[0] as unknown[])[1]).toEqual(
       expect.objectContaining({
         page: { url: "https://ex/p", title: "P" },
         ip: "1.2.3.4",

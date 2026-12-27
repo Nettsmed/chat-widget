@@ -609,7 +609,7 @@ export function ChatWidget({
     setErrorMsg(null);
     setJevRoute(null);
     resumeStickiness();
-    sendMessage({ text: input });
+    void sendMessage({ text: input });
     postToParent({ type: "nettsmed-chat-event", event: "chatbot_message" });
     setInput("");
     inputRef.current?.focus();
@@ -634,7 +634,7 @@ export function ChatWidget({
     setErrorMsg(null);
     setJevRoute(null);
     resumeStickiness();
-    regenerate();
+    void regenerate();
   };
 
   // Auto-resize textarea based on content
@@ -670,7 +670,7 @@ export function ChatWidget({
     setErrorMsg(null);
     setJevRoute(null);
     resumeStickiness();
-    sendMessage({ text });
+    void sendMessage({ text });
     postToParent({ type: "nettsmed-chat-event", event: "chatbot_message" });
   };
 
