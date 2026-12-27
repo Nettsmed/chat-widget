@@ -13,7 +13,7 @@ docs/bar-contract.md § Looks an app chooses. All are off by default: a bar that
 - `arkFelt`: the mobile sheet's field as one roomy box with 44px tools, and the app's corner and shadow.
 - `feltStart`: the app's control first in the field row. `skjulTomSend`: no Send while there is nothing to send.
 - `opptak`: while the app records, the words so far stand in the field and the app's controls under it. Enter and ⌘⏎ do
-  nothing then.
+  nothing then, and the hint names no key unless the app takes them itself (`taster`).
 - `pilleRom`: room at the pill's right end. `arkTom`: what stands in the sheet while the conversation is empty. `arkBunn`:
   the space under the sheet's field.
 - `bevegelse="livlig"`: buttons in the sheet answer the finger, and the thread on a computer fades in.
