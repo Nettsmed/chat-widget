@@ -322,9 +322,9 @@ function mobilFlate<K>(props: AiBarProps<K>, d: {
   // A size container, so what the app draws can give way when a keyboard leaves it little room.
   const tom = props.arkTom
     ? <div className="cw-bar-ark-tom" style={{ containerType: "size" }}>{props.arkTom}</div> : null;
-  const kropp = historikk?.iStedet ?? d.traad ?? tom ?? (
+  const kropp = historikk?.iStedet ?? d.traad ?? tom ?? (props.opptak ? null : (
     <Startbrikker forslag={props.startforslag ?? []} felt={felt.tekst} tittel={tekster.forslag} velg={velg} />
-  );
+  ));
   return (
     <Ark arkRef={refs.ark} tekster={tekster} lukk={flate.lukk} venstre={historikk ? <>{historikk.listeKnapp}{props.arkVenstre}</> : props.arkVenstre}
       hoyre={historikk ? <>{historikk.nyKnapp}{props.arkHoyre}</> : props.arkHoyre}

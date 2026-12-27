@@ -983,7 +983,7 @@
   position: absolute;
   left: 50%;
   bottom: 10px;
-  transform: translateX(-50%);
+  translate: -50%;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1481,19 +1481,20 @@
   z-index: 1;
 }
 
-/* `bevegelse="livlig"`: a button shrinks fast under the finger and springs back past its size. */
+/* `bevegelse="livlig"`: a button shrinks fast under the finger and springs back past its size.
+   By `scale`, which leaves a button's own transform and `translate` («Nytt svar») in place. */
 @media (prefers-reduced-motion: no-preference) {
   .cw-bar[data-bevegelse="livlig"] .cw-bar-sheet button {
-    transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: scale 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
   .cw-bar[data-bevegelse="livlig"] .cw-bar-sheet button[data-trykt] {
-    transform: scale(0.88);
-    transition: transform 70ms ease-out;
+    scale: 0.88;
+    transition: scale 70ms ease-out;
   }
 
   .cw-bar[data-bevegelse="livlig"] .cw-bar-sheet button[data-trykk="mild"][data-trykt] {
-    transform: scale(0.97);
+    scale: 0.97;
   }
 
   .cw-bar[data-bevegelse="livlig"][data-flate="desktop"] .cw-bar-thread-wrap {
@@ -1524,6 +1525,16 @@
 
 .cw-bar-sheet[data-lav] .cw-bar-composer {
   flex-wrap: nowrap;
+}
+
+/* In that one row the recording's controls keep their width and the words give way. */
+.cw-bar-sheet[data-lav] .cw-bar-composer[data-opptak] .cw-bar-field-slot {
+  flex: 1 1 0;
+}
+
+.cw-bar-sheet[data-lav] .cw-bar-opptak {
+  flex: none;
+  max-width: 50%;
 }
 
 .cw-bar-sheet[data-lav] .cw-bar-chip-slot {

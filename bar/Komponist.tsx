@@ -2,6 +2,7 @@
 // The field with its hint line: the app's context chip, the text field, and Send (Stop while a stream runs).
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Felt, SendEllerStopp } from "../klosser/Felt";
+import { useOpptaksfokus } from "./useOpptaksfokus";
 import { fokuserFelt } from "../klosser/fokus";
 import { KontekstBrikker } from "./KontekstBrikker";
 import { useKontekstMelding } from "./kontekst";
@@ -96,6 +97,7 @@ const INGEN: readonly KontekstElement[] = [];
 export function Komponist(p: Props) {
   const komponist = useRef<HTMLDivElement>(null);
   const [apen, settApen] = useState(false);
+  useOpptaksfokus(komponist, p.feltRef, !!p.opptak);
   const liste = p.kontekstListe ?? INGEN;
   const melding = useKontekstMelding(liste, p.tekster);
   const fokus = {

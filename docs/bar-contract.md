@@ -189,7 +189,8 @@ uses these and never a rule of its own on a `cw-bar-` class, since those change 
   hidden, never unmounted; Stop stays for an answer that runs. The field cannot be typed in, and **Enter and ⌘⏎ do nothing
   in the bar**: half a sentence is never sent or run. The app decides when the recording is over, sets the final text with
   `settTekst` and takes `opptak` away. A reading of `feil` is drawn as a muted hint meanwhile. `tekst` is hidden from a
-  screen reader, which has the field; `rad` is not, and says what state the recording is in.
+  screen reader, which has the field; `rad` is not, and says what state the recording is in. A focus on
+  the control that started it moves to the first button in `rad`, and from there back to the field (on the phone: the sheet).
 - **`mangler`** on a `feil` reading (§ The two functions): the command only lacks its rest. The hint is muted, not red. Enter
   does not run it.
 - **`cw-bar-treff`:** a class for a small button of the app's in the sheet: it looks the same and is pressed in 44 by 44px
