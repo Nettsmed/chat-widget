@@ -179,7 +179,7 @@ uses these and never a rule of its own on a `cw-bar-` class, since those change 
 | `feltStart` | The app's control first in the field row, before the text («+»). In both forms, like `feltVerktoy` |
 | `skjulTomSend` | No Send while there is nothing to send. Stop always shows |
 | `opptak={{ tekst, rad }}` | The app records speech, see below |
-| `pilleRom` | Room in px at the pill's right end. The app lays its own control (a mic) over it, beside the bar in the markup: a button never stands inside the pill's button. The capsule keeps clear of it too |
+| `pilleRom` | Room in px at the pill's right end; the pill's text (16px), icon and gap are a little smaller to make up for it. The app lays its own control (a mic) over it, beside the bar in the markup: a button never stands inside the pill's button. The capsule keeps clear of it too |
 | `arkTom` | What stands in the sheet while the conversation is empty, in place of `startforslag`. Its box is a size container, so the app can fold it with `@container (max-height: …)` when a keyboard leaves little room |
 | `arkBunn` | The space under the sheet's field, a CSS length, while no keyboard is up. Default `env(safe-area-inset-bottom)` |
 | `bevegelse="livlig"` | A button in the sheet, the app's too, shrinks under the finger (`data-trykt`; `data-trykk="mild"` on a wide row shrinks less), and the thread on a computer fades in. Nothing moves with reduced motion |
@@ -188,7 +188,8 @@ uses these and never a rule of its own on a `cw-bar-` class, since those change 
   words with `settTekst`), and `rad` has a row of its own under it. `feltStart`, `feltVerktoy`, the key hint and Send are
   hidden, never unmounted; Stop stays for an answer that runs. The field cannot be typed in, and **Enter and ⌘⏎ do nothing
   in the bar**: half a sentence is never sent or run. The app decides when the recording is over, sets the final text with
-  `settTekst` and takes `opptak` away. A reading of `feil` is drawn as a muted hint meanwhile. `tekst` is hidden from a
+  `settTekst` and takes `opptak` away. A reading of `feil` is drawn as a muted hint meanwhile,
+  and one of `grep` without the keys. `tekst` is hidden from a
   screen reader, which has the field; `rad` is not, and says what state the recording is in. A focus on
   the control that started it moves to the first button in `rad`, and from there back to the field (on the phone: the sheet).
 - **`mangler`** on a `feil` reading (§ The two functions): the command only lacks its rest. The hint is muted, not red. Enter

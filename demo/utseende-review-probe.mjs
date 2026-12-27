@@ -35,6 +35,12 @@ const midt = await side.evaluate(async () => {
   return [for_, x(), getComputedStyle(knapp).scale];
 });
 krev("a pressed «Nytt svar» shrinks where it stands", Math.abs(midt[0] - midt[1]) < 1 && midt[2] === "0.88", midt);
+await side.emulateMedia({ reducedMotion: "reduce" });
+const rolig = await side.evaluate(() => {
+  const s = getComputedStyle(document.querySelector(".cw-bar-jump"));
+  return [s.scale, s.transitionDuration];
+});
+krev("with reduced motion a pressed button is still", rolig[0] === "none" && rolig[1] === "0s", rolig);
 await browser.close();
 await server.close();
 process.exit(feil ? 1 : 0);

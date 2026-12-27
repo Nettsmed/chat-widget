@@ -44,7 +44,8 @@ export function Hint({ lesning, utfall, venter, tekster, angre, opptak }: HintPr
     );
   } else if (venter) innhold = tekster.venterPaSvar;
   else if (lesning.slag === "grep") {
-    innhold = (
+    // While the app records neither key does anything here, so none is promised.
+    innhold = opptak ? lesning.beskrivelse : (
       <>
         <span>⏎ {lesning.beskrivelse}</span>
         <span className="cw-bar-hint-side"><kbd className="cw-bar-key">⌘⏎</kbd> {tekster.sporAi}</span>

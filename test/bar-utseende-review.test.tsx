@@ -61,6 +61,25 @@ it("a focus that was elsewhere is left alone", () => {
   expect(document.activeElement).toBe(annet);
 });
 
+it("a command read while the app records promises no key", () => {
+  const { tegn } = oppsett(false, {
+    tolkKommando: () => ({ slag: "grep", beskrivelse: "Flytt til fredag", kjor: async () => ({ ok: true }) }),
+  });
+  expect(en(".cw-bar-hint")!.textContent).toContain("⏎");
+  tegn({ opptak: OPPTAK });
+  expect(en(".cw-bar-hint")!.textContent).toBe("Flytt til fredag");
+});
+
+it("arkBunn goes away while a keyboard is up", () => {
+  const vv = Object.assign(new EventTarget(),
+    { width: 390, height: window.innerHeight, offsetLeft: 0, offsetTop: 0, scale: 1 });
+  vi.stubGlobal("visualViewport", vv);
+  oppsett(true, { arkBunn: "24px" });
+  expect(en(".cw-bar-sheet-foot")!.style.paddingBottom).toBe("24px");
+  act(() => { vv.height -= 300; vv.dispatchEvent(new Event("resize")); });
+  expect(en(".cw-bar-sheet-foot")!.style.paddingBottom).toBe("");
+});
+
 it("the start chips step aside while the app records", () => {
   const { tegn } = oppsett(true, { startforslag: ["w fre"] });
   expect(en(".cw-bar-start")).not.toBeNull();

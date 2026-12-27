@@ -539,6 +539,11 @@
   caret-color: transparent;
 }
 
+/* The app's words may be there before the field's («Listening …»). */
+.cw-bar-composer[data-opptak] .cw-bar-placeholder {
+  display: none;
+}
+
 .cw-bar-over {
   position: absolute;
   inset: 0;
