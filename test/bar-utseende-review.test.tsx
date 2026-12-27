@@ -83,6 +83,16 @@ it("a command read while the app records promises no key", () => {
   expect(en(".cw-bar-hint")!.textContent).toBe("Flytt til fredag");
 });
 
+it("the keys stay when the app takes them itself while it records", () => {
+  const { tegn } = oppsett(false, {
+    tolkKommando: () => ({ slag: "grep", beskrivelse: "Flytt til fredag", kjor: async () => ({ ok: true }) }),
+  });
+  const foer = en(".cw-bar-hint")!.textContent;
+  tegn({ opptak: { ...OPPTAK, taster: true } });
+  expect(en(".cw-bar-hint")!.textContent).toBe(foer);
+  expect(foer).toContain("⏎");
+});
+
 it("arkBunn goes away while a keyboard is up", () => {
   const vv = Object.assign(new EventTarget(),
     { width: 390, height: window.innerHeight, offsetLeft: 0, offsetTop: 0, scale: 1 });

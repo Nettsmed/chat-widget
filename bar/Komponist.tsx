@@ -25,13 +25,15 @@ type HintProps = {
   angre: () => void;
   /** The app is recording: a reading of half a sentence is not an error yet. */
   opptak: boolean;
+  /** Neither key does anything now, so the hint promises none. */
+  utenTaster: boolean;
 };
 
-/** While the app records: the words so far, and the app's controls. */
-export type BarOpptak = { tekst: ReactNode; rad: ReactNode };
+/** While the app records: the words so far, and the app's controls. `taster`: the app takes Enter and ⌘⏎ itself. */
+export type BarOpptak = { tekst: ReactNode; rad: ReactNode; taster?: boolean };
 
 /** The hint line: the command's description, the error, or nothing. */
-export function Hint({ lesning, utfall, venter, tekster, angre, opptak }: HintProps) {
+export function Hint({ lesning, utfall, venter, tekster, angre, opptak, utenTaster }: HintProps) {
   let innhold: ReactNode = null;
   let slag: string = lesning.slag;
   if (utfall?.ok === false) [innhold, slag] = [utfall.feil, "feil"];
@@ -45,8 +47,7 @@ export function Hint({ lesning, utfall, venter, tekster, angre, opptak }: HintPr
     );
   } else if (venter) innhold = tekster.venterPaSvar;
   else if (lesning.slag === "grep") {
-    // While the app records neither key does anything here, so none is promised.
-    innhold = opptak ? lesning.beskrivelse : (
+    innhold = utenTaster ? lesning.beskrivelse : (
       <>
         <span>⏎ {lesning.beskrivelse}</span>
         <span className="cw-bar-hint-side"><kbd className="cw-bar-key">⌘⏎</kbd> {tekster.sporAi}</span>

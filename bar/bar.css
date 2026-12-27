@@ -1389,9 +1389,9 @@
   min-width: 44px;
 }
 
-/* The keyboard covers the home indicator. */
+/* The keyboard covers the home indicator. Over `arkBunn`, which is an inline style. */
 .cw-bar-sheet[data-tastatur] .cw-bar-sheet-foot {
-  padding-bottom: 0;
+  padding-bottom: 0 !important;
 }
 
 /* No keyboard shortcuts on a phone. */

@@ -164,6 +164,8 @@ type Felt<K> = Pick<AiBarProps<K>, "tolkKommando" | "kontekst"> & {
   tekster: BarTekster;
   onTekstEndret: ((tekst: string) => void) | undefined;
   opptak: boolean;
+  /** The app takes Enter and ⌘⏎ itself while it records. */
+  opptakTaster: boolean;
 };
 
 /**
@@ -196,7 +198,7 @@ function useVenter(id: string | undefined) {
 
 /** The field's text, the hint state, and what Enter and ⌘⏎ do. A command never runs before Enter. */
 function useFelt<K>(
-  { tolkKommando, kontekst, kontekstListe, samtale, tekster, onTekstEndret, opptak }: Felt<K>,
+  { tolkKommando, kontekst, kontekstListe, samtale, tekster, onTekstEndret, opptak, opptakTaster }: Felt<K>,
 ) {
   const { tekst, tekstNaa, sett } = useTekst(onTekstEndret);
   const [utfall, settUtfall] = useState<Utfall | null>(null);
@@ -260,7 +262,8 @@ function useFelt<K>(
       () => settUtfall({ ok: false, feil: tekster.kommandoFeilet }));
   };
   const hint = (
-    <Hint lesning={lesning} utfall={utfall} venter={venter} tekster={tekster} angre={() => void angre()} opptak={opptak} />
+    <Hint lesning={lesning} utfall={utfall} venter={venter} tekster={tekster} angre={() => void angre()} opptak={opptak}
+      utenTaster={opptak && !opptakTaster} />
   );
   const leggTilTekst = (mer: string) => { if (mer.trim()) endreTekst(medTillegg(tekstNaa.current, mer.trim())); };
   return { tekst, endreTekst, leggTilTekst, utfor, hint };
@@ -401,7 +404,7 @@ export function AiBar<K>(props: AiBarProps<K>) {
   const kontekstListe = props.kontekstListe;
   const felt = useFelt({
     tolkKommando: props.tolkKommando, kontekst: props.kontekst, kontekstListe, samtale, tekster,
-    onTekstEndret: props.onTekstEndret, opptak: !!props.opptak,
+    onTekstEndret: props.onTekstEndret, opptak: !!props.opptak, opptakTaster: !!props.opptak?.taster,
   });
   const bredde = props.mobilBredde ?? 760;
   const side = props.visning === "side";
