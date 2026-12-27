@@ -27,7 +27,7 @@
 /* No specificity of their own, so every class below wins. The field must keep its 16px: under that, iOS zooms on focus.
    A button the app draws with a class of its own (in a `data` part, in a slot) is left alone: this file stands outside
    any CSS layer, so a reset here would beat the app's layered classes and make a filled button unreadable. */
-:where(.cw-bar) button:where([class*="cw-"], :not([class])),
+:where(.cw-bar) button:where([class*="cw-"]:not(.cw-bar-treff), :not([class])),
 :where(.cw-bar) textarea {
   font: inherit;
   color: inherit;
@@ -516,6 +516,53 @@
   height: 34px;
 }
 
+.cw-bar-tool-slot[hidden] {
+  display: none;
+}
+
+.cw-bar-composer[data-skjul-tom-send] .cw-bar-send:disabled {
+  display: none;
+}
+
+/* The app records (`opptak`): the words so far over the field's own text, and the app's controls in a row under them. */
+.cw-bar-composer[data-opptak] {
+  flex-wrap: wrap;
+  border-color: var(--primary);
+}
+
+.cw-bar-composer[data-opptak] .cw-bar-field-slot {
+  flex: 1 0 100%;
+}
+
+.cw-bar-composer[data-opptak] .cw-bar-field {
+  color: transparent;
+  caret-color: transparent;
+}
+
+/* The app's words may be there before the field's («Listening …»). */
+.cw-bar-composer[data-opptak] .cw-bar-placeholder {
+  display: none;
+}
+
+.cw-bar-over {
+  position: absolute;
+  inset: 0;
+  padding: 6px 0;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+
+.cw-bar-opptak {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
 .cw-bar-send {
   flex: none;
   display: grid;
@@ -941,7 +988,7 @@
   position: absolute;
   left: 50%;
   bottom: 10px;
-  transform: translateX(-50%);
+  translate: -50%;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1037,6 +1084,18 @@
 
 .cw-bar-pill-shell:has(.cw-bar-capsule) .cw-bar-pill svg {
   margin-block: 18px;
+}
+
+/* `pilleRom`: the app's control stands over the right end, and the words have less room. */
+.cw-bar-pill-shell[data-rom] .cw-bar-pill {
+  gap: 7px;
+  padding: 0 0 0 13px;
+  font-size: 16px;
+}
+
+.cw-bar-pill-shell[data-rom] .cw-bar-pill svg {
+  width: 18px;
+  height: 18px;
 }
 
 /* Read by a screen reader, never drawn: the status regions of the pill, the chips and the thread (said once). */
@@ -1330,9 +1389,9 @@
   min-width: 44px;
 }
 
-/* The keyboard covers the home indicator. */
+/* The keyboard covers the home indicator. Over `arkBunn`, which is an inline style. */
 .cw-bar-sheet[data-tastatur] .cw-bar-sheet-foot {
-  padding-bottom: 0;
+  padding-bottom: 0 !important;
 }
 
 /* No keyboard shortcuts on a phone. */
@@ -1351,6 +1410,45 @@
   padding: 8px 0;
 }
 
+.cw-bar-sheet-foot .cw-bar-over {
+  padding: 8px 0;
+}
+
+/* `arkFelt`: one roomy field with 44px tools and no line over it. The option counts for nothing in the specificity, so the
+   rules for a phone on its side, further down, still win; the sizes are left to them. */
+:where(.cw-bar[data-ark-felt]) .cw-bar-sheet-foot {
+  border-top: 0;
+}
+
+:where(.cw-bar[data-ark-felt]) .cw-bar-sheet-foot .cw-bar-composer {
+  padding: 5px;
+  box-shadow: var(--shadow-raised);
+}
+
+:where(.cw-bar[data-ark-felt]) .cw-bar-sheet-foot .cw-bar-tool-slot {
+  gap: 6px;
+}
+
+:where(.cw-bar[data-ark-felt]) .cw-bar-sheet-foot .cw-bar-send,
+:where(.cw-bar[data-ark-felt]) .cw-bar-sheet-foot .cw-bar-tool-slot .cw-bar-icon {
+  border-radius: var(--radius-pill);
+}
+
+:where(.cw-bar[data-ark-felt]) .cw-bar-sheet-foot .cw-bar-tool-slot .cw-bar-icon {
+  background: var(--surface-sunk);
+}
+
+:where(.cw-bar[data-ark-felt] .cw-bar-sheet:not([data-lav])) .cw-bar-sheet-foot .cw-bar-send,
+:where(.cw-bar[data-ark-felt] .cw-bar-sheet:not([data-lav])) .cw-bar-sheet-foot .cw-bar-tool-slot .cw-bar-icon {
+  width: 44px;
+  height: 44px;
+}
+
+:where(.cw-bar[data-ark-felt] .cw-bar-sheet:not([data-lav])) .cw-bar-sheet-foot .cw-bar-field {
+  min-height: 44px;
+  padding: 11px 0;
+}
+
 /* On <html> or <body> while the sheet is open (bar/useSideLas.ts): it must win over the app's own overflow. */
 [data-cw-bar-las] {
   overflow: hidden !important;
@@ -1358,6 +1456,55 @@
 
 .cw-bar-sheet-foot .cw-bar-placeholder {
   padding: 8px 0;
+}
+
+:where(.cw-bar[data-ark-felt] .cw-bar-sheet:not([data-lav])) .cw-bar-sheet-foot :is(.cw-bar-placeholder, .cw-bar-over) {
+  padding: 11px 0;
+}
+
+/* `arkTom`: the box is a size container too (set on the element, bar/AiBar.tsx: this file has none, for the pill's sake). */
+.cw-bar-ark-tom {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A small button of the app's in the sheet: drawn as it is, pressed in 44 by 44px around its middle. */
+.cw-bar-sheet .cw-bar-treff {
+  position: relative;
+}
+
+.cw-bar-sheet .cw-bar-treff::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  z-index: 1;
+}
+
+/* `bevegelse="livlig"`: a button shrinks fast under the finger and springs back past its size.
+   By `scale`, which leaves a button's own transform and `translate` («Nytt svar») in place. */
+@media (prefers-reduced-motion: no-preference) {
+  .cw-bar[data-bevegelse="livlig"] .cw-bar-sheet button {
+    transition: scale 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .cw-bar[data-bevegelse="livlig"] .cw-bar-sheet button[data-trykt] {
+    scale: 0.88;
+    transition: scale 70ms ease-out;
+  }
+
+  .cw-bar[data-bevegelse="livlig"] .cw-bar-sheet button[data-trykk="mild"][data-trykt] {
+    scale: 0.97;
+  }
+
+  .cw-bar[data-bevegelse="livlig"][data-flate="desktop"] .cw-bar-thread-wrap {
+    animation: cw-bar-inn 200ms ease-out;
+  }
 }
 
 .cw-bar-sheet-foot .cw-bar-input {
@@ -1383,6 +1530,16 @@
 
 .cw-bar-sheet[data-lav] .cw-bar-composer {
   flex-wrap: nowrap;
+}
+
+/* In that one row the recording's controls keep their width and the words give way. */
+.cw-bar-sheet[data-lav] .cw-bar-composer[data-opptak] .cw-bar-field-slot {
+  flex: 1 1 0;
+}
+
+.cw-bar-sheet[data-lav] .cw-bar-opptak {
+  flex: none;
+  max-width: 50%;
 }
 
 .cw-bar-sheet[data-lav] .cw-bar-chip-slot {
@@ -1609,6 +1766,13 @@
 @keyframes cw-bar-opp {
   from {
     transform: translate3d(0, 100%, 0);
+  }
+}
+
+@keyframes cw-bar-inn {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
   }
 }
 

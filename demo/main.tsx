@@ -12,6 +12,7 @@ import { Graf, type GrafTekster } from "../klosser/graf-inngang";
 import "../klosser/graf.css";
 import { lagSend, RADER, SCENARIOER, tolkKommando, type DemoKontekst, type Oppgave, type Scenario } from "./data";
 import { Dikter, MenyKnapp, NyKnapp, Nylige, useSamtaler } from "./Mobil";
+import { useUtseende, UTSEENDE } from "./Utseende";
 import "./tokens.css";
 
 const FORSLAG_ANTALL = Number(new URLSearchParams(location.search).get("forslag")) || 0;
@@ -92,7 +93,7 @@ const START: Oppgave = {
 
 const forsteScenario = (): Scenario => {
   const s = new URLSearchParams(location.search).get("scenario");
-  return SCENARIOER.some(([k]) => k === s) ? (s as Scenario) : "normal";
+  return SCENARIOER.some(([k]) => k === s) ? (s as Scenario) : UTSEENDE ? "kode" : "normal";
 };
 
 const GRAF_TEKSTER: GrafTekster = {
@@ -106,7 +107,7 @@ const renderData: RenderData = (del) => (del.navn === GRAF_DEL ? (
   erGrafData(del.verdi) ? <Graf graf={del.verdi} sprak="nb-NO" tekster={GRAF_TEKSTER} /> : null
 ) : del.navn === "forslag" ? (
   // A filled button with the app's own class, in a CSS layer as Tailwind's are: the bar must leave its colour alone.
-  <div className="demo-card"><button type="button" className="demo-knapp">{String(del.verdi)}</button></div>
+  <div className="demo-card"><button type="button" className={UTSEENDE ? "demo-knapp demo-liten cw-bar-treff" : "demo-knapp"}>{String(del.verdi)}</button></div>
 ) : (
   <div className="demo-card">
     <small>{del.navn === "oppgaver" ? "Oppgaver svaret bygger på" : del.navn}</small>
@@ -205,6 +206,7 @@ function Demo() {
     (window as { demoLager?: SamtaleLager | null }).demoLager = l;
     return l;
   }, []);
+  const utseende = useUtseende(bar, mobil);
   const [nylige, settNylige] = useState(false);
   const [side, settSide] = useState(EGEN_SIDE === "side");
   const { alle, status } = samtaler;
@@ -261,7 +263,9 @@ function Demo() {
             arkVenstre: <MenyKnapp antall={venter} onClick={() => { bar.current?.lukk(); settNylige(true); }} />,
             arkHoyre: <NyKnapp onClick={() => { if (lager) lager.ny(); else samtaler.ny(); bar.current?.fokuser(); }} />,
           })}
+          {...utseende.props}
         />
+        {utseende.bolge}
         {nylige ? (
           <Nylige samtaler={samtaler} bar={bar} lukk={() => settNylige(false)} />
         ) : null}

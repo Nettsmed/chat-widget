@@ -9,6 +9,7 @@ export { BAR_TOKENS, type BarToken } from "../klosser/tokens";
 
 // The bar UI (docs/bar-contract.md § What the package owns): React, `react-markdown` and `remark-gfm` as peers.
 export { AiBar, type AiBarHandle, type AiBarProps } from "./AiBar";
+export type { BarOpptak } from "./Komponist";
 export type { Startforslag } from "../klosser/Ark";
 export { useErMobil } from "../klosser/useErMobil";
 export { KontekstTast, useKontekstTast } from "./KontekstBrikker";
