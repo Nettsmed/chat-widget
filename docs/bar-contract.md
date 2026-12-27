@@ -168,6 +168,33 @@ renderTekst?: RenderTekst;
     above the keys until the field loses the focus or the keyboard goes.
   - A window made wider with the sheet open keeps the sheet until it closes, on a computer too.
 
+## Looks an app chooses
+
+Props of `AiBar`, all off by default: a bar without them looks and behaves as before 0.32.0. An app that wants another look
+uses these and never a rule of its own on a `cw-bar-` class, since those change without notice.
+
+| Option | What it does |
+|---|---|
+| `arkFelt={{ radius, skygge }}` | The mobile sheet's field as one roomy box: no line over it, 44px tools and Send, round, on `--surface-sunk`. `radius` and `skygge` are CSS values of the app's (`var(--radius-float)`); without them the bar's own tokens. `arkFelt={{}}` is valid. With the phone on its side over a keyboard the sizes are the usual ones |
+| `feltStart` | The app's control first in the field row, before the text («+»). In both forms, like `feltVerktoy` |
+| `skjulTomSend` | No Send while there is nothing to send. Stop always shows |
+| `opptak={{ tekst, rad }}` | The app records speech, see below |
+| `pilleRom` | Room in px at the pill's right end. The app lays its own control (a mic) over it, beside the bar in the markup: a button never stands inside the pill's button. The capsule keeps clear of it too |
+| `arkTom` | What stands in the sheet while the conversation is empty, in place of `startforslag`. Its box is a size container, so the app can fold it with `@container (max-height: …)` when a keyboard leaves little room |
+| `arkBunn` | The space under the sheet's field, a CSS length, while no keyboard is up. Default `env(safe-area-inset-bottom)` |
+| `bevegelse="livlig"` | A button in the sheet, the app's too, shrinks under the finger (`data-trykt`; `data-trykk="mild"` on a wide row shrinks less), and the thread on a computer fades in. Nothing moves with reduced motion |
+
+- **`opptak`:** while it is set, `tekst` stands over the field's own text (which holds the place, so give the field the same
+  words with `settTekst`), and `rad` has a row of its own under it. `feltStart`, `feltVerktoy`, the key hint and Send are
+  hidden, never unmounted; Stop stays for an answer that runs. The field cannot be typed in, and **Enter and ⌘⏎ do nothing
+  in the bar**: half a sentence is never sent or run. The app decides when the recording is over, sets the final text with
+  `settTekst` and takes `opptak` away. A reading of `feil` is drawn as a muted hint meanwhile. `tekst` is hidden from a
+  screen reader, which has the field; `rad` is not, and says what state the recording is in.
+- **`mangler`** on a `feil` reading (§ The two functions): the command only lacks its rest. The hint is muted, not red. Enter
+  does not run it.
+- **`cw-bar-treff`:** a class for a small button of the app's in the sheet: it looks the same and is pressed in 44 by 44px
+  around its middle. The button is made `position: relative`. Leave 44px between the middles of two of them.
+
 ## Context chips
 
 `kontekstChip` is one slot for one node. For several items (rows the user marked) the app gives a list, and the bar
@@ -444,7 +471,7 @@ The app keeps no copy of the state.
 type Tolking =
   | { slag: "tom" }
   | { slag: "grep"; beskrivelse: string; kjor: () => Promise<GrepUtfall> } // runs without AI
-  | { slag: "feil"; feil: string }                                          // a command with a bad argument; nothing is sent
+  | { slag: "feil"; feil: string; mangler?: boolean }                       // a command with a bad argument, or one not whole yet; nothing is sent
   | { slag: "ai"; tekst: string; nestenKommando?: boolean };                // goes to send()
 
 type GrepUtfall = { ok: true; melding?: string; angre?: () => Promise<void> } | { ok: false; feil: string };
@@ -460,7 +487,7 @@ Rules:
 - `tolkKommando` is synchronous and pure. The bar calls it on every keystroke to draw the hint line, and never calls
   `kjor` before Enter. It writes nothing.
 - Enter runs `kjor` on `grep`, shows the error on `feil`, and calls `send` on `ai`. ⌘⏎ calls `send` whatever the reading
-  says. Prefixes that force AI («?», «/», «ai ») are the app's business inside `tolkKommando`.
+  says. While the app records (`opptak`) neither key does anything. Prefixes that force AI («?», «/», «ai ») are the app's business inside `tolkKommando`.
 - The error a command left in the hint line (`{ ok: false, feil }`) goes when the app's `kontekstListe` changes
   afterwards, since it was about the chips it ran on; a change the command made itself before it returned is not "afterwards". A receipt («Kjørt», with «Angre») stays until the next keystroke.
 - `nestenKommando` means the text looks like a mistyped command: the bar shows the answer but holds any action until

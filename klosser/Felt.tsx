@@ -1,6 +1,6 @@
 "use client";
 // The text field that grows with its text, and Send (Stop while an answer runs).
-import { useCallback, useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { merkBrukt } from "./fokus";
 import { SendIkon, StoppIkon } from "./ikoner";
 import type { FeltTekster } from "./tekster";
@@ -59,9 +59,21 @@ type FeltProps = {
   maksTegn?: number | undefined;
   /** A click in the field, not the focus alone: for a format that shows its conversation again on it. */
   onKlikk?: (() => void) | undefined;
+  /** Drawn over the text, which then only holds the place and cannot be typed in: words as they are spoken. */
+  over?: ReactNode;
 };
 
-export function Felt({ feltRef, tekst, onTekst, onTast, tekster, maksTegn, onKlikk }: FeltProps) {
+/** Words over the field, with the last ones in view, as in the field under them. */
+function Over({ feltRef, children }: { feltRef: FeltRef; children: ReactNode }) {
+  const rot = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    for (const el of [rot.current, feltRef.current]) if (el) el.scrollTop = el.scrollHeight;
+  });
+  return <span ref={rot} className="cw-bar-over" aria-hidden="true">{children}</span>;
+}
+
+export function Felt({ feltRef, tekst, onTekst, onTast, tekster, maksTegn, onKlikk, over }: FeltProps) {
+  const laast = over !== undefined;
   useFeltHoyde(feltRef, tekst);
   return (
     <span className="cw-bar-field-slot">
@@ -70,6 +82,7 @@ export function Felt({ feltRef, tekst, onTekst, onTast, tekster, maksTegn, onKli
         className="cw-bar-field"
         rows={1}
         maxLength={maksTegn}
+        readOnly={laast || undefined}
         value={tekst}
         placeholder={tekster.plassholder}
         aria-label={tekster.plassholder}
@@ -81,6 +94,7 @@ export function Felt({ feltRef, tekst, onTekst, onTast, tekster, maksTegn, onKli
       />
       {/* A textarea cuts its own placeholder without an ellipsis, so the visible one is drawn here. */}
       <span className="cw-bar-placeholder" aria-hidden="true">{tekster.plassholder}</span>
+      {laast ? <Over feltRef={feltRef}>{over}</Over> : null}
     </span>
   );
 }

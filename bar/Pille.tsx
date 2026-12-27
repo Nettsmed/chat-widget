@@ -51,19 +51,22 @@ function Kapsel({ tilstand, tekster, apne }: KapselProps) {
 type Props = {
   pilleRef: RefObject<HTMLButtonElement | null>;
   innebygd: boolean;
+  /** Room (px) at the right end for a control the app lays over it. */
+  rom?: number | undefined;
   tekster: BarTekster;
   jobber: readonly BarJobb[];
   fokuser: () => void;
   apneJobb: (jobb: BarJobb) => void;
 };
 
-export function Pille({ pilleRef, innebygd, tekster, jobber, fokuser, apneJobb }: Props) {
+export function Pille({ pilleRef, innebygd, rom, tekster, jobber, fokuser, apneJobb }: Props) {
   const kapsel = kapselFor(jobber);
   const kort = tekster.mobilPilleKort;
   const melding = kapsel && kapsel.antall === 1 && kapsel.jobb.tilstand !== "jobber" ? kapselNavn(kapsel, tekster) : "";
   const klasse = innebygd ? "cw-bar-pill cw-bar-pill--innebygd" : "cw-bar-pill";
   return (
-    <div className="cw-bar-pill-shell" data-pille={innebygd ? "innebygd" : "fast"}>
+    <div className="cw-bar-pill-shell" data-pille={innebygd ? "innebygd" : "fast"}
+      data-rom={rom ? "" : undefined} style={rom ? { paddingRight: rom } : undefined}>
       {/* The sheet and its field are in place before the tap ends: iOS raises the keyboard only then. */}
       <button ref={pilleRef} type="button" className={klasse} aria-haspopup="dialog" onClick={() => flushSync(fokuser)}
         aria-label={tekster.mobilPille}>

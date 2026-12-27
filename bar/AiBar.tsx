@@ -11,7 +11,7 @@ import { SendteBrikker } from "./KontekstBrikker";
 import { useBarHistorikk } from "./Historikk";
 import type { HistorikkKilde } from "../klosser/historikk/useHistorikk";
 import { kapselFor, type BarJobb } from "../kjerne/jobber";
-import { Hint, Komponist, type Utfall } from "./Komponist";
+import { Hint, Komponist, type BarOpptak, type Utfall } from "./Komponist";
 import { Pille } from "./Pille";
 import { useSamtaleLager } from "./SamtaleLeverandor";
 import type { SamtaleLager } from "../kjerne/samtaler";
@@ -75,6 +75,29 @@ export type AiBarProps<K> = {
   renderTekst?: RenderTekst;
   /** The app's own control in the field row, before Send: the mic. Class `cw-bar-icon` gives the bar's button look. */
   feltVerktoy?: ReactNode;
+  /** The app's own control first in the field row, before the text («+»). */
+  feltStart?: ReactNode;
+  /** Send shows only when there is something to send. Stop always shows. Default false. */
+  skjulTomSend?: boolean;
+  /**
+   * While the app records speech: `tekst` (the words so far) stands in the field, and `rad` (the app's own controls) under
+   * it. The other tools step aside, the field cannot be typed in, and Enter does nothing here: the app decides when a
+   * recording is over. Give the final text with `settTekst`.
+   */
+  opptak?: BarOpptak | undefined;
+  /**
+   * The mobile sheet's field as one roomy box with no line over it, and 44px tools. `radius` and `skygge` are CSS values
+   * for its corner and shadow, e.g. `var(--radius-float)`; without them the bar's own tokens.
+   */
+  arkFelt?: { radius?: string; skygge?: string };
+  /** What stands in the mobile sheet while the conversation is empty, in place of `startforslag`. */
+  arkTom?: ReactNode;
+  /** The space under the mobile sheet's field, a CSS length, while no keyboard is up. Default: the home indicator's. */
+  arkBunn?: string;
+  /** Room (px) at the pill's right end for a control the app lays over it (a mic). */
+  pilleRom?: number;
+  /** `"livlig"`: buttons in the mobile sheet answer the finger, and the thread on a computer fades in. Default `"rolig"`. */
+  bevegelse?: "rolig" | "livlig";
   /** The app's own controls in the mobile sheet's head: left of the title, and between the title and ✕. */
   arkVenstre?: ReactNode;
   arkHoyre?: ReactNode;
@@ -140,6 +163,7 @@ type Felt<K> = Pick<AiBarProps<K>, "tolkKommando" | "kontekst"> & {
   samtale: BarSamtale;
   tekster: BarTekster;
   onTekstEndret: ((tekst: string) => void) | undefined;
+  opptak: boolean;
 };
 
 /**
@@ -172,7 +196,7 @@ function useVenter(id: string | undefined) {
 
 /** The field's text, the hint state, and what Enter and ⌘⏎ do. A command never runs before Enter. */
 function useFelt<K>(
-  { tolkKommando, kontekst, kontekstListe, samtale, tekster, onTekstEndret }: Felt<K>,
+  { tolkKommando, kontekst, kontekstListe, samtale, tekster, onTekstEndret, opptak }: Felt<K>,
 ) {
   const { tekst, tekstNaa, sett } = useTekst(onTekstEndret);
   const [utfall, settUtfall] = useState<Utfall | null>(null);
@@ -235,7 +259,9 @@ function useFelt<K>(
     await utfall.angre().then(() => settUtfall({ ok: true, melding: tekster.angret }),
       () => settUtfall({ ok: false, feil: tekster.kommandoFeilet }));
   };
-  const hint = <Hint lesning={lesning} utfall={utfall} venter={venter} tekster={tekster} angre={() => void angre()} />;
+  const hint = (
+    <Hint lesning={lesning} utfall={utfall} venter={venter} tekster={tekster} angre={() => void angre()} opptak={opptak} />
+  );
   const leggTilTekst = (mer: string) => { if (mer.trim()) endreTekst(medTillegg(tekstNaa.current, mer.trim())); };
   return { tekst, endreTekst, leggTilTekst, utfor, hint };
 }
@@ -285,23 +311,31 @@ function mobilFlate<K>(props: AiBarProps<K>, d: {
       flate.apne();
     };
     return (
-      <Pille pilleRef={refs.pille} innebygd={props.pille === "innebygd"} tekster={tekster} jobber={samtale.jobber}
-        fokuser={flate.fokuser} apneJobb={apneJobb} />
+      <Pille pilleRef={refs.pille} innebygd={props.pille === "innebygd"} rom={props.pilleRom} tekster={tekster}
+        jobber={samtale.jobber} fokuser={flate.fokuser} apneJobb={apneJobb} />
     );
   }
   const velg = (tekst: string) => {
     flushSync(() => felt.endreTekst(tekst));
     flate.fokuser();
   };
-  const kropp = historikk?.iStedet ?? d.traad ?? (
+  // A size container, so what the app draws can give way when a keyboard leaves it little room.
+  const tom = props.arkTom
+    ? <div className="cw-bar-ark-tom" style={{ containerType: "size" }}>{props.arkTom}</div> : null;
+  const kropp = historikk?.iStedet ?? d.traad ?? tom ?? (
     <Startbrikker forslag={props.startforslag ?? []} felt={felt.tekst} tittel={tekster.forslag} velg={velg} />
   );
   return (
     <Ark arkRef={refs.ark} tekster={tekster} lukk={flate.lukk} venstre={historikk ? <>{historikk.listeKnapp}{props.arkVenstre}</> : props.arkVenstre}
       hoyre={historikk ? <>{historikk.nyKnapp}{props.arkHoyre}</> : props.arkHoyre}
-      kropp={kropp} komponist={d.komponist} />
+      kropp={kropp} komponist={d.komponist} bunn={props.arkBunn} trykk={props.bevegelse === "livlig"} />
   );
 }
+
+/** The sheet's composer with the app's corner and shadow (`arkFelt`). */
+const arkFeltStil = (f: { radius?: string; skygge?: string } | undefined) => (f?.radius || f?.skygge ? {
+  ...(f.radius ? { borderRadius: f.radius } : {}), ...(f.skygge ? { boxShadow: f.skygge } : {}),
+} : undefined);
 
 /** What the app gets through `ref`. */
 function useHandtak(
@@ -367,7 +401,7 @@ export function AiBar<K>(props: AiBarProps<K>) {
   const kontekstListe = props.kontekstListe;
   const felt = useFelt({
     tolkKommando: props.tolkKommando, kontekst: props.kontekst, kontekstListe, samtale, tekster,
-    onTekstEndret: props.onTekstEndret,
+    onTekstEndret: props.onTekstEndret, opptak: !!props.opptak,
   });
   const bredde = props.mobilBredde ?? 760;
   const side = props.visning === "side";
@@ -389,6 +423,11 @@ export function AiBar<K>(props: AiBarProps<K>) {
 
   const { send, stoppOgFokuser } = knapper(refs, mobil, () => felt.utfor(false), apne, stopp);
   const onTast = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    // While the app records the field holds half a sentence: it is never sent or run, and no chip goes.
+    if (props.opptak) {
+      if (e.key === "Enter") e.preventDefault();
+      return;
+    }
     if (fjernSiste(e, felt.tekst, kontekstListe, props.onFjernKontekst)) return;
     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
     e.preventDefault();
@@ -414,7 +453,8 @@ export function AiBar<K>(props: AiBarProps<K>) {
     <Komponist boks={historikk?.boks} feltRef={refs.felt} tekst={felt.tekst} onTekst={felt.endreTekst} onTast={onTast}
       onSend={send} onStopp={stoppOgFokuser} strommer={samtale.strommer} onFeltKlikk={visIgjen}
       kontekstChip={props.kontekstChip} kontekstListe={props.kontekstListe} onFjernKontekst={props.onFjernKontekst}
-      verktoy={verktoy} visSnarvei={snarveier && !mobil}
+      verktoy={verktoy} start={props.feltStart} opptak={props.opptak} skjulTomSend={props.skjulTomSend}
+      stil={mobil ? arkFeltStil(props.arkFelt) : undefined} visSnarvei={snarveier && !mobil}
       tekster={tekster} hint={felt.hint} traadMelding={traadMelding} />
   );
   const [varselOppe, settVarselOppe] = useState(false);
@@ -443,7 +483,8 @@ export function AiBar<K>(props: AiBarProps<K>) {
     <div ref={refs.rot} className={["cw-bar", props.className].filter(Boolean).join(" ")}
       data-flate={mobil ? "mobil" : "desktop"} data-visning={side ? "side" : undefined}
       data-historikk={historikk?.flate === "fast" ? "fast" : undefined}
-      data-hydrert={hydrert ? undefined : "false"}
+      data-hydrert={hydrert ? undefined : "false"} data-ark-felt={props.arkFelt ? "" : undefined}
+      data-bevegelse={props.bevegelse === "livlig" ? "livlig" : undefined}
       tabIndex={mobil ? undefined : -1}>
       {/* The server cannot know the width: a phone hides the desktop bar until React has taken over. */}
       {hydrert || side ? null : <style>{`@media ${mobilSporring(bredde)}{.cw-bar[data-hydrert]{display:none}}`}</style>}
