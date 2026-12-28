@@ -44,7 +44,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   rot = createRoot(document);
   act(() => rot.render(<html><head /><body><AiInline<null> {...props} /></body></html>));
-  act(() => vi.advanceTimersByTime(200));
+  act(() => void vi.advanceTimersByTime(200));
   document.addEventListener("keydown", lytter);
 });
 afterEach(() => {
@@ -88,7 +88,7 @@ describe("AiInline in an app rooted on document", () => {
     act(() => $(".cw-inline-kort")!.focus());
     await tast("Enter");
     expect(godta).toHaveBeenCalledTimes(1);
-    act(() => vi.advanceTimersByTime(200));
+    act(() => void vi.advanceTimersByTime(200));
     await trykk("Spør AI");
     await tast("j", { metaKey: true });
     expect(fase()).toBeUndefined();

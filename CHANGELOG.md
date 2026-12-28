@@ -4,6 +4,9 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+### Fixed
+- The server: the spend cap passes only promises to the background runner when it renews a counter's lifetime.
+
 ## [0.32.0] - 2026-12-27
 
 Looks an app chooses (AR-1842) [TSK-22702], so that it needs no CSS of its own on the bar's classes. See

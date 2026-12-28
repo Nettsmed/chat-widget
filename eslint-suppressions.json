@@ -1,0 +1,27 @@
+{
+  "bar/KontekstBrikker.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 6
+    }
+  },
+  "bar/kontekst.ts": {
+    "react-hooks/exhaustive-deps": {
+      "count": 4
+    }
+  },
+  "bar/useBarSamtale.ts": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "klosser/inline/Inline.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "src/ChatWidget.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  }
+}

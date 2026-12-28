@@ -43,5 +43,6 @@ the contract changed first.
   never shows a thrown error's message (`test/historikk.test.tsx`).
 - Every export of `./bar` stays (`test/kjerne-eksport.test.ts`); an existing assert is never weakened to make a change pass.
 
-Checks: `npm run typecheck`, `npm test` and `npm run probes` (every `demo/*-probe.mjs`, in a real browser). CI runs all
-three, and a failure stops the publish. A layout or focus fix gets a probe: jsdom sees no layout.
+Checks: `npm run typecheck` (source and tests), `npm run lint`, `npm test` and `npm run probes` (every `demo/*-probe.mjs`,
+in a real browser). `eslint-suppressions.json` holds old findings and only shrinks (`npx eslint . --prune-suppressions`). CI runs all
+four, and a failure stops the publish. A layout or focus fix gets a probe: jsdom sees no layout.

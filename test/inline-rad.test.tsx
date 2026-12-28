@@ -70,7 +70,7 @@ function tegn(send: InlineSend<D> = svar, ekstra: Ekstra = {}, bar = false) {
       <AiInline<D> {...props} />
     </>,
   ));
-  act(() => vi.advanceTimersByTime(200));
+  act(() => void vi.advanceTimersByTime(200));
   return { godta, angre };
 }
 

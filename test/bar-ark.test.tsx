@@ -1437,7 +1437,7 @@ describe("the capsule for a screen reader", () => {
     expect(sr()!.textContent).toBe("");
     const tekster: string[] = [];
     new MutationObserver(() => tekster.push(sr()!.textContent ?? "")).observe(sr()!, { childList: true, characterData: true, subtree: true });
-    act(() => vi.advanceTimersByTime(3000));
+    act(() => void vi.advanceTimersByTime(3000));
     expect(tekster).toEqual([]);
     await slutt[0]!({ type: "ferdig" });
     await act(async () => {});
