@@ -66,6 +66,27 @@ describe("traadKort", () => {
     expect(finn(".cw-bar-statuspill")).toBeNull();
     expect(avbrutt).toBe(false);
     await act(async () => { slutt(); });
+    // The app's card says that the answer is ready: no toast over it as well.
+    expect(finn(".cw-bar-varsel-boks")).toBeNull();
+  });
+
+  it("without the app's own hidden card the toast tells that the answer is ready", async () => {
+    await vis({ samtaler: lagSamtaleLager(), traadKort: { hode: kort.hode } });
+    await spor();
+    await act(async () => { skjul()!.click(); });
+    await act(async () => { slutt(); });
+    expect(finn(".cw-bar-varsel-boks")).not.toBeNull();
+  });
+
+  it("keeps the status pills of other conversations above the card, never between it and the field", async () => {
+    const samtaler = lagSamtaleLager();
+    await vis({ samtaler, traadKort: kort });
+    await spor();
+    await act(async () => { samtaler.ny(); });
+    await spor();
+    const lag = [...finn(".cw-bar-flyt")!.children].map((e) => e.className);
+    expect(lag.findIndex((c) => c.includes("cw-bar-statuspiller"))).toBeGreaterThanOrEqual(0);
+    expect(lag.at(-1)).toContain("cw-bar-thread-wrap");
   });
 
   it("takes the app's air, width and surface for a bar that has a frame of its own", async () => {
