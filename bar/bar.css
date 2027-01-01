@@ -429,13 +429,30 @@
    with the field would push the key hint and Send onto a row of their own. */
 .cw-bar-composer:has(.cw-bar-ctx) {
   flex-wrap: wrap;
+  justify-content: flex-end; /* buttons that wrap stay to the right */
 }
 
 .cw-bar-composer[data-smal] .cw-bar-chip-slot:has(.cw-bar-ctx),
-.cw-bar-composer[data-flere-linjer] .cw-bar-chip-slot:has(.cw-bar-ctx),
 .cw-bar-composer:not(.cw-bar-sheet *) .cw-bar-chip-slot[data-egen-rad]:has(.cw-bar-ctx) {
   flex: 0 0 100%;
   max-width: 100%;
+}
+
+/* Text of several lines (bar/useFlereLinjer.ts marks it) has the whole width. Under it: the chip to the left, the buttons
+   to the right. Chips that have a row of their own keep it, above the text. */
+.cw-bar-composer[data-flere-linjer] .cw-bar-field-slot {
+  order: -1;
+  flex: 0 0 100%;
+}
+
+.cw-bar-composer[data-flere-linjer]:not([data-smal]) .cw-bar-chip-slot:not([data-egen-rad]) {
+  flex: 1 1 0;
+  max-width: none;
+}
+
+.cw-bar-composer[data-flere-linjer][data-smal] .cw-bar-chip-slot,
+.cw-bar-composer[data-flere-linjer] .cw-bar-chip-slot[data-egen-rad] {
+  order: -2;
 }
 
 .cw-bar-field {
@@ -450,6 +467,12 @@
   background: transparent;
   font-size: 16px;
   line-height: 1.4;
+  /* A long text scrolls, but draws no scrollbar. */
+  scrollbar-width: none;
+}
+
+.cw-bar-field::-webkit-scrollbar {
+  display: none;
 }
 
 /* The composer draws the focus ring for its field. */

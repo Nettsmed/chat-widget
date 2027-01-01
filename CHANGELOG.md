@@ -4,6 +4,13 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.34.1] - 2027-01-01
+
+### Changed
+- A text of several lines has the whole width of the field also beside the buttons: the chip and the buttons stand in a
+  row under it. Two or more chips, and chips in a narrow bar, keep their row above the text.
+- The field draws no scrollbar. A long text still scrolls.
+
 ## [0.34.0] - 2027-01-01
 
 ### Added

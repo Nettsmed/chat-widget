@@ -1,5 +1,5 @@
 "use client";
-// The context chips leave the field's row when the text needs more than one line, so the text has the whole width.
+// Chips and buttons leave the field's row when the text needs more than one line, so the text has the whole width.
 import { useLayoutEffect, type RefObject } from "react";
 import { tilpassHoyde } from "../klosser/Felt";
 
@@ -18,7 +18,7 @@ function trengerFlere(el: HTMLTextAreaElement): boolean {
 }
 
 /**
- * Marks the composer with `data-flere-linjer` (bar.css gives the chips a row of their own). It is always asked as if the
+ * Marks the composer with `data-flere-linjer` (bar.css gives the text a row of its own). It is always asked as if the
  * chips stood beside the text, so the wider row never makes the answer flip back and forth.
  */
 export function useFlereLinjer(

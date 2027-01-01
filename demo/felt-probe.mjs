@@ -1,6 +1,6 @@
-// Browser probe for the field's scrollbar (bar/Komponist.tsx): a line is 22.4px and `scrollHeight` a whole number, so
-// whether one line «overflows» depends on the zoom. Classic scrollbars, as on a Mac with a mouse.
-// Run: node demo/felt-probe.mjs. Exits 1 when a scrollbar stands beside text that fits, or is missing on text that does not.
+// Browser probe for the field's scrollbar (bar/bar.css): it is never drawn, also with classic scrollbars, as on a Mac with
+// a mouse, at any zoom. A text that does not fit still scrolls with the wheel, and one that fits does not.
+// Run: node demo/felt-probe.mjs. Exits 1 when a scrollbar is drawn, or when a long text cannot be scrolled.
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
@@ -24,9 +24,14 @@ try {
       await felt.fill(tekst);
       await page.waitForTimeout(50);
       const bredde = await felt.evaluate((el) => el.offsetWidth - el.clientWidth);
-      if (bredde > 0 === skalRulle) continue;
+      await felt.evaluate((el) => { el.scrollTop = 0; });
+      await felt.hover();
+      await page.mouse.wheel(0, 100);
+      await page.waitForTimeout(100);
+      const rullet = await felt.evaluate((el) => el.scrollTop);
+      if (bredde === 0 && rullet > 2 === skalRulle) continue;
       feil += 1;
-      console.log(`FAIL zoom ${zoom}, ${navn}: scrollbar ${bredde}px`);
+      console.log(`FAIL zoom ${zoom}, ${navn}: scrollbar ${bredde}px, scrolled ${rullet}px`);
     }
   }
 } finally {
