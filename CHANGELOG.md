@@ -4,6 +4,16 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.33.0] - 2027-01-01
+
+The conversation as a card over the page (AR-2218). Off by default: a bar without `traadKort` is unchanged. See
+docs/bar-contract.md § Looks an app chooses.
+
+### Added
+- `traadKort`: on a computer the thread and the status pills float over the page, so the bar is never taller than its field.
+  «Skjul, la den jobbe» stands in the row over the thread, with the app's own title and buttons (`hode`, `verktoy`). `skjult`
+  stands in the card's place while the conversation is hidden, and `onHoyde` says how much of the page is covered.
+
 ### Fixed
 - The server: the spend cap passes only promises to the background runner when it renews a counter's lifetime.
 

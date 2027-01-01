@@ -181,6 +181,7 @@ uses these and never a rule of its own on a `cw-bar-` class, since those change 
 | `opptak={{ tekst, rad }}` | The app records speech, see below |
 | `pilleRom` | Room in px at the pill's right end; the pill's text (16px), icon and gap are a little smaller to make up for it. The app lays its own control (a mic) over it, beside the bar in the markup: a button never stands inside the pill's button. The capsule keeps clear of it too |
 | `arkTom` | What stands in the sheet while the conversation is empty, in place of `startforslag`. Its box is a size container, so the app can fold it with `@container (max-height: …)` when a keyboard leaves little room |
+| `traadKort={{}}` | On a computer the thread is a card that floats over the page, and the status pills float with it: the bar is never taller than its field, and the page shows beside the card. See below |
 | `arkBunn` | The space under the sheet's field, a CSS length, while no keyboard is up. Default `env(safe-area-inset-bottom)` |
 | `bevegelse="livlig"` | A button in the sheet, the app's too, shrinks under the finger (`data-trykt`; `data-trykk="mild"` on a wide row shrinks less), and the thread on a computer fades in. Nothing moves with reduced motion |
 
@@ -193,6 +194,12 @@ uses these and never a rule of its own on a `cw-bar-` class, since those change 
   and one of `grep` without the keys. An app that takes Enter and ⌘⏎ itself (stop, then run) sets `taster: true`, and the keys stay. `tekst` is hidden from a
   screen reader, which has the field; `rad` is not, and says what state the recording is in. A focus on
   the control that started it moves to the first button in `rad` (Enter presses it, so never put «Discard» first), and from there back to the field (on the phone: the sheet).
+- **`traadKort`:** not on a phone, nor with `visning="side"`. «Skjul, la den jobbe» stands in the row over the thread, not on a
+  row of its own. `hode` is the app's first in that row (a title) and `verktoy` its buttons before the bar's. `skjult` stands in
+  the card's place while the conversation is hidden, and tells how it goes: that conversation has no pill then. `radius` and `skygge` are CSS values of the app's; without them
+  `--radius-block` and `--shadow-raised`. The card covers the end of the page, so `onHoyde` says how many px over the bar are
+  covered (0 when nothing is): give the page that much more to scroll, and the same `scroll-padding-bottom`. The card stands
+  12px in from the bar's edges; no parent of the bar may clip it.
 - **`mangler`** on a `feil` reading (§ The two functions): the command only lacks its rest. The hint is muted, not red. Enter
   does not run it.
 - **`cw-bar-treff`:** a class for a small button of the app's in the sheet: it looks the same and is pressed in 44 by 44px

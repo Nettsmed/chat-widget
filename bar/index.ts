@@ -8,6 +8,7 @@ export { fraUiMeldingsDeler, type UiDelerValg } from "../kjerne/ui-deler";
 export { BAR_TOKENS, type BarToken } from "../klosser/tokens";
 
 // The bar UI (docs/bar-contract.md § What the package owns): React, `react-markdown` and `remark-gfm` as peers.
+export type { TraadKort } from "./Flyt";
 export { AiBar, type AiBarHandle, type AiBarProps } from "./AiBar";
 export type { BarOpptak } from "./Komponist";
 export type { Startforslag } from "../klosser/Ark";

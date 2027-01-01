@@ -3,7 +3,7 @@
 // and the error line with «Prøv igjen». Stays at the bottom while streaming; scrolled up, it stays put and offers
 // «Nytt svar». Not a live region: the answer would be read again on every chunk. The status region of the field row
 // (`useTraadMelding`) says what a screen reader needs.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject, type ReactNode } from "react";
 import { MessageText } from "../src/MessageText";
 import { EgenSideIkon, HoydeIkon, LukkIkon, PilNedIkon } from "./ikoner";
 import { ikkeGjenta } from "./tast";
@@ -39,6 +39,8 @@ type Props = {
   hoyde?: { stor: boolean; veksle: () => void } | undefined;
   /** Desktop: opens the conversation on a page of its own. */
   egenSide?: (() => void) | undefined;
+  /** Desktop, `traadKort`: the thread is a card. «Skjul» stands in the row over it, and the app's own controls beside it. */
+  kort?: { hode?: ReactNode; verktoy?: ReactNode; stil?: CSSProperties } | undefined;
   /** The toast is up over the top of the open sheet: the thread starts below it. */
   varselOppe?: boolean | undefined;
 };
@@ -124,11 +126,16 @@ function useMerEnnVises(ref: RefObject<HTMLElement | null>, innhold: unknown, ak
   return mer;
 }
 
-/** The row over the bar's thread on a computer: a page of its own, larger or smaller, and ✕. */
-function Topp({ tekster, hoyde, egenSide, lukk }: Pick<Props, "tekster" | "hoyde" | "egenSide" | "lukk">) {
+/** The row over the bar's thread on a computer: a page of its own, larger or smaller, and ✕. In a card also the app's. */
+function Topp({ tekster, hoyde, egenSide, lukk, kort, skjul }: Pick<Props, "tekster" | "hoyde" | "egenSide" | "lukk" | "kort" | "skjul">) {
   const hoydeNavn = hoyde?.stor ? tekster.mindre : tekster.storre;
   return (
     <div className="cw-bar-thread-topp">
+      {kort ? <div className="cw-bar-thread-hode">{kort.hode}</div> : null}
+      {skjul ? (
+        <button type="button" className="cw-bar-skjul" onClick={skjul}>{tekster.skjulJobb}</button>
+      ) : null}
+      {kort?.verktoy}
       {egenSide ? (
         <button type="button" className="cw-bar-icon" aria-label={tekster.egenSide} title={tekster.egenSide}
           onClick={egenSide}><EgenSideIkon /></button>
@@ -146,7 +153,7 @@ function Topp({ tekster, hoyde, egenSide, lukk }: Pick<Props, "tekster" | "hoyde
 }
 
 export function Traad({
-  traad, tekster, renderData, renderTekst, provIgjen, sendtMed, skjul, lukk, hoyde, egenSide, varselOppe = false,
+  traad, tekster, renderData, renderTekst, provIgjen, sendtMed, skjul, lukk, hoyde, egenSide, kort, varselOppe = false,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const mer = useMerEnnVises(ref, traad, hoyde !== undefined);
@@ -157,10 +164,12 @@ export function Traad({
   const antall = traad.turer.length;
   // A new question always follows again, like the widget's send.
   useEffect(() => { if (antall > 0) tilBunns(); }, [antall, tilBunns]);
+  const skjulNaa = skjul && traad.turer.some(erAktiv) ? skjul : undefined;
   return (
-    <div className="cw-bar-thread-wrap">
-      {lukk || egenSide || visHoyde ? (
-        <Topp tekster={tekster} hoyde={visHoyde} egenSide={egenSide} lukk={lukk} />
+    <div className="cw-bar-thread-wrap" style={kort?.stil}>
+      {lukk || egenSide || visHoyde || kort ? (
+        <Topp tekster={tekster} hoyde={visHoyde} egenSide={egenSide} lukk={lukk} kort={kort}
+          skjul={kort ? skjulNaa : undefined} />
       ) : null}
       <div ref={ref} className="cw-bar-thread" data-stor={hoyde?.stor ? "true" : undefined} data-varsel={varselOppe ? "true" : undefined} role="log" aria-label={tekster.arkTittel} aria-live="off">
         {traad.turer.map((tur) => (
@@ -176,9 +185,9 @@ export function Traad({
           </div>
         ))}
       </div>
-      {skjul && traad.turer.some(erAktiv) ? (
+      {skjulNaa && !kort ? (
         <div className="cw-bar-bg">
-          <button type="button" className="cw-bar-button" onClick={skjul}>{tekster.skjulJobb}</button>
+          <button type="button" className="cw-bar-button" onClick={skjulNaa}>{tekster.skjulJobb}</button>
         </div>
       ) : null}
       {visNyttSvar ? (

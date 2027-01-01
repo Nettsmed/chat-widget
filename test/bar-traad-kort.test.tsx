@@ -1,0 +1,92 @@
+// @vitest-environment jsdom
+// `traadKort`: the thread as a card over the page (docs/bar-contract.md § Looks an app chooses).
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { AiBar, lagSamtaleLager, type AiBarProps, type BarHendelse, type Send, type TolkKommando } from "../bar";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let rot: Root;
+let vert: HTMLDivElement;
+let mobil = false;
+let slutt: () => void;
+let avbrutt = false;
+
+const tolk: TolkKommando<null> = (tekst) => (tekst.trim() ? { slag: "ai", tekst: tekst.trim() } : { slag: "tom" });
+const svar: Send<null> = async function* (_m, _k, signal): AsyncGenerator<BarHendelse> {
+  signal.addEventListener("abort", () => { avbrutt = true; });
+  yield { type: "tekst", delta: "Hei" };
+  await new Promise<void>((f) => { slutt = f; });
+  yield { type: "ferdig" };
+};
+const vis = async (o: Partial<AiBarProps<null>> = {}) => act(async () => {
+  rot.render(<AiBar tolkKommando={tolk} send={svar} kontekst={null} {...o} />);
+});
+const finn = (v: string) => vert.querySelector<HTMLElement>(v);
+const skjul = () => [...vert.querySelectorAll("button")].find((b) => b.textContent === "Skjul, la den jobbe");
+async function spor() {
+  const felt = vert.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(felt, "hva haster?");
+    felt.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { felt.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+}
+
+beforeEach(() => {
+  mobil = false;
+  avbrutt = false;
+  vi.stubGlobal("matchMedia", (media: string) => ({
+    matches: media.includes("max-width") && mobil, media, addEventListener: () => {}, removeEventListener: () => {},
+  }));
+  vert = document.body.appendChild(document.createElement("div"));
+  rot = createRoot(vert);
+});
+afterEach(() => {
+  act(() => rot.unmount());
+  vert.remove();
+  vi.unstubAllGlobals();
+});
+
+describe("traadKort", () => {
+  const kort = { hode: <b id="hode" />, verktoy: <i id="verktoy" />, skjult: <u id="skjult" /> };
+
+  it("puts «Skjul» in the row over the thread, and hiding shows the app's way back without stopping the answer", async () => {
+    await vis({ samtaler: lagSamtaleLager(), traadKort: kort });
+    expect(finn("#skjult")).toBeNull();
+    await spor();
+    expect(finn(".cw-bar-flyt .cw-bar-thread-topp #hode")).not.toBeNull();
+    expect(finn(".cw-bar-flyt .cw-bar-thread-topp #verktoy")).not.toBeNull();
+    expect(finn(".cw-bar-bg")).toBeNull();
+    expect(skjul()!.closest(".cw-bar-thread-topp")).not.toBeNull();
+    await act(async () => { skjul()!.click(); });
+    expect(finn(".cw-bar-thread")).toBeNull();
+    expect(finn(".cw-bar-flyt #skjult")).not.toBeNull();
+    expect(finn(".cw-bar-statuspill")).toBeNull();
+    expect(avbrutt).toBe(false);
+    await act(async () => { slutt(); });
+  });
+
+  it("has no «Skjul» when nothing runs", async () => {
+    await vis({ samtaler: lagSamtaleLager(), traadKort: kort });
+    await spor();
+    await act(async () => { slutt(); });
+    expect(finn(".cw-bar-thread")).not.toBeNull();
+    expect(skjul()).toBeUndefined();
+  });
+
+  it("is off without the option, as a page and on a phone", async () => {
+    await vis({ samtaler: lagSamtaleLager() });
+    await spor();
+    expect(finn(".cw-bar-flyt")).toBeNull();
+    expect(skjul()!.closest(".cw-bar-bg")).not.toBeNull();
+    await vis({ traadKort: kort, visning: "side" });
+    expect(finn(".cw-bar-flyt")).toBeNull();
+    act(() => rot.unmount());
+    mobil = true;
+    rot = createRoot(vert);
+    await vis({ traadKort: kort });
+    expect(finn(".cw-bar-flyt")).toBeNull();
+  });
+});
