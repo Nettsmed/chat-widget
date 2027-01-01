@@ -626,6 +626,87 @@
 }
 
 /*
+ * The thread as a card (`traadKort`): it floats over the page with the pills, so the page is seen on both sides of it and
+ * the bar takes no more room than its field. The layer itself takes no press; what stands in it does.
+ */
+.cw-bar[data-traad-kort] {
+  position: relative;
+}
+
+.cw-bar-flyt {
+  position: absolute;
+  inset: auto 12px 100%;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+/* The air is a margin of what stands there: an empty layer has no height. */
+.cw-bar-flyt > :not(.cw-bar-varsel) {
+  margin-top: 8px;
+  pointer-events: auto;
+}
+
+.cw-bar-flyt > .cw-bar-thread-wrap {
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-block);
+  box-shadow: var(--shadow-raised);
+}
+
+/* The thread's rules stand below this one, hence the two classes. */
+.cw-bar-flyt .cw-bar-thread-topp {
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px 0 16px;
+}
+
+.cw-bar-flyt .cw-bar-thread {
+  padding-top: 8px;
+}
+
+.cw-bar-flyt .cw-bar-thread[data-stor="true"] {
+  max-height: max(180px, min(72vh, 100vh - 220px));
+}
+
+.cw-bar-flyt > .cw-bar-statuspiller {
+  align-self: flex-start;
+  padding: 0;
+}
+
+.cw-bar-thread-hode {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+/* «Skjul, la den jobbe» in the card's row: as quiet as the icons beside it. */
+.cw-bar-skjul {
+  flex: none;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunk);
+  color: var(--ink);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.cw-bar-skjul:hover {
+  background: var(--selected);
+}
+
+@media (pointer: coarse) {
+  .cw-bar-skjul {
+    min-height: 44px;
+  }
+}
+
+/*
  * The conversation as a page (`visning="side"`): it fills its parent, and thread and field share a column that is easy to
  * read. The thread scrolls at the page's edge, so its padding makes the column.
  */

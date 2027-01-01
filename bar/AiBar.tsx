@@ -11,6 +11,7 @@ import { SendteBrikker } from "./KontekstBrikker";
 import { useBarHistorikk } from "./Historikk";
 import type { HistorikkKilde } from "../klosser/historikk/useHistorikk";
 import { kapselFor, type BarJobb } from "../kjerne/jobber";
+import { Flyt, kortStil, type TraadKort } from "./Flyt";
 import { Hint, Komponist, type BarOpptak, type Utfall } from "./Komponist";
 import { Pille } from "./Pille";
 import { useSamtaleLager } from "./SamtaleLeverandor";
@@ -98,6 +99,11 @@ export type AiBarProps<K> = {
   pilleRom?: number;
   /** `"livlig"`: buttons in the mobile sheet answer the finger, and the thread on a computer fades in. Default `"rolig"`. */
   bevegelse?: "rolig" | "livlig";
+  /**
+   * Desktop: the thread is a card that floats over the page, as do the pills, and the bar itself is never taller than its
+   * field. `traadKort={{}}` is valid. Not with `visning="side"`, nor on a phone.
+   */
+  traadKort?: TraadKort;
   /** The app's own controls in the mobile sheet's head: left of the title, and between the title and ✕. */
   arkVenstre?: ReactNode;
   arkHoyre?: ReactNode;
@@ -460,13 +466,14 @@ export function AiBar<K>(props: AiBarProps<K>) {
       stil={mobil ? arkFeltStil(props.arkFelt) : undefined} visSnarvei={snarveier && !mobil}
       tekster={tekster} hint={felt.hint} traadMelding={traadMelding} />
   );
+  const kort = mobil || side ? undefined : props.traadKort;
   const [varselOppe, settVarselOppe] = useState(false);
   const traad = turer.length > 0 ? (
     <Traad key={id} traad={samtale.traad} tekster={tekster} renderData={props.renderData}
       renderTekst={props.renderTekst} provIgjen={samtale.provIgjen}
       sendtMed={(liste) => <SendteBrikker liste={liste} tekster={tekster} />}
       skjul={lager && !side ? flate.lukk : undefined}
-      {...(mobil || side ? {} : { lukk: lukkTraad, hoyde, egenSide: props.onEgenSide })}
+      {...(mobil || side ? {} : { lukk: lukkTraad, hoyde, egenSide: props.onEgenSide, kort: kort && { ...kort, stil: kortStil(kort) } })}
       varselOppe={mobil && varselOppe} />
   ) : null;
   // The pressed pill or «Åpne» goes away: on the desktop the focus follows into the field.
@@ -478,22 +485,28 @@ export function AiBar<K>(props: AiBarProps<K>) {
     else if (apen) refs.ark.current?.focus({ preventScroll: true });
   };
   const varsel = lager ? <Varsel lager={lager} tekster={tekster} apen={apen} apne={visSamtale} oppe={settVarselOppe} /> : null;
+  // What the app shows in a hidden card's place tells about that conversation: no pill says it again.
+  const fortalt = apen || (traad && kort?.skjult) ? id ?? null : null;
   const piller = lager ? (
-    <Statuspiller piller={pillerFra(samtale.samtaler ?? [], apen ? id ?? null : null)} tekster={tekster}
+    <Statuspiller piller={pillerFra(samtale.samtaler ?? [], fortalt)} tekster={tekster}
       apne={visSamtale} />
   ) : null;
+  const over = (
+    <>{varsel}{historikk?.iStedet ?? (apen ? traad : null)}{kort && traad && !apen ? kort.skjult : null}</>
+  );
   return (
     <div ref={refs.rot} className={["cw-bar", props.className].filter(Boolean).join(" ")}
       data-flate={mobil ? "mobil" : "desktop"} data-visning={side ? "side" : undefined}
       data-historikk={historikk?.flate === "fast" ? "fast" : undefined}
       data-hydrert={hydrert ? undefined : "false"} data-ark-felt={props.arkFelt ? "" : undefined}
+      data-traad-kort={kort ? "" : undefined}
       data-bevegelse={props.bevegelse === "livlig" ? "livlig" : undefined}
       tabIndex={mobil ? undefined : -1}>
       {/* The server cannot know the width: a phone hides the desktop bar until React has taken over. */}
       {hydrert || side ? null : <style>{`@media ${mobilSporring(bredde)}{.cw-bar[data-hydrert]{display:none}}`}</style>}
       {mobil ? mobilFlate(props, { tekster, refs, samtale, felt, flate, traad, komponist, historikk })
-        : <>{historikk?.fast}{varsel}{historikk?.iStedet ?? (apen ? traad : null)}
-          {side && !traad && !historikk?.iStedet ? <div className="cw-bar-tom">{props.tom}</div> : null}{piller}{komponist}</>}
+        : <>{historikk?.fast}{kort ? <Flyt kort={kort}>{over}{piller}</Flyt> : over}
+          {side && !traad && !historikk?.iStedet ? <div className="cw-bar-tom">{props.tom}</div> : null}{kort ? null : piller}{komponist}</>}
       {mobil ? varsel : null}
     </div>
   );

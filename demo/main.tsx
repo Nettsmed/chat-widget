@@ -133,6 +133,9 @@ const FORSTE_VALGTE = ((chips: string) => (/^\d+$/.test(chips)
   new URLSearchParams(location.search).get("chips") ?? "",
 );
 
+/** `?flyt=1`: the conversation as a card over the page (`traadKort`). */
+const FLYT = new URLSearchParams(location.search).has("flyt");
+
 /** `?kort=1` gives every chip its reference as the short text. */
 const KORT = new URLSearchParams(location.search).has("kort");
 
@@ -206,6 +209,7 @@ function Demo() {
     (window as { demoLager?: SamtaleLager | null }).demoLager = l;
     return l;
   }, []);
+  const [dekket, settDekket] = useState(0);
   const utseende = useUtseende(bar, mobil);
   const [nylige, settNylige] = useState(false);
   const [side, settSide] = useState(EGEN_SIDE === "side");
@@ -234,9 +238,10 @@ function Demo() {
       </nav>
       <main className="demo-main">
         {side ? <button type="button" className="demo-tilbake" onClick={() => settSide(false)}>Tilbake</button> : null}
-        <div className="demo-scroll" hidden={side}>
+        <div className="demo-scroll" hidden={side} style={{ scrollPaddingBottom: dekket }}>
           <OppgaveVisning oppgave={oppgave} />
           <Rader rader={rader} valgte={valgte} veksle={veksle} />
+          <div style={{ height: dekket }} />
         </div>
         <AiBar
           mobilBredde={MOBIL_BREDDE}
@@ -251,6 +256,11 @@ function Demo() {
           ref={bar}
           {...(historikk ? { historikk, traad: apnet, onTraadEndret: settApnet }
             : lager ? { samtaler: lager } : { traad: samtaler.traad, onTraadEndret: samtaler.lagre })}
+          {...(FLYT ? { traadKort: {
+            hode: <span>Samtale</span>, onHoyde: settDekket,
+            verktoy: <button type="button" className="cw-bar-icon" aria-label="Ny samtale">+</button>,
+            skjult: <button type="button" className="demo-skjult" onClick={() => bar.current?.apne()}>Vis samtalen</button>,
+          } } : {})}
           visning={side ? "side" : "bar"}
           tom={<p>Hva lurer du på?</p>}
           onVelgSamtale={samtaler.velg}
