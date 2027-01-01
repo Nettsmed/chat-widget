@@ -233,6 +233,6 @@ describe("the contract", () => {
     for (const navn of ["arkFelt", "feltStart", "skjulTomSend", "opptak", "pilleRom", "arkTom", "arkBunn", "bevegelse",
       "mangler", "cw-bar-treff"]) expect(del, navn).toContain(navn);
     const pakke = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
-    expect(pakke.version).toBe("0.34.0");
+    expect(pakke.version).toBe("0.34.1");
   });
 });
