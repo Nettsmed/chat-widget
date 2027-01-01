@@ -55,6 +55,21 @@ describe("kort on a context chip", () => {
     expect(plass().hasAttribute("data-egen-rad")).toBe(false);
   });
 
+  it("moves the chip to a row of its own while the text has several lines", () => {
+    tegn([A]);
+    const felt = vert.querySelector<HTMLTextAreaElement>(".cw-bar-field")!;
+    const skriv = (tekst: string) => act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(felt, tekst);
+      felt.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const flere = () => vert.querySelector(".cw-bar-composer")!.hasAttribute("data-flere-linjer");
+    expect(flere()).toBe(false);
+    skriv("en\nto");
+    expect(flere()).toBe(true);
+    skriv("en");
+    expect(flere()).toBe(false);
+  });
+
   it("gives two or more chips a row of their own, and one chip the field's row", () => {
     tegn([A]);
     expect(plass().hasAttribute("data-egen-rad")).toBe(false);

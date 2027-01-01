@@ -224,7 +224,7 @@ onFjernKontekst?: (id: string) => void;
 - **A short text.** `kort` (a reference such as «TSK-108») is what the chip shows instead of `label`, in the field and
   above the question in the thread. The whole `label` stays the chip's `title`, the name of its ✕ and what a screen
   reader hears. Two or more chips where one has `kort` get a row of their own above the field, so what is written keeps
-  its width; one chip stays beside it. Without `kort` nothing changes.
+  its width; one chip stays beside it while the text is one line. Without `kort` nothing changes.
 - **A command and a question get the whole list.** `tolkKommando(tekst, kontekst, kontekstListe)` is called with a copy of the
   list as its third argument, so a command that applies to rows applies to the chips, through the app's own bulk path
   and undo. `send` gets `melding.kontekstListe`: a copy of the list as it stood at Enter. Both only when the app gave
@@ -233,7 +233,9 @@ onFjernKontekst?: (id: string) => void;
   thread draws it above the question (six, then «+N» with the rest in its title). A retry sends the same list. A
   question being answered keeps its chips whatever the app does to the list meanwhile, and a new conversation
   (`BarTraad.id`) keeps the list: it is the app's.
-- **Layout.** The chips share the field's row on a computer (at most half of it) and have a row of their own in the
+- **Layout.** The chips share the field's row on a computer (at most half of it) while the text is one line. A text that
+  needs more lines beside them sends them to a row of their own above it, so it has the whole width, and they come back
+  when it is one line again. They have a row of their own in the
   sheet. The field keeps at least 9rem, and 6rem in the lowest sheet (a phone on its side over the keyboard), where the chips have 30% of the row and the field and the tools must all fit a 320px phone. One row of chips shows as many as fit, in order, and at least the first (it
   shrinks to what is left, its label ends in an ellipsis and the `title` holds the whole text); the rest fold into
   «+N», which opens all of them wrapped above the field: three rows in the field and in the sheet, two over a
@@ -245,7 +247,7 @@ onFjernKontekst?: (id: string) => void;
   or «+N» is ignored: the first press acts. A press that began on a button never sends.
 - **Focus and touch.** After a ✕ the focus goes to the next chip's ✕, else the one before, else the «+N», else the
   field. If the field has the focus (a keyboard is up) it keeps it: a tap on ✕ moves nothing. After a touch with the
-  field not focused the composer takes the focus, so no keyboard comes up. The ✕ is 30px tall in the field and 36px or
+  field not focused the composer takes the focus, so no keyboard comes up. The ✕ is 26px tall in the field and 36px or
   more in the sheet; «+N» 44px.
 - **Screen readers.** The list is `role="list"` named `kontekstTittel`; each ✕ is named `kontekstFjern` with `{label}`;
   «+N» is a button with `aria-expanded` and `aria-controls`, named `kontekstFlere` (default «+{n}, vis {n} til»: it

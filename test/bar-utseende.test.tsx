@@ -227,12 +227,12 @@ describe('bevegelse="livlig"', () => {
 });
 
 describe("the contract", () => {
-  it("names every option, and the version is 0.33.0", () => {
+  it("names every option, and the version is 0.34.0", () => {
     const doc = readFileSync("docs/bar-contract.md", "utf8");
     const del = doc.split(/^## Looks an app chooses$/m)[1]?.split(/^## /m)[0] ?? "";
     for (const navn of ["arkFelt", "feltStart", "skjulTomSend", "opptak", "pilleRom", "arkTom", "arkBunn", "bevegelse",
       "mangler", "cw-bar-treff"]) expect(del, navn).toContain(navn);
     const pakke = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
-    expect(pakke.version).toBe("0.33.0");
+    expect(pakke.version).toBe("0.34.0");
   });
 });

@@ -17,16 +17,19 @@ function settRull(el: HTMLTextAreaElement) {
   el.style.overflowY = el.scrollHeight > el.clientHeight + 1 ? "auto" : "hidden";
 }
 
-/** Gives the field the height of its text, measured again when a new width breaks the lines anew (a turned phone). */
+/** Gives the field the height of its text. */
+export function tilpassHoyde(el: HTMLTextAreaElement) {
+  // Measured without a scrollbar: one takes width, and the lines would break as if it were to stay.
+  el.style.overflowY = "hidden";
+  el.style.height = "auto";
+  el.style.height = `${Math.min(MAKS_HOYDE, el.scrollHeight)}px`;
+  settRull(el);
+}
+
+/** Keeps the field at the height of its text, measured again when a new width breaks the lines anew (a turned phone). */
 function useFeltHoyde(feltRef: FeltRef, tekst: string) {
   const tilpass = useCallback(() => {
-    const el = feltRef.current;
-    if (!el) return;
-    // Measured without a scrollbar: one takes width, and the lines would break as if it were to stay.
-    el.style.overflowY = "hidden";
-    el.style.height = "auto";
-    el.style.height = `${Math.min(MAKS_HOYDE, el.scrollHeight)}px`;
-    settRull(el);
+    if (feltRef.current) tilpassHoyde(feltRef.current);
   }, [feltRef]);
   useLayoutEffect(tilpass, [tekst, tilpass]);
   useLayoutEffect(() => {

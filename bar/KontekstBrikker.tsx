@@ -43,7 +43,7 @@ function begrensBoks(el: HTMLElement): boolean {
   el.style.removeProperty("max-height");
   const ark = el.closest<HTMLElement>(".cw-bar-sheet");
   if (ark && el.hasAttribute("data-apen")) {
-    const rad = el.querySelector<HTMLElement>(".cw-bar-ctx-chip")?.offsetHeight || 30;
+    const rad = el.querySelector<HTMLElement>(".cw-bar-ctx-chip")?.offsetHeight || 24;
     const andre = [...ark.children].reduce(
       (sum, c) => sum + (c.classList.contains("cw-bar-sheet-body") ? 0 : (c as HTMLElement).offsetHeight), 0);
     const rom = ark.clientHeight - (andre - (el.offsetHeight - RAMME));

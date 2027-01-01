@@ -156,9 +156,9 @@
   flex: 0 1 auto;
   min-width: 0;
   max-width: 16rem;
-  height: 30px;
-  padding: 0 2px 0 12px;
-  font-size: 13px;
+  height: 24px;
+  padding: 0 1px 0 8px;
+  font-size: 12px;
   color: var(--ink);
   background: var(--surface-sunk);
   border: 1px solid var(--line);
@@ -167,7 +167,7 @@
 
 /* A chip with no ✕ (the app gave no `onFjernKontekst`) keeps the same padding on both sides. */
 .cw-bar-ctx-chip:not(:has(.cw-bar-ctx-x)) {
-  padding-right: 12px;
+  padding-right: 8px;
 }
 
 .cw-bar-ctx-label {
@@ -182,9 +182,9 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  margin-left: 2px;
+  width: 20px;
+  height: 20px;
+  margin-left: 1px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -192,7 +192,7 @@
   border-radius: var(--radius-pill);
 }
 
-/* The touch area is larger than the mark: 30px tall in the field, 36px and up in the sheet. */
+/* The touch area is larger than the mark: 26px in the field, 36px and up in the sheet. */
 .cw-bar-ctx-x::before {
   content: "";
   position: absolute;
@@ -222,10 +222,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 36px;
-  height: 30px;
-  padding: 0 8px;
-  font-size: 13px;
+  min-width: 32px;
+  height: 24px;
+  padding: 0 7px;
+  font-size: 12px;
   color: var(--ink-muted);
   background: var(--surface);
   border: 1px solid var(--line);
@@ -242,7 +242,7 @@
 .cw-bar-ctx-close::before {
   content: "";
   position: absolute;
-  inset: -7px -4px;
+  inset: -10px -4px;
 }
 
 .cw-bar-ctx-more:hover,
@@ -287,10 +287,10 @@
   min-width: 0;
 }
 
-/* Rows of 30px and a 6px gap: the box is three whole rows high and a scroll stops at a row, so none is cut. */
+/* Rows of 24px and a 6px gap: the box is three whole rows high and a scroll stops at a row, so none is cut. */
 .cw-bar-ctx[data-apen] {
   flex-wrap: wrap;
-  max-height: calc(3 * 30px + 2 * 6px + 4px);
+  max-height: calc(3 * 24px + 2 * 6px + 4px);
   padding: 2px;
   margin: -2px;
   overflow-y: auto;
@@ -432,6 +432,7 @@
 }
 
 .cw-bar-composer[data-smal] .cw-bar-chip-slot:has(.cw-bar-ctx),
+.cw-bar-composer[data-flere-linjer] .cw-bar-chip-slot:has(.cw-bar-ctx),
 .cw-bar-composer:not(.cw-bar-sheet *) .cw-bar-chip-slot[data-egen-rad]:has(.cw-bar-ctx) {
   flex: 0 0 100%;
   max-width: 100%;
@@ -1453,6 +1454,7 @@
 .cw-bar-sheet-foot .cw-bar-ctx-more,
 .cw-bar-sheet-foot .cw-bar-ctx-close {
   height: 38px;
+  font-size: 13px;
 }
 
 .cw-bar-sheet-foot .cw-bar-ctx-chip {

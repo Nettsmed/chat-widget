@@ -4,6 +4,13 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [Unreleased]
 
+## [0.34.0] - 2027-01-01
+
+### Changed
+- Context chips in the field are smaller: 24px tall with 12px text (30px and 13px before). The sheet's are as they were.
+- A text of several lines has the whole width of the field: the chips move to a row of their own above it, and back when
+  the text is one line again (`data-flere-linjer`).
+
 ## [0.33.0] - 2027-01-01
 
 The conversation as a card over the page (AR-2218). Off by default: a bar without `traadKort` is unchanged. See
