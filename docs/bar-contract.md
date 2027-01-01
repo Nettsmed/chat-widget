@@ -199,7 +199,8 @@ uses these and never a rule of its own on a `cw-bar-` class, since those change 
   the card's place while the conversation is hidden, and tells how it goes: that conversation has no pill then. `radius` and `skygge` are CSS values of the app's; without them
   `--radius-block` and `--shadow-raised`. The card covers the end of the page, so `onHoyde` says how many px over the bar are
   covered (0 when nothing is): give the page that much more to scroll, and the same `scroll-padding-bottom`. The card stands
-  12px in from the bar's edges; no parent of the bar may clip it.
+  12px in from the bar's edges and right on top of it. A bar on a surface of its own, with a frame, sets `innrykk` (px from
+  the edges), `luft` (px between the two, counted in `onHoyde`) and `flate` (the card's background). No parent of the bar may clip it.
 - **`mangler`** on a `feil` reading (§ The two functions): the command only lacks its rest. The hint is muted, not red. Enter
   does not run it.
 - **`cw-bar-treff`:** a class for a small button of the app's in the sheet: it looks the same and is pressed in 44 by 44px
@@ -224,7 +225,7 @@ onFjernKontekst?: (id: string) => void;
 - **A short text.** `kort` (a reference such as «TSK-108») is what the chip shows instead of `label`, in the field and
   above the question in the thread. The whole `label` stays the chip's `title`, the name of its ✕ and what a screen
   reader hears. Two or more chips where one has `kort` get a row of their own above the field, so what is written keeps
-  its width; one chip stays beside it. Without `kort` nothing changes.
+  its width; one chip stays beside it while the text is one line. Without `kort` nothing changes.
 - **A command and a question get the whole list.** `tolkKommando(tekst, kontekst, kontekstListe)` is called with a copy of the
   list as its third argument, so a command that applies to rows applies to the chips, through the app's own bulk path
   and undo. `send` gets `melding.kontekstListe`: a copy of the list as it stood at Enter. Both only when the app gave
@@ -233,7 +234,9 @@ onFjernKontekst?: (id: string) => void;
   thread draws it above the question (six, then «+N» with the rest in its title). A retry sends the same list. A
   question being answered keeps its chips whatever the app does to the list meanwhile, and a new conversation
   (`BarTraad.id`) keeps the list: it is the app's.
-- **Layout.** The chips share the field's row on a computer (at most half of it) and have a row of their own in the
+- **Layout.** The chips share the field's row on a computer (at most half of it) while the text is one line. A text that
+  needs more lines beside them sends them to a row of their own above it, so it has the whole width, and they come back
+  when it is one line again. They have a row of their own in the
   sheet. The field keeps at least 9rem, and 6rem in the lowest sheet (a phone on its side over the keyboard), where the chips have 30% of the row and the field and the tools must all fit a 320px phone. One row of chips shows as many as fit, in order, and at least the first (it
   shrinks to what is left, its label ends in an ellipsis and the `title` holds the whole text); the rest fold into
   «+N», which opens all of them wrapped above the field: three rows in the field and in the sheet, two over a
@@ -245,7 +248,7 @@ onFjernKontekst?: (id: string) => void;
   or «+N» is ignored: the first press acts. A press that began on a button never sends.
 - **Focus and touch.** After a ✕ the focus goes to the next chip's ✕, else the one before, else the «+N», else the
   field. If the field has the focus (a keyboard is up) it keeps it: a tap on ✕ moves nothing. After a touch with the
-  field not focused the composer takes the focus, so no keyboard comes up. The ✕ is 30px tall in the field and 36px or
+  field not focused the composer takes the focus, so no keyboard comes up. The ✕ is 26px tall in the field and 36px or
   more in the sheet; «+N» 44px.
 - **Screen readers.** The list is `role="list"` named `kontekstTittel`; each ✕ is named `kontekstFjern` with `{label}`;
   «+N» is a button with `aria-expanded` and `aria-controls`, named `kontekstFlere` (default «+{n}, vis {n} til»: it
@@ -440,7 +443,7 @@ and `settSynlig` itself; the app does the rest:
 - **The toast.** The same event gives the toast «Ferdig: {tittel}» with «Åpne» for 6 s (`feilet` for `feil`), in a
   polite region that stands before its text. «Åpne» is `apne(id)`. In an open phone sheet the toast sits under the sheet's header,
   never over the chips, the field or «Skjul, la den jobbe». After a press on «Åpne» or a status pill (which go away) the focus
-  is in the field on the desktop and in the sheet on the phone. A turn that ends on screen gives none.
+  is in the field on the desktop and in the sheet on the phone. A turn that ends on screen gives none, and neither does the one the app's own hidden card tells about (`traadKort.skjult`).
 - **Status pills (desktop).** Above the field: up to three, one per conversation that runs or ended unread and is not
   the one on screen: a dot while it runs, the title, the clock, and a ✓ when it is done (a ! when it failed), the ones that run first, then the newest first, so what just finished is not the one folded away. More fold into «+N»,
   which opens the rest in the same shape. A press is `apne(id)`. 44 px tall on touch.

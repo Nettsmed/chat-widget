@@ -484,9 +484,12 @@ export function AiBar<K>(props: AiBarProps<K>) {
     if (!mobil) flate.fokuser();
     else if (apen) refs.ark.current?.focus({ preventScroll: true });
   };
-  const varsel = lager ? <Varsel lager={lager} tekster={tekster} apen={apen} apne={visSamtale} oppe={settVarselOppe} /> : null;
-  // What the app shows in a hidden card's place tells about that conversation: no pill says it again.
+  // What the app shows in a hidden card's place tells about that conversation: no pill and no toast says it again.
   const fortalt = apen || (traad && kort?.skjult) ? id ?? null : null;
+  const varsel = lager ? (
+    <Varsel lager={lager} tekster={tekster} apen={apen} apne={visSamtale} oppe={settVarselOppe}
+      fortalt={apen || mobil ? null : fortalt} />
+  ) : null;
   const piller = lager ? (
     <Statuspiller piller={pillerFra(samtale.samtaler ?? [], fortalt)} tekster={tekster}
       apne={visSamtale} />
@@ -505,7 +508,7 @@ export function AiBar<K>(props: AiBarProps<K>) {
       {/* The server cannot know the width: a phone hides the desktop bar until React has taken over. */}
       {hydrert || side ? null : <style>{`@media ${mobilSporring(bredde)}{.cw-bar[data-hydrert]{display:none}}`}</style>}
       {mobil ? mobilFlate(props, { tekster, refs, samtale, felt, flate, traad, komponist, historikk })
-        : <>{historikk?.fast}{kort ? <Flyt kort={kort}>{over}{piller}</Flyt> : over}
+        : <>{historikk?.fast}{kort ? <Flyt kort={kort}>{piller}{over}</Flyt> : over}
           {side && !traad && !historikk?.iStedet ? <div className="cw-bar-tom">{props.tom}</div> : null}{kort ? null : piller}{komponist}</>}
       {mobil ? varsel : null}
     </div>

@@ -2,6 +2,7 @@
 // The field with its hint line: the app's context chip, the text field, and Send (Stop while a stream runs).
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Felt, SendEllerStopp } from "../klosser/Felt";
+import { useFlereLinjer } from "./useFlereLinjer";
 import { useOpptaksfokus } from "./useOpptaksfokus";
 import { fokuserFelt } from "../klosser/fokus";
 import { ikkeGjenta } from "../klosser/tast";
@@ -102,6 +103,7 @@ export function Komponist(p: Props) {
   const [apen, settApen] = useState(false);
   useOpptaksfokus(komponist, p.feltRef, !!p.opptak);
   const liste = p.kontekstListe ?? INGEN;
+  useFlereLinjer(komponist, p.feltRef, p.tekst, liste.map((k) => k.kort ?? k.label).join("\u0001"));
   const melding = useKontekstMelding(liste, p.tekster);
   const fokus = {
     felt: () => fokuserFelt(p.feltRef.current, { preventScroll: true }),
