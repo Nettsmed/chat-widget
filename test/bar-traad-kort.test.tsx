@@ -68,6 +68,15 @@ describe("traadKort", () => {
     await act(async () => { slutt(); });
   });
 
+  it("takes the app's air, width and surface for a bar that has a frame of its own", async () => {
+    await vis({ samtaler: lagSamtaleLager(), traadKort: { luft: 8, innrykk: -1, flate: "white" } });
+    await spor();
+    const lag = finn(".cw-bar-flyt")!;
+    expect([lag.style.bottom, lag.style.left, lag.style.right]).toEqual(["calc(100% + 8px)", "-1px", "-1px"]);
+    expect(lag.querySelector<HTMLElement>(".cw-bar-thread-wrap")!.style.background).toBe("white");
+    await act(async () => { slutt(); });
+  });
+
   it("has no «Skjul» when nothing runs", async () => {
     await vis({ samtaler: lagSamtaleLager(), traadKort: kort });
     await spor();

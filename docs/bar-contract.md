@@ -199,7 +199,8 @@ uses these and never a rule of its own on a `cw-bar-` class, since those change 
   the card's place while the conversation is hidden, and tells how it goes: that conversation has no pill then. `radius` and `skygge` are CSS values of the app's; without them
   `--radius-block` and `--shadow-raised`. The card covers the end of the page, so `onHoyde` says how many px over the bar are
   covered (0 when nothing is): give the page that much more to scroll, and the same `scroll-padding-bottom`. The card stands
-  12px in from the bar's edges; no parent of the bar may clip it.
+  12px in from the bar's edges and right on top of it. A bar on a surface of its own, with a frame, sets `innrykk` (px from
+  the edges), `luft` (px between the two, counted in `onHoyde`) and `flate` (the card's background). No parent of the bar may clip it.
 - **`mangler`** on a `feil` reading (§ The two functions): the command only lacks its rest. The hint is muted, not red. Enter
   does not run it.
 - **`cw-bar-treff`:** a class for a small button of the app's in the sheet: it looks the same and is pressed in 44 by 44px

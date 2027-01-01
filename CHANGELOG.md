@@ -6,6 +6,10 @@ All notable changes to `@nettsmed/chat-widget`. Format: Keep a Changelog + SemVe
 
 ## [0.34.0] - 2027-01-01
 
+### Added
+- `traadKort`: `luft`, `innrykk` and `flate`, for a bar that stands on a surface of its own (intern): air between the bar and
+  the card, the card's width and its background. Without them the card is as in 0.33.0.
+
 ### Changed
 - Context chips in the field are smaller: 24px tall with 12px text (30px and 13px before). The sheet's are as they were.
 - A text of several lines has the whole width of the field: the chips move to a row of their own above it, and back when
